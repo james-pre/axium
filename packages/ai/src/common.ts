@@ -711,6 +711,12 @@ export const SandboxFile = z.object({
 });
 export interface SandboxFile extends z.infer<typeof SandboxFile> {}
 
+export const SandboxQuery = z.object({
+	/** Only lists files whose paths contain this, ignoring case */
+	search: z.string().max(200).optional(),
+});
+export interface SandboxQuery extends z.infer<typeof SandboxQuery> {}
+
 export const SandboxFiles = z.object({
 	files: SandboxFile.array(),
 	/** Whether there were more files than listed */
@@ -781,8 +787,8 @@ const AIAPI = {
 		GET: z.object({ available: z.boolean() }),
 	},
 	'ai/sandbox/:id': {
-		/** Lists the files in a conversation's sandbox */
-		GET: SandboxFiles,
+		/** Lists the files in a conversation's sandbox, leaving out caches and tool folders */
+		GET: [SandboxQuery, SandboxFiles],
 	},
 	'ai/sandbox/:id/attachments': {
 		/** Starts uploading an attachment, finished by sending chunks to `/raw/ai/attachments` */

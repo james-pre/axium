@@ -13,10 +13,23 @@ declare global {
 	}
 }
 
+export interface MarkdownOptions {
+	/** Where a link or image points instead of its target, if anywhere else */
+	resolve?: (href: string) => string | undefined;
+}
+
 /** Renders sanitized Markdown, with a copy button on each code block */
-export function markdown(source: string): Attachment<HTMLElement> {
+export function markdown(source: string, options: MarkdownOptions = {}): Attachment<HTMLElement> {
 	return element => {
-		element.setHTML(marked.parse(source, { async: false }));
+		element.setHTML(
+			marked.parse(source, {
+				async: false,
+				walkTokens(token) {
+					if (token.type != 'link' && token.type != 'image') return;
+					token.href = options?.resolve?.(token.href) ?? token.href;
+				},
+			})
+		);
 
 		const buttons: ReturnType<typeof mount>[] = [];
 

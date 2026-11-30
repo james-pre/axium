@@ -170,6 +170,8 @@
 			"files": "Sandbox files",
 			"loading": "Loading files...",
 			"empty": "No files yet",
+			"search": "Search files",
+			"no_results": "No files match",
 			"truncated": "Showing the first {count} files"
 		},
 		"attachments": {

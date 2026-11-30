@@ -41,3 +41,22 @@ export function downloadURL(conversationId: string, path: string): string {
 	url.searchParams.set('path', path);
 	return url.href;
 }
+
+/** The sandbox file a link points to: absolute paths under `/work`, or paths relative to it */
+function linkedPath(href: string): string | undefined {
+	if (/^([a-z][\w+.-]*:|[#?]|\/\/)/i.test(href)) return;
+	if (href.startsWith('/') && !href.startsWith('/work/')) return;
+	try {
+		return decodeURI(href);
+	} catch {
+		return href;
+	}
+}
+
+/** Resolves links in a conversation's messages that point to files in its sandbox */
+export function sandboxLinks(conversationId: string): (href: string) => string | undefined {
+	return href => {
+		const path = linkedPath(href);
+		return path && downloadURL(conversationId, path);
+	};
+}

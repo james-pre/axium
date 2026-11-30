@@ -3,14 +3,14 @@ import type { AsyncResult } from '@axium/core/api';
 import { UploadInit } from '@axium/core/uploads';
 import { checkAuthForUser, requireSession } from '@axium/server/auth';
 import { database } from '@axium/server/database';
-import { contentDispositionFor, error, parseBody, withError } from '@axium/server/requests';
+import { contentDispositionFor, error, parseBody, parseSearch, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { UploadManager } from '@axium/server/uploads';
 import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import * as z from 'zod';
-import type * as ai from '../../common.js';
+import * as ai from '../../common.js';
 import * as sandbox from '../sandbox.js';
 
 interface Target {
@@ -80,8 +80,9 @@ addRoute({
 	path: '/api/ai/sandbox/:id',
 	params: { id: z.uuid() },
 	async GET(request, { id }): AsyncResult<'GET', 'ai/sandbox/:id'> {
+		const { search } = parseSearch(request, ai.SandboxQuery);
 		const target = await authTarget(request, id);
-		return await requireSandbox(target).list(request.signal).catch(withError('Could not list the files', 502));
+		return await requireSandbox(target).list(search, request.signal).catch(withError('Could not list the files', 502));
 	},
 });
 
@@ -108,11 +109,14 @@ addRoute({
 		if (!path) error(400, 'Missing path');
 
 		const target = await authTarget(request, id);
-		const stream = await requireSandbox(target).open(path, request.signal).catch(withError('Could not read the file', 502));
+		const download =
+			(await requireSandbox(target).open(path, request.signal).catch(withError('Could not read the file', 502))) ??
+			error(404, 'There is no such file in the sandbox');
 
-		return new Response(Readable.toWeb(stream) as ReadableStream, {
+		return new Response(Readable.toWeb(download.stream) as ReadableStream, {
 			headers: {
 				'Content-Type': 'application/octet-stream',
+				'Content-Length': String(download.size),
 				'Content-Disposition': contentDispositionFor(path.split('/').at(-1) || 'file'),
 			},
 		});

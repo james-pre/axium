@@ -12,18 +12,38 @@
 
 	let listing = $state<ai.SandboxFiles>(),
 		error = $state<string>(),
-		loading = $state(false);
+		loading = $state(false),
+		search = $state(''),
+		latest = 0,
+		searchTimeout: ReturnType<typeof setTimeout> | undefined;
+
+	/** Milliseconds after typing stops before searching */
+	const searchDelay = 250;
 
 	async function load() {
+		const request = ++latest;
 		loading = true;
 		error = undefined;
 		try {
-			listing = await fetchAPI('GET', 'ai/sandbox/:id', {}, conversationId);
+			const result = await fetchAPI('GET', 'ai/sandbox/:id', search.trim() ? { search: search.trim() } : {}, conversationId);
+			if (request == latest) listing = result;
 		} catch (cause) {
-			error = cause instanceof Error ? cause.message : String(cause);
+			if (request == latest) error = cause instanceof Error ? cause.message : String(cause);
 		} finally {
-			loading = false;
+			if (request == latest) loading = false;
 		}
+	}
+
+	function searchLater() {
+		clearTimeout(searchTimeout);
+		searchTimeout = setTimeout(load, searchDelay);
+	}
+
+	$effect(() => () => clearTimeout(searchTimeout));
+
+	function split(path: string): { name: string; folder: string } {
+		const slash = path.lastIndexOf('/');
+		return { name: path.slice(slash + 1), folder: path.slice(0, Math.max(slash, 0)) };
 	}
 </script>
 
@@ -40,19 +60,27 @@
 
 <dialog id={dialogId}>
 	<h3>{text('ai.sandbox.files')}</h3>
+	<input type="search" class="search" bind:value={search} placeholder={text('ai.sandbox.search')} oninput={searchLater} />
 	{#if error}
 		<p class="error">{error}</p>
 	{:else if loading && !listing}
 		<p class="subtle">{text('ai.sandbox.loading')}</p>
 	{:else if !listing?.files.length}
-		<p class="subtle">{text('ai.sandbox.empty')}</p>
+		<p class="subtle">{search.trim() ? text('ai.sandbox.no_results') : text('ai.sandbox.empty')}</p>
 	{:else}
-		<div class="list">
+		<div class={['list', loading && 'loading']}>
 			{#each listing.files as file (file.path)}
-				<a class="file" href={downloadURL(conversationId, file.path)} download={file.path.split('/').at(-1)}>
-					<Icon i={forPath(file.path)} --size="14px" />
-					<span class="path">{file.path}</span>
-					<span class="subtle">{formatBytes(file.size)}</span>
+				{const { name, folder } = split(file.path)}
+				<a class="file" href={downloadURL(conversationId, file.path)} download={name}>
+					<Icon i={forPath(file.path)} --size="16px" />
+					<span class="path">
+						<span class="name">{name}</span>
+						{#if folder}<span class="folder subtle">{folder}</span>{/if}
+					</span>
+					<span class="modified subtle">
+						{new Date(file.modified).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+					</span>
+					<span class="size subtle">{formatBytes(file.size)}</span>
 					<Icon i="download" --size="14px" />
 				</a>
 			{/each}
@@ -71,26 +99,36 @@
 	}
 
 	dialog {
-		width: min(32em, 90vw);
+		width: 56em;
+		container: sandbox-files / inline-size;
 
 		h3 {
 			margin-top: 0;
 		}
 	}
 
+	.search {
+		width: 100%;
+		margin-bottom: 0.75em;
+	}
+
 	.list {
 		display: flex;
 		flex-direction: column;
 		gap: 0.25em;
-		max-height: 60vh;
+		height: 60vh;
 		margin-bottom: 1em;
 		overflow-y: auto;
+
+		&.loading {
+			opacity: 60%;
+		}
 	}
 
 	.file {
 		display: flex;
 		align-items: center;
-		gap: 0.5em;
+		gap: 0.75em;
 		padding: 0.5em 0.75em;
 		border-radius: 0.5em;
 		color: inherit;
@@ -101,10 +139,37 @@
 		}
 
 		.path {
+			display: flex;
 			flex: 1;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
+			flex-direction: column;
+			min-width: 0;
+
+			> * {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+		}
+
+		.folder {
+			font-size: 0.85em;
+		}
+
+		.modified,
+		.size {
+			flex-shrink: 0;
+			font-size: 0.9em;
+		}
+
+		.size {
+			min-width: 5em;
+			text-align: right;
+		}
+	}
+
+	@container sandbox-files (width < 36em) {
+		.file .modified {
+			display: none;
 		}
 	}
 

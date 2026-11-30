@@ -46,7 +46,8 @@ export interface Sandbox {
 	run(command: string, options?: CommandOptions): Promise<CommandResult>;
 	read(path: string, signal?: AbortSignal): Promise<Uint8Array>;
 	write(path: string, data: Uint8Array | ReadableStream<Uint8Array>, signal?: AbortSignal): Promise<void>;
-	list(signal?: AbortSignal): Promise<ai.SandboxFiles>;
+	/** @param search Only lists files whose paths contain this, ignoring case */
+	list(search?: string, signal?: AbortSignal): Promise<ai.SandboxFiles>;
 }
 
 export interface Context {

@@ -99,6 +99,10 @@ interface PromptParts {
 	sandboxNetwork?: ai.SandboxNetwork;
 }
 
+const sandboxFilesGuidance =
+	'To give the user a file from the sandbox, link to its path in your reply, e.g. [report.pdf](/work/report.pdf); the link downloads it. ' +
+	'Images can be shown the same way, e.g. ![Chart](/work/chart.png). The user can also browse the sandbox files themselves.';
+
 const sandboxNetworkGuidance: Record<ai.SandboxNetwork, string> = {
 	none: 'The sandbox has no internet access, so only what is already installed can be used (see `pip list`). If a task needs more, tell the user they can allow package registries in their AI preferences.',
 	packages:
@@ -137,7 +141,7 @@ ${homeTimeZone && homeTimeZone != timeZone ? ` Their home time zone is ${homeTim
 	);
 
 	if (offered.length) sections.push(toolGuidance);
-	if (sandboxNetwork) sections.push(sandboxNetworkGuidance[sandboxNetwork]);
+	if (sandboxNetwork) sections.push(sandboxFilesGuidance, sandboxNetworkGuidance[sandboxNetwork]);
 	if (remembered) sections.push(remembered);
 	if (voice) sections.push(voiceGuidance);
 	if (instructions) sections.push(`The user has given these instructions for every conversation:\n\n${instructions}`);

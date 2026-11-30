@@ -33,6 +33,12 @@ const maxReadSize = 32 * 1024 * 1024;
 /** The most files listed */
 const maxListed = 1000;
 
+/** Folders of caches, installed packages and tool data, which are left out of listings wherever they are */
+const unlisted = ['.cache', '.local', '.config', '.npm', 'node_modules', '__pycache__', '.git', '.venv'];
+
+/** Exits with this when a downloaded file doesn't exist */
+const missingExitCode = 3;
+
 function directory(...parts: string[]): string {
 	return join(getConfig('@axium/ai').data_dir, 'sandbox', ...parts);
 }
@@ -129,6 +135,32 @@ function quote(text: string): string {
 	return `'${text.replaceAll("'", `'\\''`)}'`;
 }
 
+/** Reads up to the first line break, leaving the rest in the stream; nothing if the stream ends first */
+async function readLine(stream: Readable): Promise<string | undefined> {
+	const line = Promise.withResolvers<string | undefined>();
+	let buffered = Buffer.alloc(0);
+
+	function onReadable() {
+		for (let chunk: Buffer | null; (chunk = stream.read()) !== null; ) {
+			buffered = Buffer.concat([buffered, chunk]);
+			const lineEnd = buffered.indexOf(0x0a);
+			if (lineEnd == -1) continue;
+			if (lineEnd + 1 < buffered.length) stream.unshift(buffered.subarray(lineEnd + 1));
+			line.resolve(buffered.subarray(0, lineEnd).toString());
+			return;
+		}
+	}
+
+	const onEnd = () => line.resolve(undefined);
+
+	stream.on('readable', onReadable).on('end', onEnd).on('error', line.reject);
+	try {
+		return await line.promise;
+	} finally {
+		stream.off('readable', onReadable).off('end', onEnd).off('error', line.reject);
+	}
+}
+
 interface ExecOptions extends Pick<vm.Options, 'stdin' | 'signal'>, Partial<Pick<vm.Options, 'network'>> {
 	/** In milliseconds */
 	timeout?: number;
@@ -178,9 +210,15 @@ export interface SandboxOptions {
 	network: ai.SandboxNetwork;
 }
 
+export interface Download {
+	/** In bytes */
+	size: number;
+	stream: Readable;
+}
+
 export interface ServerSandbox extends tools.Sandbox {
-	/** Streams a file, for downloads */
-	open(path: string, signal?: AbortSignal): Promise<Readable>;
+	/** Streams a file, for downloads, or nothing when there is no such file */
+	open(path: string, signal?: AbortSignal): Promise<Download | undefined>;
 }
 
 /** A conversation's sandbox, or nothing while the sandbox isn't available */
@@ -220,8 +258,11 @@ cat -- ${quote(path)}`;
 			const command = `mkdir -p -- "$(dirname -- ${quote(path)})" && cat > ${quote(path)}`;
 			check(await exec(disk, temporary, command, { stdin: data, signal }), 'write ' + path);
 		},
-		async list(signal) {
-			const command = `find . -xdev -path ./lost+found -prune -o -type f -printf '%s\\t%T@\\t%P\\0' | head -z -n ${maxListed + 1}`;
+		async list(search, signal) {
+			const pruned = ['-path ./lost+found', ...unlisted.map(name => '-name ' + quote(name))].join(' -o ');
+			const pattern = search ? `-iwholename ${quote('*' + search.replace(/[*?[\]\\]/g, '\\$&') + '*')} ` : '';
+			const command = `find . -xdev \\( ${pruned} \\) -prune -o -type f ${pattern}-printf '%s\\t%T@\\t%P\\0' \
+| sort -z -t "$(printf '\\t')" -k 3 | head -z -n ${maxListed + 1}`;
 			const output = check(await exec(disk, temporary, command, { signal }), 'list files');
 			const entries = output.toString().split('\0').filter(Boolean);
 			const files = entries.slice(0, maxListed).map((entry): ai.SandboxFile => {
@@ -231,23 +272,35 @@ cat -- ${quote(path)}`;
 			return { files, truncated: entries.length > maxListed };
 		},
 		async open(path, signal) {
-			let opened!: (stream: Readable) => void;
-			const stream = new Promise<Readable>(resolve => (opened = resolve));
+			const download = Promise.withResolvers<Download | undefined>();
+
+			const command = `[ -f ${quote(path)} ] || exit ${missingExitCode}
+stat -L -c %s -- ${quote(path)} && exec cat -- ${quote(path)}`;
 
 			const done = withLock(disk, async () => {
 				await prepareDisk(disk, temporary);
 				await acquire(signal);
 				try {
-					const running = await vm.start(vmOptions(disk, `cat -- ${quote(path)}`, { signal }));
-					running.stderr.resume();
-					opened(running.stdout);
-					await running.exited;
+					const running = await vm.start(vmOptions(disk, command, { signal }));
+					let errors = '';
+					running.stderr.setEncoding('utf8').on('data', (text: string) => (errors = (errors + text).slice(0, 4096)));
+
+					const size = await readLine(running.stdout);
+					if (size !== undefined) {
+						download.resolve({ size: Number(size), stream: running.stdout });
+						await running.exited;
+						return;
+					}
+
+					const { exitCode } = await running.exited;
+					if (exitCode != missingExitCode) throw new Error(errors.trim() || 'Could not read ' + path);
+					download.resolve(undefined);
 				} finally {
 					release();
 				}
 			});
 
-			return await Promise.race([stream, done.then(() => stream)]);
+			return await Promise.race([download.promise, done.then(() => download.promise)]);
 		},
 	};
 }

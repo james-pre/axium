@@ -14,7 +14,7 @@
 	import { isMobile } from '@axium/client/web';
 	import { bytes as formatBytes } from 'utilium/format';
 	import { markdown } from './markdown.js';
-	import { downloadURL } from './sandbox.js';
+	import { downloadURL, sandboxLinks } from './sandbox.js';
 	import * as voice from './voice.svelte.js';
 	import ToolCall from './ToolCall.svelte';
 
@@ -128,7 +128,11 @@
 	{/if}
 
 	{#if message.content && message.role == 'assistant'}
-		<div class="markdown" {@attach markdown(message.content)}></div>
+		<div
+			class="markdown"
+			data-sveltekit-reload
+			{@attach markdown(message.content, { resolve: sandboxLinks(message.conversationId) })}
+		></div>
 	{:else if message.content && draft === undefined}
 		<div class="bubble text">{message.content}</div>
 	{:else if pending && !message.reasoning}
@@ -323,6 +327,11 @@
 		:global(.code-block) {
 			position: relative;
 			margin: 1em 0;
+		}
+
+		:global(img) {
+			max-width: 100%;
+			border-radius: 0.5em;
 		}
 
 		:global(.code-copy) {
