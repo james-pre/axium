@@ -278,6 +278,7 @@
 		},
 		"tool": {
 			"fetch_url": "Read web page",
+			"fetch_url_raw": "Fetched",
 			"search_web": "Web search",
 			"list_notes": "List notes",
 			"read_note": "Read note",

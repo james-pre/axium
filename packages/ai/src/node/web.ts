@@ -83,12 +83,19 @@ function cookieHeader(cookies: Cookies, url: URL): string | undefined {
 	return Array.from(forHost, ([name, value]) => `${name}=${value}`).join('; ');
 }
 
+/** What to do when a site refuses automated reading, suggesting the Wayback Machine's latest copy */
+function alternatives(url: URL): string {
+	if (url.hostname == 'web.archive.org') return 'Use another source.';
+	return `Use another source, or fetch an archived copy from https://web.archive.org/web/2id_/${url.href} (it may be out of date).`;
+}
+
 function failure(url: URL, response: http.IncomingMessage): Error {
 	const status = response.statusCode ?? 0;
 	if (response.headers['cf-mitigated'] == 'challenge') {
-		return new Error(`${url.hostname} requires a browser check (CAPTCHA) that can't be passed automatically. Use another source.`);
+		return new Error(`${url.hostname} requires a browser check (CAPTCHA) that can't be passed automatically. ${alternatives(url)}`);
 	}
-	if (status == 429) return new Error(`${url.hostname} is limiting requests (429 Too Many Requests). Use another source or try later.`);
+	if (status == 429) return new Error(`${url.hostname} is limiting requests (429 Too Many Requests). ${alternatives(url)}`);
+	if (status == 403) return new Error(`${url.hostname} refused the request (403 Forbidden), which may mean it blocks automated reading. ${alternatives(url)}`);
 	return new Error(`The server responded with ${status} ${response.statusMessage ?? ''}`.trim());
 }
 
@@ -153,51 +160,65 @@ async function fetchPublic(url: URL, signal: AbortSignal, redirects: number = 5,
 	return { url, type: type.split(';')[0].trim().toLowerCase(), body: decoder.decode(Buffer.concat(chunks).subarray(0, maxBytes)) };
 }
 
-/** A page as the model reads it */
+/** Content as the model reads it */
 interface Readable {
 	url: string;
 	title?: string;
+	/** The content's MIME type, for raw content */
+	type?: string;
 	text: string;
 }
 
-/** Recently read pages by requested URL, so reading further into one doesn't fetch it again */
-const recent = new Map<string, { expires: number; page: Readable }>();
+/** Recently fetched content by how it was read and the requested URL, so reading further into it doesn't fetch it again */
+const recent = new Map<string, { expires: number; readable: Readable }>();
 
-/** Milliseconds a page is kept */
+/** Milliseconds content is kept */
 const keepTime = 15 * 60_000;
 const keepCount = 32;
 
-async function read(url: string, signal: AbortSignal): Promise<Readable> {
+async function remembered(key: string, load: () => Promise<Readable>): Promise<Readable> {
 	const now = Date.now();
-	for (const [key, entry] of recent) if (entry.expires < now) recent.delete(key);
+	for (const [existing, entry] of recent) if (entry.expires < now) recent.delete(existing);
 
-	const cached = recent.get(url);
-	if (cached) return cached.page;
+	const cached = recent.get(key);
+	if (cached) return cached.readable;
 
-	const page = await fetchPublic(new URL(url), signal);
-	let readable: Readable;
-
-	if (page.type == 'text/html' || page.type == 'application/xhtml+xml') {
-		const { title, markdown } = htmlToMarkdown(page.body, page.url);
-		if (!markdown.trim()) {
-			throw new Error(
-				`${page.url.hostname} sent a page with no readable text. It may need JavaScript or block automated reading. Use another source.`
-			);
-		}
-		readable = { url: page.url.href, title, text: markdown };
-	} else if (page.type.startsWith('text/') || page.type.includes('json') || page.type.includes('xml')) {
-		readable = { url: page.url.href, text: page.body };
-	} else {
-		throw new Error(`Can't read ${page.type || 'this kind of content'}`);
-	}
-
-	recent.set(url, { expires: now + keepTime, page: readable });
+	const readable = await load();
+	recent.set(key, { expires: now + keepTime, readable });
 	if (recent.size > keepCount) recent.delete(recent.keys().next().value!);
-
 	return readable;
 }
 
-/** Characters of a page given to the model at once */
+function isText(type: string): boolean {
+	return type.startsWith('text/') || /json|xml|javascript|yaml|toml|csv/.test(type);
+}
+
+async function read(url: string, signal: AbortSignal): Promise<Readable> {
+	return await remembered('read:' + url, async () => {
+		const page = await fetchPublic(new URL(url), signal);
+
+		if (page.type == 'text/html' || page.type == 'application/xhtml+xml') {
+			const { title, markdown } = htmlToMarkdown(page.body, page.url);
+			if (markdown.trim()) return { url: page.url.href, title, text: markdown };
+			throw new Error(
+				`${page.url.hostname} sent a page with no readable text, which may mean it needs JavaScript or blocks automated reading. ${alternatives(page.url)}`
+			);
+		}
+
+		if (isText(page.type)) return { url: page.url.href, text: page.body };
+		throw new Error(`Can't read ${page.type || 'this kind of content'}`);
+	});
+}
+
+async function readRaw(url: string, signal: AbortSignal): Promise<Readable> {
+	return await remembered('raw:' + url, async () => {
+		const page = await fetchPublic(new URL(url), signal);
+		if (page.type && !isText(page.type)) throw new Error(`Can't fetch ${page.type} as text`);
+		return { url: page.url.href, type: page.type || undefined, text: page.body };
+	});
+}
+
+/** Characters of content given to the model at once */
 const partSize = 20_000;
 
 tools.add({
@@ -228,6 +249,30 @@ tools.add({
 			title: page.title,
 			text,
 			...(end < page.text.length && { next: end, length: page.text.length }),
+		};
+	},
+});
+
+tools.add({
+	name: 'fetch_url_raw',
+	description:
+		'Fetches the raw text at a public URL without converting it, such as JSON from an API, a feed, a data file or a page\'s HTML source. ' +
+		'Use fetch_url to read web pages. Long content is returned in parts: when a result has `next`, call again with it as `offset` to read further.',
+	environment: 'web',
+	access: 'read',
+	input: z.object({
+		url: z.url({ protocol: /^https?$/ }).describe('An absolute http or https URL'),
+		offset: z.int().nonnegative().optional().describe('Where to continue reading, from `next` in an earlier result'),
+	}),
+	async run({ url, offset = 0 }, { signal }) {
+		const content = await readRaw(url, signal);
+		const text = content.text.slice(offset, offset + partSize);
+		const end = offset + text.length;
+		return {
+			url: content.url,
+			type: content.type,
+			text,
+			...(end < content.text.length && { next: end, length: content.text.length }),
 		};
 	},
 });
