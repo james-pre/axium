@@ -24,6 +24,8 @@ export interface CustomNodeSuggestions<Data> {
 	/** Typing this character opens the suggestion list. */
 	char: string;
 	items(query: string, signal: AbortSignal): SuggestionItem<Data>[] | Promise<SuggestionItem<Data>[]>;
+	/** Shows each item in place of its icon and text */
+	render?: Snippet<[SuggestionItem<Data>]>;
 }
 
 /** The element a node is copied as, so other apps keep something meaningful, like a link. */
@@ -184,7 +186,7 @@ export function defineNode<Data>(options: CustomNodeOptions<Data>): CustomNode<D
 								.run();
 						},
 						floatingUi: { strategy: 'fixed' },
-						render: renderSuggestions<Data>,
+						render: () => renderSuggestions<Data>(options.suggest?.render),
 					})
 				);
 			}
@@ -196,7 +198,7 @@ export function defineNode<Data>(options: CustomNodeOptions<Data>): CustomNode<D
 	return { ...options, extension };
 }
 
-function renderSuggestions<Data>() {
+function renderSuggestions<Data>(render?: Snippet<[SuggestionItem<Data>]>) {
 	const element = document.createElement('div');
 	element.popover = 'manual';
 	element.className = 'rich-text-suggestions';
@@ -219,7 +221,7 @@ function renderSuggestions<Data>() {
 	return {
 		onStart(props: SuggestionProps<SuggestionItem<Data>, SuggestionItem<Data>>) {
 			sync(props);
-			list = mount(SuggestionList<Data>, { target: element, props: { suggestions } });
+			list = mount(SuggestionList<Data>, { target: element, props: { suggestions, render } });
 			removePositioning = props.mount(element);
 			element.showPopover();
 		},

@@ -1,12 +1,15 @@
 <script lang="ts" generics="Data">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
+	import type { Snippet } from 'svelte';
 	import type { SuggestionItem } from './nodes.svelte.js';
 
 	const {
 		suggestions,
+		render,
 	}: {
 		suggestions: { items: SuggestionItem<Data>[]; loading: boolean; select(item: SuggestionItem<Data>): void };
+		render?: Snippet<[SuggestionItem<Data>]>;
 	} = $props();
 
 	let active = $state(0);
@@ -48,8 +51,12 @@
 			onclick={() => suggestions.select(item)}
 			onpointerenter={() => (active = index)}
 		>
-			{#if item.i}<Icon i={item.i} />{/if}
-			{item.text}
+			{#if render}
+				{@render render(item)}
+			{:else}
+				{#if item.i}<Icon i={item.i} />{/if}
+				{item.text}
+			{/if}
 		</div>
 	{:else}
 		<div class="empty">{text(suggestions.loading ? 'RichText.suggestions_loading' : 'RichText.suggestions_empty')}</div>
