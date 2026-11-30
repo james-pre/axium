@@ -13,10 +13,12 @@ function decodeEntities(text: string): string {
 
 /** Text nodes for `text`, where line breaks become hard breaks */
 function textNodes(text: string, marks: RichTextMark[]): RichTextNode[] {
-	return text.split('\n').flatMap((line, index): RichTextNode[] => [
-		...(index ? [{ type: 'hardBreak' }] : []),
-		...(line ? [{ type: 'text', text: line, ...(marks.length && { marks }) }] : []),
-	]);
+	return text
+		.split('\n')
+		.flatMap((line, index): RichTextNode[] => [
+			...(index ? [{ type: 'hardBreak' }] : []),
+			...(line ? [{ type: 'text', text: line, ...(marks.length && { marks }) }] : []),
+		]);
 }
 
 function inline(tokens: Token[], marks: RichTextMark[] = []): RichTextNode[] {
@@ -73,7 +75,9 @@ function block(token: Token): RichTextNode[] {
 		case 'text':
 			return [paragraph('tokens' in token && token.tokens ? token.tokens : [token])];
 		case 'heading':
-			return [{ type: 'heading', attrs: { level: (token as Tokens.Heading).depth }, content: inline((token as Tokens.Heading).tokens) }];
+			return [
+				{ type: 'heading', attrs: { level: (token as Tokens.Heading).depth }, content: inline((token as Tokens.Heading).tokens) },
+			];
 		case 'code':
 			return [
 				{
@@ -245,7 +249,13 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 					.map(line => '> ' + line)
 					.join('\n');
 			case 'codeBlock':
-				return '```' + String(current.attrs?.language ?? '') + '\n' + (current.content ?? []).map(child => child.text ?? '').join('') + '\n```';
+				return (
+					'```' +
+					String(current.attrs?.language ?? '') +
+					'\n' +
+					(current.content ?? []).map(child => child.text ?? '').join('') +
+					'\n```'
+				);
 			case 'horizontalRule':
 				return '---';
 			case 'bulletList':
