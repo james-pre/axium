@@ -145,6 +145,7 @@ async function readLine(stream: Readable): Promise<string | undefined> {
 			buffered = Buffer.concat([buffered, chunk]);
 			const lineEnd = buffered.indexOf(0x0a);
 			if (lineEnd == -1) continue;
+			stopListening();
 			if (lineEnd + 1 < buffered.length) stream.unshift(buffered.subarray(lineEnd + 1));
 			line.resolve(buffered.subarray(0, lineEnd).toString());
 			return;
@@ -153,11 +154,15 @@ async function readLine(stream: Readable): Promise<string | undefined> {
 
 	const onEnd = () => line.resolve(undefined);
 
+	function stopListening() {
+		stream.off('readable', onReadable).off('end', onEnd).off('error', line.reject);
+	}
+
 	stream.on('readable', onReadable).on('end', onEnd).on('error', line.reject);
 	try {
 		return await line.promise;
 	} finally {
-		stream.off('readable', onReadable).off('end', onEnd).off('error', line.reject);
+		stopListening();
 	}
 }
 
