@@ -1,15 +1,16 @@
 import { getConfig } from '@axium/core';
+import type { Element } from 'domhandler';
+import { DomUtils, parseDocument } from 'htmlparser2';
 import * as http from 'node:http';
 import * as https from 'node:https';
 import type * as stream from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import * as zlib from 'node:zlib';
+import { decodeUTF8 } from 'utilium';
 import * as z from 'zod';
-import type { Element } from 'domhandler';
-import { DomUtils, parseDocument } from 'htmlparser2';
+import * as tools from '../tools.js';
 import { htmlToMarkdown } from './markdown.js';
 import { checkLiteral, publicLookup } from './network.js';
-import * as tools from '../tools.js';
 
 /** Bytes read from a page, after decompression */
 const maxBytes = 2 * 1024 * 1024;
@@ -86,7 +87,7 @@ function cookieHeader(cookies: Cookies, url: URL): string | undefined {
 /** What to do when a site refuses automated reading, suggesting the Wayback Machine's latest copy */
 function alternatives(url: URL): string {
 	if (url.hostname == 'web.archive.org') return 'Use another source.';
-	return `Use another source, or fetch an archived copy from https://web.archive.org/web/2id_/${url.href} (it may be out of date).`;
+	return `Use another source, open it with browse_url if you have that tool, or fetch an archived copy from https://web.archive.org/web/2id_/${url.href} (it may be out of date).`;
 }
 
 function failure(url: URL, response: http.IncomingMessage): Error {
@@ -224,6 +225,25 @@ async function readRaw(url: string, signal: AbortSignal): Promise<Readable> {
 /** Characters of content given to the model at once */
 const partSize = 20_000;
 
+/** The part of a page starting at `offset`, ending at a paragraph or line break where possible */
+function part(page: Readable, offset: number) {
+	let text = page.text.slice(offset, offset + partSize);
+	if (offset + text.length < page.text.length) {
+		const paragraph = text.lastIndexOf('\n\n');
+		const line = text.lastIndexOf('\n');
+		const breakAt = paragraph > partSize / 2 ? paragraph : line;
+		if (breakAt > partSize / 2) text = text.slice(0, breakAt);
+	}
+
+	const end = offset + text.length;
+	return {
+		url: page.url,
+		title: page.title,
+		text,
+		...(end < page.text.length && { next: end, length: page.text.length }),
+	};
+}
+
 tools.add({
 	name: 'fetch_url',
 	description:
@@ -236,23 +256,7 @@ tools.add({
 		offset: z.int().nonnegative().optional().describe('Where to continue reading, from `next` in an earlier result'),
 	}),
 	async run({ url, offset = 0 }, { signal }) {
-		const page = await read(url, signal);
-
-		let text = page.text.slice(offset, offset + partSize);
-		if (offset + text.length < page.text.length) {
-			const paragraph = text.lastIndexOf('\n\n');
-			const line = text.lastIndexOf('\n');
-			const breakAt = paragraph > partSize / 2 ? paragraph : line;
-			if (breakAt > partSize / 2) text = text.slice(0, breakAt);
-		}
-
-		const end = offset + text.length;
-		return {
-			url: page.url,
-			title: page.title,
-			text,
-			...(end < page.text.length && { next: end, length: page.text.length }),
-		};
+		return part(await read(url, signal), offset);
 	},
 });
 
@@ -277,6 +281,75 @@ tools.add({
 			text,
 			...(end < content.text.length && { next: end, length: content.text.length }),
 		};
+	},
+});
+
+/** Where the browser keeps its output and profile in the sandbox, which file listings leave out */
+const browserFolder = '.cache/axium-browser';
+
+/** Seconds a page may take to load */
+const browserTimeout = 45;
+
+/** Exits with this when the sandbox has no browser */
+const missingBrowserExitCode = 127;
+
+/** What `timeout` exits with when the page took too long */
+const timeoutExitCode = 124;
+
+const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
+
+/** Opens a page in headless Chromium in the sandbox, after its scripts run */
+async function browse(url: string, sandbox: tools.Sandbox, signal: AbortSignal): Promise<string> {
+	const command = `set -e
+rm -rf ${browserFolder} && mkdir -p ${browserFolder}/profile
+command -v chromium > /dev/null || exit ${missingBrowserExitCode}
+timeout ${browserTimeout} chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run \\
+	--disable-background-networking --disable-sync --disable-extensions --mute-audio \\
+	--user-data-dir=${browserFolder}/profile --proxy-server="$https_proxy" \\
+	--virtual-time-budget=10000 --timeout=30000 --dump-dom ${quote(url)} > ${browserFolder}/page.html`;
+
+	const result = await sandbox.run(command, { timeout: browserTimeout + 15, signal });
+	if (result.exitCode == missingBrowserExitCode) {
+		throw new Error('The sandbox has no browser. An administrator can add chromium to the sandbox setup script.');
+	}
+	if (result.timedOut || result.exitCode == timeoutExitCode)
+		throw new Error(`The page took longer than ${browserTimeout} seconds to load`);
+	if (result.exitCode !== 0) {
+		const errors = result.stderr.trim().split('\n').slice(-5).join('\n');
+		throw new Error('The browser failed' + (errors ? ':\n' + errors : ''));
+	}
+
+	return decodeUTF8(await sandbox.read(browserFolder + '/page.html', signal));
+}
+
+tools.add({
+	name: 'browse_url',
+	description:
+		"Opens a public web page in a headless browser in the sandbox, running its JavaScript, and returns the page's main content as Markdown. " +
+		'It is slower than fetch_url, so use it when fetch_url fails because a page needs JavaScript or a browser check. It cannot solve CAPTCHAs. ' +
+		'Long pages are returned in parts: when a result has `next`, call again with it as `offset` to read further.',
+	environment: 'sandbox',
+	access: 'read',
+	input: z.object({
+		url: z.url({ protocol: /^https?$/ }).describe('An absolute http or https URL'),
+		offset: z.int().nonnegative().optional().describe('Where to continue reading, from `next` in an earlier result'),
+	}),
+	async run({ url, offset = 0 }, { sandbox, signal, userId }) {
+		if (!sandbox) throw new Error('The sandbox is not available');
+		if (sandbox.network == 'none' || sandbox.network == 'packages') {
+			throw new Error(
+				'The sandbox can only reach package registries or nothing. The user can allow all public sites in their AI preferences under "Sandbox network access".'
+			);
+		}
+
+		const page = await remembered(`browse:${userId}:${url}`, async () => {
+			const html = await browse(url, sandbox, signal);
+			const { title, markdown } = htmlToMarkdown(html, new URL(url));
+			if (!markdown.trim()) throw new Error(`The page at ${url} has no readable text`);
+			return { url, title, text: markdown };
+		});
+
+		return part(page, offset);
 	},
 });
 

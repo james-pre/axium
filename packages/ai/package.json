@@ -76,6 +76,7 @@
 		"server": {
 			"routes": "routes",
 			"hooks": "./dist/hooks.js",
+			"cli": "./dist/server/cli.js",
 			"db": "./db.json",
 			"web_client_hooks": "./dist/common.js",
 			"integrations": {
@@ -141,7 +142,7 @@
 			"sandbox": {
 				"enabled": false,
 				"image": "docker.io/library/python:3.14",
-				"setup": "set -e\napt-get update\nDEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends imagemagick ffmpeg build-essential\nrm -rf /var/lib/apt/lists/*\npip install --no-cache-dir --root-user-action=ignore numpy pandas scipy matplotlib openpyxl xlrd pillow py7zr pypdf requests\n",
+				"setup": "set -e\napt-get update\nDEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends imagemagick ffmpeg build-essential chromium\nrm -rf /var/lib/apt/lists/*\npip install --no-cache-dir --root-user-action=ignore numpy pandas scipy matplotlib openpyxl xlrd pillow py7zr pypdf requests\n",
 				"memory": 2048,
 				"cpus": 2,
 				"disk": 4096,

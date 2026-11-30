@@ -37,6 +37,8 @@ export interface BuildOptions {
 	/** In MiB */
 	memory: number;
 	cpus: number;
+	/** Builds even when the image exists, replacing it once the new one is ready */
+	replace?: boolean;
 	signal?: AbortSignal;
 }
 
@@ -292,7 +294,7 @@ async function buildStep(name: string, options: Omit<vm.Options, 'asRoot' | 'tim
  * Layers are extracted onto the image inside a VM, where root can keep files' owners, which the host's unprivileged user can't.
  */
 export async function buildImage(options: BuildOptions): Promise<Image> {
-	const existing = await findImage(options.dir, options.reference, options.setup);
+	const existing = options.replace ? undefined : await findImage(options.dir, options.reference, options.setup);
 	if (existing) return existing;
 
 	const path = join(options.dir, imageKey(options.reference, options.setup));
@@ -348,6 +350,7 @@ export async function buildImage(options: BuildOptions): Promise<Image> {
 		const info: ImageInfo = { reference: options.reference, setup: options.setup, env, built: new Date() };
 		await writeFile(join(partial, 'image.json'), JSON.stringify(info, null, '\t'));
 		await rm(configPath);
+		if (existsSync(path)) await rename(path, `${path}.replaced-${Date.now()}`);
 		await rename(partial, path);
 		return { disk: join(path, 'root.img'), env };
 	} catch (error) {
