@@ -1,6 +1,7 @@
 import { count } from '@axium/server/database';
 import * as io from 'ioium';
 import './common.js';
+import './server/api/approvals.js';
 import './server/api/conversations.js';
 import './server/api/gateway.js';
 import './server/api/memories.js';

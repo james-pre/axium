@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { beforeNavigate, goto, invalidate } from '$app/navigation';
 	import * as ai from '@axium/ai/common';
-	import { watchConversation } from '@axium/ai/live';
+	import { onConversationChange, watchConversation } from '@axium/ai/live';
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon, InlineEdit } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
@@ -13,6 +13,8 @@
 	import Composer from './Composer.svelte';
 	import ContextMeter from './ContextMeter.svelte';
 	import ConversationMenu from './ConversationMenu.svelte';
+	import type { Approved } from '@axium/ai/client/approvals';
+	import ConversationPermissions from './ConversationPermissions.svelte';
 	import { attach } from './sandbox.js';
 	import SandboxFiles from './SandboxFiles.svelte';
 	import { viewTransition } from './transition.js';
@@ -28,7 +30,8 @@
 		admin = false,
 		actions,
 	}: {
-		conversation: Pick<ai.Conversation, 'id' | 'model' | 'reasoning'> & { messages: ai.Message[] };
+		conversation: Pick<ai.Conversation, 'id' | 'model' | 'reasoning'> &
+			Partial<Pick<ai.Conversation, 'allowedTools' | 'grants'>> & { messages: ai.Message[] };
 		models: ai.Models;
 		title: string;
 		ctrlEnter?: boolean;
@@ -49,7 +52,23 @@
 		container = $state<HTMLDivElement>(),
 		anonymous = $state(false),
 		decisions = $state<ai.Decisions>({}),
-		allowedTools = $state<string[]>([]);
+		allowedTools = $state<string[]>(conversation.allowedTools ?? []),
+		grants = $state<ai.Grants>(conversation.grants ?? {});
+
+	$effect(() =>
+		onConversationChange(updated => {
+			if (updated.id != conversation.id) return;
+			allowedTools = updated.allowedTools;
+			grants = updated.grants;
+		})
+	);
+
+	function savePermissions() {
+		if (temporary) return;
+		fetchAPI('PATCH', 'ai/conversations/:id', { allowedTools, grants: $state.snapshot(grants) }, conversation.id).catch(error =>
+			toast('error', error)
+		);
+	}
 
 	const generating = $derived(messages.some(message => message.status == 'pending'));
 	const visible = $derived(messages.filter(message => message.role != 'tool'));
@@ -169,16 +188,25 @@
 		const pending = await fetchAPI(
 			'PUT',
 			'ai/temporary/:id',
-			{ model: model || null, reasoning, anonymous, messages: temporaryHistory(), decisions: decided, allowedTools },
+			{
+				model: model || null,
+				reasoning,
+				anonymous,
+				messages: temporaryHistory(),
+				decisions: decided,
+				allowedTools,
+				grants: $state.snapshot(grants),
+			},
 			conversation.id
 		);
 		add(pending);
 	}
 
 	/** Records a choice for a call awaiting approval, and continues the response once every awaiting call has one */
-	async function decide(call: ai.ToolCall, decision: ai.Decision) {
-		decisions[call.id] = decision;
-		if (decision == 'chat' && temporary && !allowedTools.includes(call.name)) allowedTools.push(call.name);
+	async function decide(call: ai.ToolCall, decision: ai.Decision, { key, grant }: Approved) {
+		decisions[call.id] = grant ? { decision, grant } : decision;
+		if (temporary && decision == 'chat' && !allowedTools.includes(key)) allowedTools.push(key);
+		if (temporary && grant && (decision == 'chat' || decision == 'always')) grants[key] = grant;
 		if (!awaiting.every(message => message.toolCallId! in decisions)) return;
 
 		const decided = $state.snapshot(decisions);
@@ -348,6 +376,7 @@
 			{#if sandbox && messages.length}
 				<SandboxFiles conversationId={conversation.id} />
 			{/if}
+			<ConversationPermissions id={conversation.id} bind:allowedTools bind:grants />
 			{@render actions?.()}
 		{:else}
 			<div class="title">
@@ -368,6 +397,7 @@
 			{#if sandbox}
 				<SandboxFiles conversationId={conversation.id} />
 			{/if}
+			<ConversationPermissions id={conversation.id} bind:allowedTools bind:grants onchange={savePermissions} />
 			<ConversationMenu id={conversation.id} onrename={() => (renaming = true)} showToggle="always" />
 		{/if}
 	</div>
@@ -393,6 +423,7 @@
 					{ctrlEnter}
 					{results}
 					{decisions}
+					{grants}
 					onretry={index == visible.length - 1 && !generating ? retry : undefined}
 					onedit={(message.role == 'user' || (message.role == 'system' && admin)) && !generating
 						? content => edit(message.id, content)

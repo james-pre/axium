@@ -364,11 +364,22 @@ export const HubDetails = z.object({
 });
 export interface HubDetails extends z.infer<typeof HubDetails> {}
 
+/** What the user allowed a tool group, as the chosen value of each of its fields */
+export const Grant = z.record(z.string(), z.string().max(200));
+export type Grant = z.infer<typeof Grant>;
+
+/** Grants the user chose for the rest of a conversation, by tool group */
+export const Grants = z.record(z.string(), Grant);
+export type Grants = z.infer<typeof Grants>;
+
 export const ConversationInit = z.object({
 	title: z.string().max(200).optional(),
 	/** `null` uses the default model */
 	model: ModelId.nullish(),
 	reasoning: Reasoning.optional(),
+	/** Tools and tool groups the user allowed for the rest of the conversation */
+	allowedTools: z.string().array().max(100).optional(),
+	grants: Grants.optional(),
 });
 export type ConversationInit = z.infer<typeof ConversationInit>;
 
@@ -381,8 +392,9 @@ export const Conversation = z.object({
 	reasoning: Reasoning,
 	created: z.coerce.date(),
 	modified: z.coerce.date(),
-	/** Names of tools the user allowed for the rest of the conversation */
+	/** Tools and tool groups the user allowed for the rest of the conversation */
 	allowedTools: z.string().array(),
+	grants: Grants,
 });
 export interface Conversation extends z.infer<typeof Conversation> {}
 
@@ -413,9 +425,38 @@ export type Approval = z.infer<typeof Approval>;
 export const Decision = z.literal(['deny', 'once', 'chat', 'always']);
 export type Decision = z.infer<typeof Decision>;
 
+/** A decision, with what it allows when the tool's group has fields */
+export const DecisionInit = z.union([Decision, z.object({ decision: Decision, grant: Grant.optional() })]);
+export type DecisionInit = z.infer<typeof DecisionInit>;
+
 /** Tool call IDs mapped to the user's choice */
-export const Decisions = z.record(z.string(), Decision);
+export const Decisions = z.record(z.string(), DecisionInit);
 export type Decisions = z.infer<typeof Decisions>;
+
+export const GrantChoice = z.object({ value: z.string(), label: z.string() });
+export interface GrantChoice extends z.infer<typeof GrantChoice> {}
+
+export const GrantField = z.object({
+	key: z.string(),
+	label: z.string(),
+	/** Ordered ones go from narrowest to widest */
+	choices: GrantChoice.array(),
+	/** Used when the user hasn't chosen */
+	default: z.string(),
+});
+export interface GrantField extends z.infer<typeof GrantField> {}
+
+/** How the user approves a tool, or the group of tools it belongs to */
+export const ApprovalInfo = z.object({
+	/** The group's name, or the tool's when it has no group */
+	key: z.string(),
+	/** The group's label; tools without a group are named by their locale text */
+	label: z.string().optional(),
+	/** Names of the tools approved together */
+	tools: z.string().array(),
+	fields: GrantField.array(),
+});
+export interface ApprovalInfo extends z.infer<typeof ApprovalInfo> {}
 
 export const ToolCall = z.object({
 	id: z.string(),
@@ -503,8 +544,9 @@ export const TemporaryInit = z.object({
 	messages: TemporaryMessage.array().min(1).max(1000),
 	/** For the tool calls at the end of `messages` that await the user */
 	decisions: Decisions.optional(),
-	/** Names of tools the user allowed for the rest of the conversation */
+	/** Tools and tool groups the user allowed for the rest of the conversation */
 	allowedTools: z.string().array().max(100).default([]),
+	grants: Grants.default({}),
 });
 export interface TemporaryInit extends z.infer<typeof TemporaryInit> {}
 
@@ -606,7 +648,7 @@ export const Preferences = z
 					prefix: 'ai.sandbox_network',
 					feature: 'ai-network',
 				}),
-				/** Per-tool overrides of whether write calls ask first, by tool name */
+				/** Overrides of whether calls ask first, by tool or tool group name */
 				approvals: z
 					.record(z.string(), Approval)
 					.default({})
@@ -785,6 +827,10 @@ const AIAPI = {
 	},
 	'ai/sandbox': {
 		GET: z.object({ available: z.boolean() }),
+	},
+	'ai/approvals/:key': {
+		/** How the requesting user approves a tool or tool group, with their choices for its fields */
+		GET: ApprovalInfo,
 	},
 	'ai/sandbox/:id': {
 		/** Lists the files in a conversation's sandbox, leaving out caches and tool folders */

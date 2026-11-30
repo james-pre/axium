@@ -2,25 +2,51 @@
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
+	import { approvalInfo, completeGrant, type Approved } from '@axium/ai/client/approvals';
 	import { downloadURL } from './sandbox.js';
 
 	const {
 		call,
 		result,
 		decision,
+		grants,
 		ondecide,
 	}: {
 		call: ai.ToolCall;
 		/** The call's tool message, once it exists */
 		result?: ai.Message;
 		/** The user's choice while other calls still await one */
-		decision?: ai.Decision;
-		ondecide?(decision: ai.Decision): void;
+		decision?: ai.DecisionInit;
+		/** What the user allowed tool groups for the rest of the conversation, preselected when asking */
+		grants?: ai.Grants;
+		ondecide?(decision: ai.Decision, approved: Approved): void;
 	} = $props();
 
 	const choices = ['deny', 'once', 'chat', 'always'] as const satisfies ai.Decision[];
 
 	const status = $derived(result?.status ?? 'pending');
+
+	const chosenDecision = $derived(typeof decision == 'string' ? decision : decision?.decision);
+
+	let approval = $state<ai.ApprovalInfo>(),
+		grant = $state<ai.Grant>({});
+
+	$effect(() => {
+		if (status != 'awaiting') return;
+		approvalInfo(call.name)
+			.then(info => {
+				approval = info;
+				grant = completeGrant(info, grants?.[info.key]);
+			})
+			.catch(() => (approval = undefined));
+	});
+
+	function decide(choice: ai.Decision) {
+		ondecide?.(choice, {
+			key: approval?.key ?? call.name,
+			grant: approval?.fields.length ? $state.snapshot(grant) : undefined,
+		});
+	}
 
 	const icons: Record<ai.MessageStatus, string> = {
 		pending: 'spinner-third',
@@ -80,10 +106,24 @@
 	{/if}
 
 	{#if status == 'awaiting'}
+		{#if approval?.fields.length}
+			<div class="grant">
+				{#each approval.fields as field (field.key)}
+					<label>
+						<span class="subtle">{field.label}</span>
+						<select bind:value={grant[field.key]}>
+							{#each field.choices as choice (choice.value)}
+								<option value={choice.value}>{choice.label}</option>
+							{/each}
+						</select>
+					</label>
+				{/each}
+			</div>
+		{/if}
 		<div class="approval">
-			<span>{text('ai.tool_awaiting')}</span>
+			<span>{approval?.label ? text('ai.tool_awaiting_group', { group: approval.label }) : text('ai.tool_awaiting')}</span>
 			{#each choices as choice}
-				<button class={[choice != 'deny' && 'approve', decision == choice && 'chosen']} onclick={() => ondecide?.(choice)}>
+				<button class={[choice != 'deny' && 'approve', chosenDecision == choice && 'chosen']} onclick={() => decide(choice)}>
 					{text(`ai.tool_decision.${choice}`)}
 				</button>
 			{/each}
@@ -146,6 +186,23 @@
 		overflow: auto;
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
+	}
+
+	.grant {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75em;
+
+		label {
+			display: flex;
+			flex-direction: column;
+			gap: 0.25em;
+			min-width: 0;
+		}
+
+		select {
+			max-width: 100%;
+		}
 	}
 
 	.approval {

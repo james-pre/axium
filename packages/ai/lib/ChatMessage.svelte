@@ -15,6 +15,7 @@
 	import { markdown } from './markdown.js';
 	import { downloadURL, sandboxLinks } from './sandbox.js';
 	import * as voice from './voice.svelte.js';
+	import type { Approved } from '@axium/ai/client/approvals';
 	import ToolCall from './ToolCall.svelte';
 
 	const {
@@ -22,6 +23,7 @@
 		ctrlEnter = false,
 		results,
 		decisions,
+		grants,
 		onretry,
 		onedit,
 		ondecide,
@@ -33,10 +35,12 @@
 		results?: Map<string, ai.Message>;
 		/** Choices for calls awaiting approval, before they are sent */
 		decisions?: ai.Decisions;
+		/** What the user allowed tool groups for the rest of the conversation */
+		grants?: ai.Grants;
 		onretry?(): void;
 		/** Replaces the message's content */
 		onedit?(content: string): Promise<unknown>;
-		ondecide?(call: ai.ToolCall, decision: ai.Decision): void;
+		ondecide?(call: ai.ToolCall, decision: ai.Decision, approved: Approved): void;
 	} = $props();
 
 	let draft = $state<string>();
@@ -139,7 +143,13 @@
 	{/if}
 
 	{#each message.toolCalls ?? [] as call (call.id)}
-		<ToolCall {call} result={results?.get(call.id)} decision={decisions?.[call.id]} ondecide={decision => ondecide?.(call, decision)} />
+		<ToolCall
+			{call}
+			{grants}
+			result={results?.get(call.id)}
+			decision={decisions?.[call.id]}
+			ondecide={(decision, approved) => ondecide?.(call, decision, approved)}
+		/>
 	{/each}
 
 	{#if message.status == 'error'}

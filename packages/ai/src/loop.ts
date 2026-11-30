@@ -49,12 +49,14 @@ export interface TurnInit {
 	history(): Promise<ai.Message[]>;
 	/** For tool calls awaiting the user; calls without a decision are denied */
 	decisions?: ai.Decisions;
-	/** Names of tools the user allowed for the rest of the conversation */
+	/** Tools and tool groups the user allowed for the rest of the conversation */
 	allowedTools: string[];
-	/** Saves tools the user just allowed for the rest of the conversation */
-	allowForChat?(names: string[]): Promise<void>;
-	/** Saves tools the user allowed in every conversation */
-	allowAlways?(names: string[]): Promise<void>;
+	/** What the user allowed tool groups for the rest of the conversation */
+	grants: ai.Grants;
+	/** Saves what the user just allowed for the rest of the conversation */
+	allowForChat?(allowed: string[], grants: ai.Grants): Promise<void>;
+	/** Saves tools and tool groups the user allowed in every conversation */
+	allowAlways?(keys: string[]): Promise<void>;
 	/** Leaves out tools that use the user's data */
 	anonymous?: boolean;
 	/** Kept up to date with the text being streamed */
@@ -219,16 +221,23 @@ const repeatedFailure: tools.CallResult = {
  * Runs or denies the tool calls in `history` that await the user, replacing them with the results.
  * Tools the user allowed beyond this call are added to `allowed` and saved.
  */
+/** Runs a call with what the user allowed its tool group, by default for the rest of the conversation */
+async function runCall(tool: tools.Tool | undefined, call: ai.ToolCall, init: TurnInit, chosen?: ai.Grant): Promise<tools.CallResult> {
+	const grant = await tools.resolveGrant(tool, init.context.userId, chosen ?? (tool && init.grants[tools.approvalKey(tool)]));
+	return await tools.run(tool, call, { ...init.context, grant });
+}
+
 async function resolveAwaiting(history: ai.Message[], init: TurnInit, allowed: Set<string>): Promise<void> {
 	const calls = new Map(history.flatMap(message => message.toolCalls ?? []).map(call => [call.id, call]));
-	const forChat = new Set<string>();
 	const always = new Set<string>();
+	let changed = false;
 
 	for (const [index, message] of history.entries()) {
 		if (message.role != 'tool' || message.status != 'awaiting') continue;
 
 		const call = calls.get(message.toolCallId!);
-		const decision = call && init.decisions?.[call.id];
+		const entry = call && init.decisions?.[call.id];
+		const { decision, grant } = typeof entry == 'string' ? { decision: entry, grant: undefined } : (entry ?? {});
 
 		if (!call || !decision || decision == 'deny') {
 			history[index] = await init.store.update(message.id, {
@@ -239,14 +248,23 @@ async function resolveAwaiting(history: ai.Message[], init: TurnInit, allowed: S
 			continue;
 		}
 
-		if (decision == 'chat') forChat.add(call.name);
-		if (decision == 'always') always.add(call.name);
+		const tool = tools.get(call.name);
+		const key = tool ? tools.approvalKey(tool) : call.name;
 
-		history[index] = await init.store.update(message.id, await tools.run(tools.get(call.name), call, init.context));
+		if (decision == 'chat' && !allowed.has(key)) {
+			allowed.add(key);
+			changed = true;
+		}
+		if (decision == 'always') always.add(key);
+		if ((decision == 'chat' || decision == 'always') && grant && tool?.group?.fields?.length) {
+			init.grants[key] = grant;
+			changed = true;
+		}
+
+		history[index] = await init.store.update(message.id, await runCall(tool, call, init, grant));
 	}
 
-	for (const name of forChat) allowed.add(name);
-	if (forChat.size) await init.allowForChat?.([...allowed]);
+	if (changed) await init.allowForChat?.([...allowed], init.grants);
 	if (always.size) await init.allowAlways?.([...always]);
 }
 
@@ -407,7 +425,7 @@ export async function respond(init: TurnInit): Promise<void> {
 				signal.throwIfAborted();
 
 				const key = call.name + '\n' + call.arguments;
-				const { images, ...outcome } = failed.has(key) ? repeatedFailure : await tools.run(tool, call, context);
+				const { images, ...outcome } = failed.has(key) ? repeatedFailure : await runCall(tool, call, init);
 				if (outcome.status == 'error') failed.add(key);
 
 				const done = await store.update(message.id, signal.aborted ? { status: 'cancelled' } : outcome);

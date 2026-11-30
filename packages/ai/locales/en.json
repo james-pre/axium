@@ -311,7 +311,13 @@
 			"cancel": "Cancel timer",
 			"dismiss": "Dismiss"
 		},
-		"tool_awaiting": "Allow this change?",
+		"tool_awaiting": "Allow this?",
+		"tool_awaiting_group": "Allow {group}?",
+		"permissions": {
+			"title": "Allowed in this chat",
+			"description": "Tools you allowed for the rest of this conversation, and what they may do.",
+			"revoke": "Revoke"
+		},
 		"tool_decision": {
 			"deny": "Deny",
 			"once": "Allow once",

@@ -4,6 +4,7 @@ import { database, type Schema } from '@axium/server/database';
 import type { Selectable } from 'kysely';
 import { error, parseBody, parseSearch, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
+import { io as socketServer } from '@axium/server/socket';
 import * as z from 'zod';
 import * as ai from '../../common.js';
 import { cancel, emitMessage, emitRemoved, generate, isGenerating, savedContext, toMessage, withProgress } from '../generation.js';
@@ -129,13 +130,16 @@ addRoute({
 
 		await authConversation(request, id);
 
-		return await database
+		const updated = await database
 			.updateTable('ai_conversations')
 			.set({ ...init, ...(init.title !== undefined && { titleSource: 'user' as const }) })
 			.where('id', '=', id)
 			.returningAll()
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not update conversation'));
+
+		socketServer?.to('user:' + updated.userId).emit('ai.conversation', updated);
+		return updated;
 	},
 	async PUT(request, { id }): AsyncResult<'PUT', 'ai/conversations/:id'> {
 		const { content, voice, attachments, role } = await parseBody(request, ai.MessageInit);

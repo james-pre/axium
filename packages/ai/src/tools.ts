@@ -62,30 +62,109 @@ export interface Context {
 	sandbox?: Sandbox;
 }
 
-export interface Tool<Input extends z.ZodObject = z.ZodObject> {
-	/** Unique, in `snake_case` */
+/** What the user allowed a call's tool group, by field key */
+export type Grant<Key extends string = string> = Record<Key, string>;
+
+export interface CallContext<Key extends string = string> extends Context {
+	/** Empty for tools without grant fields */
+	grant: Grant<Key>;
+}
+
+/** A choice the user makes when allowing a tool group, limiting what its tools may do */
+export interface GrantField<Key extends string = string> {
+	key: Key;
+	label: string;
+	/** The user's choices, e.g. their projects. Ordered choices go from narrowest to widest. */
+	choices(userId: string): ai.GrantChoice[] | Promise<ai.GrantChoice[]>;
+	/** Used when the user hasn't chosen, including when they allow the group in every conversation. Defaults to the first choice. */
+	default?: string;
+}
+
+/** Tools the user approves together, e.g. all of one plugin's tools */
+export interface Group<Key extends string = string> {
+	/** Unique among tool and group names, in `snake_case` */
+	name: string;
+	/** Shown to the user */
+	label: string;
+	fields?: readonly GrantField<Key>[];
+}
+
+export interface Tool<Input extends z.ZodObject = z.ZodObject, Key extends string = string> {
+	/** Unique among tool and group names, in `snake_case` */
 	name: string;
 	/** Shown to the model; formats belong in the input schema's descriptions */
 	description: string;
 	environment: ai.Environment;
 	access: ai.ToolAccess;
-	/** Whether write calls ask first, unless the user changed it. Defaults to `ask`. */
+	/**
+	 * Whether calls ask first, unless the user changed it.
+	 * `ask` applies to read tools too and ignores the user's preference for confirming writes.
+	 * Without it, only writes ask.
+	 */
 	approval?: ai.Approval;
+	/** Approved together with the group's other tools, and limited by what the user chose for its fields */
+	group?: Group<Key>;
 	input: Input;
 	/** Whether the tool can be offered, e.g. `false` while its configuration is missing */
 	available?(): boolean;
 	/** Only offered to models that accept this kind of input */
 	needs?: ai.Modality;
 	/** The result is given to the model as-is when it's a string, and as JSON otherwise */
-	run(input: z.infer<Input>, context: Context): Promise<unknown>;
+	run(input: z.infer<Input>, context: CallContext<Key>): Promise<unknown>;
 }
 
 const registry = new Map<string, Tool>();
+const groups = new Map<string, Group>();
 
-/** @throws if a tool with the same name exists */
-export function add<const Input extends z.ZodObject>(tool: Tool<Input>): void {
-	if (registry.has(tool.name)) throw new ReferenceError(`Tool "${tool.name}" already exists`);
-	registry.set(tool.name, tool);
+/** @throws if the tool's name is taken, or another group has its group's name */
+export function add<const Input extends z.ZodObject, const Key extends string = never>(tool: Tool<Input, Key>): void {
+	if (registry.has(tool.name) || groups.has(tool.name)) throw new ReferenceError(`The name "${tool.name}" is already used`);
+
+	const { group } = tool;
+	if (group) {
+		const existing = groups.get(group.name);
+		if (existing && existing !== group) throw new ReferenceError(`Another tool group is named "${group.name}"`);
+		if (registry.has(group.name)) throw new ReferenceError(`The name "${group.name}" is already used`);
+		groups.set(group.name, group as Group);
+	}
+
+	registry.set(tool.name, tool as Tool);
+}
+
+/** What approvals and grants are kept by: the tool's group, or the tool itself */
+export function approvalKey(tool: Tool): string {
+	return tool.group?.name ?? tool.name;
+}
+
+async function fieldsFor(group: Group, userId: string): Promise<ai.GrantField[]> {
+	return await Promise.all(
+		(group.fields ?? []).map(async (field): Promise<ai.GrantField> => {
+			const choices = await field.choices(userId);
+			return { key: field.key, label: field.label, choices, default: field.default ?? choices[0]?.value ?? '' };
+		})
+	);
+}
+
+/** How the user approves a tool or tool group, by either's name */
+export async function approvalInfo(name: string, userId: string): Promise<ai.ApprovalInfo | undefined> {
+	const group = groups.get(name) ?? registry.get(name)?.group;
+	if (!group) return registry.has(name) ? { key: name, tools: [name], fields: [] } : undefined;
+
+	const members = Array.from(registry.values()).filter(tool => tool.group === group);
+	return { key: group.name, label: group.label, tools: members.map(tool => tool.name), fields: await fieldsFor(group, userId) };
+}
+
+/** What a call may do: the user's choices where they are still valid, and each field's default otherwise */
+export async function resolveGrant(tool: Tool | undefined, userId: string, chosen: ai.Grant = {}): Promise<Grant> {
+	const grant: Grant = {};
+	if (!tool?.group?.fields?.length) return grant;
+
+	for (const field of await fieldsFor(tool.group, userId)) {
+		const value = chosen[field.key];
+		grant[field.key] = value !== undefined && field.choices.some(choice => choice.value == value) ? value : field.default;
+	}
+
+	return grant;
 }
 
 /** The tools allowed by the user's preferences and the instance's features */
@@ -121,11 +200,18 @@ export function allowed(preferences: ai.Preferences['tools'], { anonymous, sandb
 
 /**
  * Whether a call must wait for the user's approval.
- * @param allowed Tools the user allowed for the rest of the conversation
+ * @param allowed Tools and tool groups the user allowed for the rest of the conversation
  */
 export function needsApproval(tool: Tool | undefined, preferences: ai.Preferences['tools'], allowed: ReadonlySet<string>): boolean {
-	if (tool?.access != 'write' || !preferences.confirm_writes || allowed.has(tool.name)) return false;
-	return (preferences.approvals[tool.name] ?? tool.approval ?? 'ask') == 'ask';
+	if (!tool) return false;
+
+	const key = approvalKey(tool);
+	if (allowed.has(key)) return false;
+
+	const preference = preferences.approvals[key];
+	if (tool.approval == 'ask') return preference != 'allow';
+	if (tool.access != 'write' || !preferences.confirm_writes) return false;
+	return (preference ?? tool.approval ?? 'ask') == 'ask';
 }
 
 /** Tools in the OpenAI chat completions format */
@@ -169,7 +255,7 @@ function failure(error: string): CallResult {
 }
 
 /** Validates a call's arguments and runs it. Never throws: failures are described for the model. */
-export async function run(tool: Tool | undefined, call: ai.ToolCall, context: Context): Promise<CallResult> {
+export async function run(tool: Tool | undefined, call: ai.ToolCall, context: CallContext): Promise<CallResult> {
 	if (!tool) return failure(`The tool "${call.name}" is not available`);
 
 	let input: unknown;

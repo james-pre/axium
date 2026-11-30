@@ -148,7 +148,7 @@ function temporaryStore(userId: string, conversationId: string, messages: ai.Mes
 
 interface TurnInit extends Pick<
 	loop.TurnInit,
-	'store' | 'pending' | 'history' | 'decisions' | 'allowedTools' | 'allowForChat' | 'anonymous'
+	'store' | 'pending' | 'history' | 'decisions' | 'allowedTools' | 'grants' | 'allowForChat' | 'anonymous'
 > {
 	/** For conversations that are never saved */
 	temporary?: boolean;
@@ -161,9 +161,9 @@ interface TurnInit extends Pick<
 	timeZone?: string | null;
 }
 
-/** Saves tools the user allowed in every conversation */
-async function allowAlways(userId: string, preferences: ai.Preferences, names: string[]): Promise<void> {
-	for (const name of names) preferences.tools.approvals[name] = 'allow';
+/** Saves tools and tool groups the user allowed in every conversation */
+async function allowAlways(userId: string, preferences: ai.Preferences, keys: string[]): Promise<void> {
+	for (const key of keys) preferences.tools.approvals[key] = 'allow';
 
 	await database
 		.insertInto('app_preferences')
@@ -214,7 +214,7 @@ async function respond(init: TurnInit): Promise<void> {
 			model,
 			defaultSystemPrompt: config.system_prompt,
 			maxSteps: config.max_steps,
-			...pick(init, 'reasoning', 'pending', 'history', 'decisions', 'allowedTools', 'allowForChat', 'anonymous'),
+			...pick(init, 'reasoning', 'pending', 'history', 'decisions', 'allowedTools', 'grants', 'allowForChat', 'anonymous'),
 			complete: request => streamChat({ ...request, model: model.id }),
 			preferences,
 			timeZone: init.timeZone ?? user.preferences.time_zone,
@@ -276,10 +276,11 @@ export async function generate(
 		history: () => savedHistory(conversation.id, message.id),
 		decisions,
 		allowedTools: conversation.allowedTools,
-		async allowForChat(names) {
+		grants: conversation.grants as ai.Grants,
+		async allowForChat(allowedTools, grants) {
 			const updated = await database
 				.updateTable('ai_conversations')
-				.set({ allowedTools: names })
+				.set({ allowedTools, grants })
 				.where('id', '=', conversation.id)
 				.returningAll()
 				.executeTakeFirstOrThrow();
@@ -321,6 +322,7 @@ export async function generateTemporary(
 		history: () => Promise.resolve(history),
 		decisions: init.decisions,
 		allowedTools: init.allowedTools,
+		grants: init.grants,
 		anonymous: init.anonymous,
 		temporary: true,
 		timeZone,
