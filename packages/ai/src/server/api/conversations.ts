@@ -298,7 +298,10 @@ addRoute({
 						conversationId: id,
 						role: 'summary',
 						status: 'pending',
-						compaction: JSON.stringify({ automatic: false, instructions: body.instructions || undefined } satisfies ai.Compaction),
+						compaction: JSON.stringify({
+							automatic: false,
+							instructions: body.instructions || undefined,
+						} satisfies ai.Compaction),
 					})
 					.returningAll()
 					.executeTakeFirstOrThrow()

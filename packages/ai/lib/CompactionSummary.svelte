@@ -41,7 +41,11 @@
 			{#if message.compaction?.instructions}
 				<p class="instructions subtle">{message.compaction.instructions}</p>
 			{/if}
-			<div class="markdown" data-sveltekit-reload {@attach markdown(message.content, { resolve: sandboxLinks(message.conversationId) })}></div>
+			<div
+				class="markdown"
+				data-sveltekit-reload
+				{@attach markdown(message.content, { resolve: sandboxLinks(message.conversationId) })}
+			></div>
 		</details>
 	{:else}
 		<div class="line icon-text">

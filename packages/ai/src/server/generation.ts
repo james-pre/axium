@@ -384,7 +384,12 @@ async function measureContext(init: ContextInit): Promise<ai.ContextUsage> {
 	const fallback: ai.ContextUsage = {
 		model: model.id,
 		counted: false,
-		used: last?.role == 'summary' ? last.compaction?.after : last?.usage ? last.usage.promptTokens + last.usage.completionTokens : undefined,
+		used:
+			last?.role == 'summary'
+				? last.compaction?.after
+				: last?.usage
+					? last.usage.promptTokens + last.usage.completionTokens
+					: undefined,
 	};
 	if (model.status != 'loaded' && !init.prompt) return fallback;
 
@@ -412,7 +417,8 @@ async function measureContext(init: ContextInit): Promise<ai.ContextUsage> {
 		const limit = await requestLimit(model.id, init.signal);
 		const { prompt } = fallback;
 		const reserve = limit && preferences.auto_compact ? Math.ceil((limit * getConfig('@axium/ai').compact_reserve) / 100) : undefined;
-		if (init.parts) return { model: model.id, counted: true, limit, prompt, reserve, ...(await measure(model.id, request, init.signal)) };
+		if (init.parts)
+			return { model: model.id, counted: true, limit, prompt, reserve, ...(await measure(model.id, request, init.signal)) };
 
 		const used = await counter(model.id, init.signal)(request);
 		return { model: model.id, counted: true, limit, used, prompt, reserve };
