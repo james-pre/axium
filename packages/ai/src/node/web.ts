@@ -95,7 +95,10 @@ function failure(url: URL, response: http.IncomingMessage): Error {
 		return new Error(`${url.hostname} requires a browser check (CAPTCHA) that can't be passed automatically. ${alternatives(url)}`);
 	}
 	if (status == 429) return new Error(`${url.hostname} is limiting requests (429 Too Many Requests). ${alternatives(url)}`);
-	if (status == 403) return new Error(`${url.hostname} refused the request (403 Forbidden), which may mean it blocks automated reading. ${alternatives(url)}`);
+	if (status == 403)
+		return new Error(
+			`${url.hostname} refused the request (403 Forbidden), which may mean it blocks automated reading. ${alternatives(url)}`
+		);
 	return new Error(`The server responded with ${status} ${response.statusMessage ?? ''}`.trim());
 }
 
@@ -256,7 +259,7 @@ tools.add({
 tools.add({
 	name: 'fetch_url_raw',
 	description:
-		'Fetches the raw text at a public URL without converting it, such as JSON from an API, a feed, a data file or a page\'s HTML source. ' +
+		"Fetches the raw text at a public URL without converting it, such as JSON from an API, a feed, a data file or a page's HTML source. " +
 		'Use fetch_url to read web pages. Long content is returned in parts: when a result has `next`, call again with it as `offset` to read further.',
 	environment: 'web',
 	access: 'read',
