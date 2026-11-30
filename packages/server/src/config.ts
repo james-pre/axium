@@ -147,7 +147,7 @@ async function loadPlugins(path: string, file: { plugins?: string[] }, options: 
 			plugin.config ||= {};
 
 			// Checks on the whole config, like refinements, can only run once a file is merged in
-			const partialConfig = z.object(serverConfig.shape).partial();
+			const partialConfig = z.deepPartial(z.object(serverConfig.shape));
 
 			let configPath;
 			for (const dir of [systemDir, ...dirs]) {
