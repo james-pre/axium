@@ -225,8 +225,7 @@
 			"host": "RAM",
 			"other": "Other",
 			"split": "{device} VRAM, {host} RAM",
-			"title": "Memory",
-			"usage": "{used} of {total}"
+			"title": "Memory"
 		},
 		"reasoning": "Reasoning",
 		"reasoning_default": "{level} (default)",

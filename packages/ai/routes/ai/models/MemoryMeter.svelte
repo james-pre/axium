@@ -43,7 +43,7 @@
 		<div class="device">
 			<div class="label">
 				<span>{device.name}</span>
-				<span class="subtle">{text('ai.ram.usage', { used: bytes(used), total: bytes(device.total) })}</span>
+				<span class="subtle">{bytes(used)}/{bytes(device.total)}</span>
 			</div>
 			<div class="bar">
 				{#each segments as segment}
