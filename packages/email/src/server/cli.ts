@@ -47,7 +47,7 @@ cli.command('queue')
 	.description('Show outbound messages that are waiting to be delivered or failed')
 	.option('--retry', 'Retry failed messages now', false)
 	.action(async (opt: { retry: boolean }) => {
-		connect();
+		await using _ = connect();
 
 		if (opt.retry) {
 			const retried = await jobs.retry('email.deliver');

@@ -1,5 +1,5 @@
 import { lookupUser } from '@axium/server/cli';
-import { count, database } from '@axium/server/database';
+import { connect, count, database } from '@axium/server/database';
 import { Option, program } from 'commander';
 import * as io from 'ioium/node';
 import { styleText } from 'node:util';
@@ -13,6 +13,7 @@ const cli = program.command('files').helpGroup('Plugins:').description('CLI inte
 cli.command('usage')
 	.description('Show storage usage information')
 	.action(async () => {
+		await using _ = connect();
 		const { storage: items } = await count('storage');
 		const { size } = await database
 			.selectFrom('storage')
@@ -40,6 +41,7 @@ cli.command('query')
 		new Option('-f, --format <format>', 'How to format output lines').conflicts('json').default('{id} {type} {size} {userId} {name}')
 	)
 	.action(async opt => {
+		await using _ = connect();
 		let query = database
 			.selectFrom('storage')
 			.selectAll()
