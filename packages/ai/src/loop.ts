@@ -1,9 +1,10 @@
 import * as io from 'ioium';
 import type * as ai from './common.js';
+import { summarize, summaryText } from './compaction.js';
 import * as memory from './memory.js';
 import './tools/sandbox.js';
 import './tools/timers.js';
-import type { ChatMessage, ChatRequest, ChatStream } from './node/chat.js';
+import type { ChatMessage, ChatRequest, ChatResult, ChatStream } from './node/chat.js';
 import * as tools from './tools.js';
 import { bytes as formatBytes } from 'utilium/format';
 
@@ -38,6 +39,14 @@ export interface TurnInit {
 	maxSteps: number;
 	/** Runs a chat completion with the model */
 	complete(request: Omit<ChatRequest, 'model'>): ChatStream;
+	/** The most tokens one request can hold, once the model is loaded */
+	limit(): Promise<number | undefined>;
+	/** Counts the tokens in a request, failing while the model isn't loaded */
+	count(request: TurnRequest): Promise<number>;
+	/** The share of the limit kept free for summarizing the conversation, from 0 to 1 */
+	reserve: number;
+	/** Summarizes the conversation once less than the reserve is free */
+	autoCompact?: boolean;
 	preferences: ai.Preferences;
 	/** The user's memories, or nothing when they shouldn't be used */
 	memories?: memory.Node[];
@@ -167,6 +176,9 @@ export function toChatMessage(message: ai.Message, timeZone: string = 'UTC'): Ch
 		}
 		case 'system':
 			return { role: 'user', content: `<system-reminder>\n${message.content}\n</system-reminder>` };
+		case 'summary':
+			if (message.status != 'done') return;
+			return { role: 'user', content: summaryText(message.content, false) };
 		case 'tool':
 			return {
 				role: 'tool',
@@ -187,27 +199,53 @@ export function toChatMessage(message: ai.Message, timeZone: string = 'UTC'): Ch
 	}
 }
 
-/** The conversation as the model sees it, with system messages joined to the user message after them */
+/** The index of the summary that replaces the messages before it, or -1 */
+export function latestSummary(history: ai.Message[]): number {
+	return history.findLastIndex(message => message.role == 'summary' && message.status == 'done');
+}
+
+/**
+ * The conversation as the model sees it, starting with the latest summary,
+ * with system messages and summaries joined to the user message after them
+ */
 function chatHistory(history: ai.Message[], timeZone: string): ChatMessage[] {
 	const messages: ChatMessage[] = [];
 	let reminders: string[] = [];
+	let summary: ai.Message | undefined;
 
-	for (const message of history) {
+	/** Sends what is held back as its own message, since no user message follows */
+	function flush() {
+		if (summary) reminders.unshift(summaryText(summary.content, true));
+		if (reminders.length) messages.push({ role: 'user', content: reminders.join('\n') });
+		reminders = [];
+		summary = undefined;
+	}
+
+	for (const message of history.slice(Math.max(latestSummary(history), 0))) {
 		const chat = toChatMessage(message, timeZone);
 		if (!chat) continue;
+
+		if (message.role == 'summary') {
+			summary = message;
+			continue;
+		}
 
 		if (message.role == 'system' && chat.role == 'user') {
 			reminders.push(chat.content);
 			continue;
 		}
 
-		if (reminders.length && chat.role == 'user') chat.content = [...reminders, chat.content].join('\n');
-		else if (reminders.length) messages.push({ role: 'user', content: reminders.join('\n') });
-		reminders = [];
+		if (chat.role != 'user') flush();
+		else if (summary || reminders.length) {
+			if (summary) reminders.unshift(summaryText(summary.content, false));
+			chat.content = [...reminders, chat.content].join('\n');
+			reminders = [];
+			summary = undefined;
+		}
 		messages.push(chat);
 	}
 
-	if (reminders.length) messages.push({ role: 'user', content: reminders.join('\n') });
+	flush();
 	return messages;
 }
 
@@ -342,6 +380,79 @@ function withImages(message: ChatMessage, images?: tools.Image[]): ChatMessage {
 	};
 }
 
+/** What summarizing a conversation needs */
+export interface CompactInit extends Omit<RequestInit, 'history'>, Pick<TurnInit, 'store' | 'complete' | 'limit' | 'count' | 'reserve'> {
+	context: Pick<tools.Context, 'sandbox' | 'signal'>;
+}
+
+/** The fewest tokens a summary gets, however small the reserve */
+const minimumRoom = 1024;
+
+/** How many tokens the request takes up, when the conversation should be compacted before sending it */
+async function overfull(
+	init: Pick<TurnInit, 'autoCompact' | 'limit' | 'count' | 'reserve'>,
+	request: TurnRequest
+): Promise<number | undefined> {
+	if (!init.autoCompact) return;
+	try {
+		const limit = await init.limit();
+		if (!limit) return;
+		const used = await init.count(request);
+		return used + Math.ceil(limit * init.reserve) > limit ? used : undefined;
+	} catch (error) {
+		io.debug(`AI: could not check how full the context is: ${io.errorText(error)}`);
+	}
+}
+
+/** Summarizes `history` into `target`, which becomes the summary */
+async function summarizeInto(init: CompactInit, target: ai.Message, history: ai.Message[], compaction: ai.Compaction): Promise<ai.Message> {
+	const { store } = init;
+	await store.update(target.id, { role: 'summary', status: 'pending', content: '', compaction });
+
+	const request = createRequest({ ...init, history });
+	const limit = await init.limit().catch(() => undefined);
+	const summary = await summarize({
+		request,
+		instructions: compaction.instructions,
+		room: Math.max(limit ? Math.ceil(limit * init.reserve) : 0, minimumRoom),
+		limit: init.limit,
+		count: init.count,
+		complete: init.complete,
+		signal: init.context.signal,
+	});
+
+	const count = (request: TurnRequest) => init.count(request).catch(() => undefined);
+	const done: ai.Message = { ...target, role: 'summary', status: 'done', content: summary.content };
+
+	return await store.update(target.id, {
+		content: summary.content,
+		status: 'done',
+		usage: summary.usage,
+		compaction: {
+			...compaction,
+			before: compaction.before ?? (await count(request)),
+			after: await count(createRequest({ ...init, history: [...history, done] })),
+		},
+	});
+}
+
+/** Has the model summarize a conversation into `pending`, the summary the user asked for. Never throws. */
+export async function compact(init: CompactInit & Pick<TurnInit, 'pending' | 'history'> & { instructions?: string }): Promise<void> {
+	const { store, context } = init;
+	try {
+		await summarizeInto(init, init.pending, await init.history(), { automatic: false, instructions: init.instructions || undefined });
+	} catch (error) {
+		const cancelled =
+			context.signal.aborted && !(context.signal.reason instanceof Error && context.signal.reason.name == 'TimeoutError');
+		if (!cancelled) io.warn(`AI: compacting ${store.conversationId} failed: ${io.errorText(error)}`);
+		await store
+			.update(init.pending.id, { status: cancelled ? 'cancelled' : 'error', error: cancelled ? null : io.errorText(error) })
+			.catch(error => io.error(`AI: could not finish compacting ${store.conversationId}: ${io.errorText(error)}`));
+	}
+}
+
+const isContextExceeded = (error: unknown) => error instanceof Error && error.name == 'ContextExceededError';
+
 /** Anything more than this is probably a bug. */
 const stepUpperBound = 1000;
 
@@ -369,22 +480,47 @@ export async function respond(init: TurnInit): Promise<void> {
 		const history = await init.history();
 		await resolveAwaiting(history, init, allowed);
 
-		const { messages, tools: definitions, reasoning } = createRequest({ ...init, history });
+		let { messages, tools: definitions, reasoning } = createRequest({ ...init, history });
 
 		/** Calls that failed, by name and arguments */
 		const failed = new Set<string>();
 
-		for (let step = 1; step < stepUpperBound; step++) {
-			const stream = init.complete({
-				messages,
-				reasoning,
-				tools: step < init.maxSteps ? definitions : undefined,
-				signal,
-			});
+		/** Summarizes the conversation into the pending message, then continues in a new one */
+		async function compactPending(before?: number): Promise<void> {
+			const summary = await summarizeInto(init, pending!, history, { automatic: true, before });
+			history.push(summary);
+			({ messages } = createRequest({ ...init, history }));
+			pending = await store.add({ role: 'assistant', status: 'pending' });
+			Object.assign(progress, { messageId: pending.id, content: '', reasoning: '' });
+		}
 
-			let chunk = await stream.next();
-			for (; !chunk.done; chunk = await stream.next()) append(chunk.value.field, chunk.value.text);
-			const result = chunk.value;
+		for (let step = 1; step < stepUpperBound; step++) {
+			const used = await overfull(init, { messages, tools: definitions, reasoning });
+			if (used !== undefined) await compactPending(used);
+
+			const complete = async (): Promise<ChatResult> => {
+				const stream = init.complete({
+					messages,
+					reasoning,
+					tools: step < init.maxSteps ? definitions : undefined,
+					signal,
+				});
+
+				let chunk = await stream.next();
+				for (; !chunk.done; chunk = await stream.next()) append(chunk.value.field, chunk.value.text);
+				return chunk.value;
+			};
+
+			let result: ChatResult;
+			try {
+				result = await complete();
+			} catch (error) {
+				const retry =
+					init.autoCompact && used === undefined && isContextExceeded(error) && !progress.content && !progress.reasoning;
+				if (!retry) throw error;
+				await compactPending();
+				result = await complete();
+			}
 
 			const calls = result.toolCalls
 				.filter(call => call.name)
@@ -398,9 +534,20 @@ export async function respond(init: TurnInit): Promise<void> {
 				usage: result.usage,
 			});
 			pending = null;
+			history.push(finished);
 
 			if (!calls.length) {
 				init.onDone?.(result.content);
+
+				const reply = toChatMessage(finished);
+				const used = reply && (await overfull(init, { messages: [...messages, reply], tools: definitions, reasoning }));
+				if (used === undefined) return;
+
+				const compaction: ai.Compaction = { automatic: true, before: used };
+				pending = await store.add({ role: 'summary', status: 'pending', compaction });
+				Object.assign(progress, { messageId: pending.id, content: '', reasoning: '' });
+				await summarizeInto(init, pending, history, compaction);
+				pending = null;
 				return;
 			}
 
@@ -430,6 +577,7 @@ export async function respond(init: TurnInit): Promise<void> {
 
 				const done = await store.update(message.id, signal.aborted ? { status: 'cancelled' } : outcome);
 				running.delete(message.id);
+				history.push(done);
 				messages.push(withImages(toChatMessage(done)!, signal.aborted ? undefined : images));
 			}
 

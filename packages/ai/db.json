@@ -138,6 +138,19 @@
 					}
 				}
 			}
+		},
+		{
+			"delta": true,
+			"alter_tables": {
+				"ai_messages": {
+					"add_columns": {
+						"compaction": { "type": "jsonb" }
+					},
+					"alter_columns": {
+						"role": { "check": "role IN ('user', 'assistant', 'tool', 'system', 'summary')" }
+					}
+				}
+			}
 		}
 	],
 	"wipe": ["ai_memory_updates", "ai_memories", "ai_messages", "ai_conversations", "ai_roles", "ai_models"]

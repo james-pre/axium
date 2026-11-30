@@ -10,6 +10,7 @@
 	import { renameConversation } from './actions.js';
 	import BackLink from './BackLink.svelte';
 	import ChatMessage from './ChatMessage.svelte';
+	import CompactionSummary from './CompactionSummary.svelte';
 	import Composer from './Composer.svelte';
 	import ContextMeter from './ContextMeter.svelte';
 	import ConversationMenu from './ConversationMenu.svelte';
@@ -74,6 +75,21 @@
 	const visible = $derived(messages.filter(message => message.role != 'tool'));
 	const results = $derived(new Map(messages.filter(message => message.toolCallId).map(message => [message.toolCallId!, message])));
 	const awaiting = $derived(messages.filter(message => message.status == 'awaiting'));
+
+	const isFailedSummary = (message: ai.Message) => message.role == 'summary' && message.status != 'done' && message.status != 'pending';
+
+	/** Messages before this one are replaced by its summary for the model */
+	const summaryIndex = $derived(visible.findLastIndex(message => message.role == 'summary' && message.status == 'done'));
+
+	/** The last message that can be retried */
+	const lastReply = $derived(visible.findLastIndex(message => message.role != 'summary'));
+
+	/** Whether there is anything the latest summary doesn't cover */
+	const compactable = $derived.by(() => {
+		if (generating || awaiting.length) return false;
+		const latest = messages.findLast(message => !isFailedSummary(message));
+		return !!latest && latest.role != 'summary';
+	});
 
 	function isNearBottom(): boolean {
 		if (!container) return true;
@@ -156,8 +172,8 @@
 	/** The history a temporary conversation sends with each request, which the server filters as it would a saved one */
 	function temporaryHistory(): ai.TemporaryMessage[] {
 		return messages
-			.filter(message => message.status != 'pending')
-			.map(({ id, role, content, toolCalls, toolCallId, status, voice, attachments, usage, created }) => ({
+			.filter(message => message.status != 'pending' && !isFailedSummary(message))
+			.map(({ id, role, content, toolCalls, toolCallId, status, voice, attachments, usage, compaction, created }) => ({
 				id,
 				role,
 				content,
@@ -167,6 +183,7 @@
 				voice,
 				attachments,
 				usage,
+				compaction,
 				created,
 			}));
 	}
@@ -184,7 +201,7 @@
 	/** Changes whenever what the model would see changes, except while it is responding */
 	const contextKey = $derived(generating ? undefined : `${model}/${reasoning}/${messages.length}`);
 
-	async function respondTemporary(decided?: ai.Decisions): Promise<void> {
+	async function respondTemporary(decided?: ai.Decisions, compact?: ai.CompactInit): Promise<void> {
 		const pending = await fetchAPI(
 			'PUT',
 			'ai/temporary/:id',
@@ -196,10 +213,30 @@
 				decisions: decided,
 				allowedTools,
 				grants: $state.snapshot(grants),
+				compact,
 			},
 			conversation.id
 		);
 		add(pending);
+	}
+
+	/** Summarizes the conversation, so the model only sees the summary and what comes after it */
+	async function compact(instructions?: string): Promise<void> {
+		try {
+			if (temporary) {
+				messages = messages.filter(message => !isFailedSummary(message));
+				return await respondTemporary(undefined, { instructions: instructions || undefined });
+			}
+			const { message } = await fetchAPI(
+				'POST',
+				'ai/conversations/:id',
+				{ action: 'compact', instructions: instructions || undefined },
+				conversation.id
+			);
+			if (message) add(message);
+		} catch (error) {
+			toast('error', error);
+		}
 	}
 
 	/** Records a choice for a call awaiting approval, and continues the response once every awaiting call has one */
@@ -244,6 +281,7 @@
 			usage: null,
 			voice: spoken,
 			attachments: attachments ?? null,
+			compaction: null,
 		};
 		if (spoken) voice.addTurn(message.id);
 		if (messages.length) upsert(message);
@@ -371,7 +409,13 @@
 				{/if}
 			</div>
 			{#if messages.length}
-				<ContextMeter load={loadContext} refresh={contextKey} models={models.models} {admin} />
+				<ContextMeter
+					load={loadContext}
+					refresh={contextKey}
+					models={models.models}
+					{admin}
+					oncompact={compactable ? compact : undefined}
+				/>
 			{/if}
 			{#if sandbox && messages.length}
 				<SandboxFiles conversationId={conversation.id} />
@@ -392,7 +436,13 @@
 				{/if}
 			</div>
 			{#if messages.length}
-				<ContextMeter load={loadContext} refresh={contextKey} models={models.models} {admin} />
+				<ContextMeter
+					load={loadContext}
+					refresh={contextKey}
+					models={models.models}
+					{admin}
+					oncompact={compactable ? compact : undefined}
+				/>
 			{/if}
 			{#if sandbox}
 				<SandboxFiles conversationId={conversation.id} />
@@ -418,18 +468,23 @@
 				</div>
 			{/if}
 			{#each visible as message, index (message.id)}
-				<ChatMessage
-					{message}
-					{ctrlEnter}
-					{results}
-					{decisions}
-					{grants}
-					onretry={index == visible.length - 1 && !generating ? retry : undefined}
-					onedit={(message.role == 'user' || (message.role == 'system' && admin)) && !generating
-						? content => edit(message.id, content)
-						: undefined}
-					ondecide={generating ? undefined : decide}
-				/>
+				{#if message.role == 'summary'}
+					<CompactionSummary {message} onretry={index == visible.length - 1 && compactable ? () => compact() : undefined} />
+				{:else}
+					<ChatMessage
+						{message}
+						{ctrlEnter}
+						{results}
+						{decisions}
+						{grants}
+						replaced={index < summaryIndex}
+						onretry={index == lastReply && !generating ? retry : undefined}
+						onedit={(message.role == 'user' || (message.role == 'system' && admin)) && !generating
+							? content => edit(message.id, content)
+							: undefined}
+						ondecide={generating ? undefined : decide}
+					/>
+				{/if}
 			{/each}
 		</div>
 	</div>

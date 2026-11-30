@@ -106,6 +106,7 @@
 			"model": "Default model",
 			"reasoning": "Default reasoning",
 			"ctrl_enter": "Send with Ctrl+Enter",
+			"auto_compact": "Compact conversations when they're nearly full",
 			"instructions": "Custom instructions",
 			"tools": {
 				"$title": "Tools",
@@ -159,7 +160,22 @@
 				"tool_results": "Tool results",
 				"other": "Formatting"
 			},
-			"system_prompt": "System prompt"
+			"system_prompt": "System prompt",
+			"reserve": "Kept free for compacting",
+			"threshold": "Compacts automatically at {tokens}"
+		},
+		"compact": {
+			"action": "Compact",
+			"description": "Summarize the conversation to free up space. Earlier messages stay here, but the model only sees the summary and what comes after it.",
+			"focus": "What the summary should focus on (optional)",
+			"nothing": "Nothing new to compact",
+			"running": "Compacting conversation...",
+			"done": "Conversation compacted",
+			"automatic": "Conversation compacted automatically",
+			"freed": "{tokens} tokens freed",
+			"failed": "Could not compact the conversation: {error}",
+			"stopped": "Compacting stopped",
+			"retry": "Try again"
 		},
 		"system_message": {
 			"label": "System",
@@ -195,6 +211,7 @@
 			"max_memory_length": "Longest memory (characters)",
 			"speaker_reference": "Voice reference recording",
 			"speaker_reference_text": "Voice reference transcript",
+			"compact_reserve": "Context kept free for compacting (%)",
 			"sandbox": {
 				"$title": "Sandbox",
 				"image": "Container image",

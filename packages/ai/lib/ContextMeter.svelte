@@ -1,13 +1,14 @@
 <script lang="ts">
 	import * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
-	import { ProgressBar, ProgressRing } from '@axium/client/components';
+	import { Icon, ProgressBar, ProgressRing } from '@axium/client/components';
 
 	const {
 		load,
 		refresh,
 		models,
 		admin = false,
+		oncompact,
 	}: {
 		load(query: ai.ContextQuery): Promise<ai.ContextUsage>;
 		/** Usage is loaded again when this changes; `undefined` while a response is being generated */
@@ -15,6 +16,8 @@
 		models: ai.Model[];
 		/** Shows the system prompt */
 		admin?: boolean;
+		/** Summarizes the conversation; compacting is unavailable without this */
+		oncompact?(instructions: string): Promise<unknown>;
 	} = $props();
 
 	const dialogId = $props.id();
@@ -22,7 +25,17 @@
 	let usage = $state<ai.ContextUsage>(),
 		parts = $state<ai.ContextUsage['parts']>(),
 		counting = $state(false),
-		error = $state<string>();
+		error = $state<string>(),
+		focus = $state(''),
+		dialog = $state<HTMLDialogElement>();
+
+	async function requestCompaction(event: SubmitEvent) {
+		event.preventDefault();
+		if (!oncompact) return;
+		dialog?.close();
+		await oncompact(focus.trim());
+		focus = '';
+	}
 
 	$effect(() => {
 		if (refresh === undefined) return;
@@ -67,6 +80,8 @@
 
 	/** What bars in the breakdown are relative to */
 	const scale = $derived(usage?.limit ?? usage?.used ?? 1);
+
+	const reserve = $derived(usage?.limit && usage.reserve ? usage.reserve / usage.limit : undefined);
 </script>
 
 {#if usage?.used !== undefined}
@@ -76,7 +91,7 @@
 	</button>
 {/if}
 
-<dialog id={dialogId}>
+<dialog id={dialogId} bind:this={dialog}>
 	<h3>{text('ai.context.title')}</h3>
 
 	{#if usage?.used !== undefined}
@@ -84,7 +99,15 @@
 			{amount}
 			{#if fraction !== undefined}<span class="subtle">({percent.format(fraction)})</span>{/if}
 		</p>
-		{#if fraction !== undefined}<ProgressBar value={fraction} />{/if}
+		{#if fraction !== undefined}
+			<div class="total">
+				<ProgressBar value={fraction} />
+				{#if reserve}<div class="reserve" style:width="{reserve * 100}%"></div>{/if}
+			</div>
+		{/if}
+		{#if usage.limit && usage.reserve}
+			<p class="subtle threshold">{text('ai.context.threshold', { tokens: compact.format(usage.limit - usage.reserve) })}</p>
+		{/if}
 	{/if}
 
 	{#if error}
@@ -107,6 +130,25 @@
 	{:else if usage && !usage.counted}
 		<p class="subtle">{text('ai.context.not_loaded', { model: modelName })}</p>
 	{/if}
+
+	{#if usage?.reserve}
+		<div class="part reserved">
+			<span>{text('ai.context.reserve')}</span>
+			<span class="tokens">{compact.format(usage.reserve)}</span>
+			<ProgressBar value={usage.reserve / scale} />
+		</div>
+	{/if}
+
+	<form class="compact" onsubmit={requestCompaction}>
+		<p class="subtle">{text('ai.compact.description')}</p>
+		<div class="compact-row">
+			<input type="text" bind:value={focus} maxlength="2000" placeholder={text('ai.compact.focus')} disabled={!oncompact} />
+			<button type="submit" class="icon-text" disabled={!oncompact} title={oncompact ? undefined : text('ai.compact.nothing')}>
+				<Icon i="compress" />
+				<span>{text('ai.compact.action')}</span>
+			</button>
+		</div>
+	</form>
 
 	{#if usage?.prompt}
 		<details class="prompt">
@@ -153,6 +195,53 @@
 
 		.tokens {
 			font-variant-numeric: tabular-nums;
+		}
+	}
+
+	.total {
+		position: relative;
+	}
+
+	.reserve {
+		position: absolute;
+		inset-block: 0;
+		right: 0;
+		border-radius: 2px;
+		background: repeating-linear-gradient(-45deg, var(--fg-accent) 0 2px, transparent 2px 4px);
+		opacity: 0.5;
+	}
+
+	.threshold {
+		margin-block: 0.5em 0;
+		font-size: 0.85em;
+	}
+
+	.reserved {
+		margin-bottom: 1em;
+
+		:global(.ProgressBar .fill) {
+			opacity: 0.5;
+		}
+	}
+
+	.compact {
+		margin-block: 1em;
+		padding-top: 1em;
+		border-top: 1px solid var(--bg-strong);
+
+		p {
+			margin-top: 0;
+			font-size: 0.85em;
+		}
+	}
+
+	.compact-row {
+		display: flex;
+		gap: 0.5em;
+
+		input {
+			flex: 1;
+			min-width: 0;
 		}
 	}
 

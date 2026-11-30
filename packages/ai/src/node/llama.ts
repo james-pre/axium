@@ -400,13 +400,18 @@ export async function request(path: string, init: RequestInit = {}): Promise<Res
 	if (response.ok) return response;
 
 	const body = await response.text();
-	let message = body;
+	let message = body,
+		type: string | undefined;
 	try {
-		message = JSON.parse(body).error?.message ?? body;
+		const { error } = JSON.parse(body);
+		message = error?.message ?? body;
+		type = error?.type;
 	} catch {
 		// Not JSON
 	}
-	throw new Error(`llama-server: ${message || response.statusText}`);
+	const error = new Error(`llama-server: ${message || response.statusText}`);
+	if (type == 'exceed_context_size_error') error.name = 'ContextExceededError';
+	throw error;
 }
 
 async function post(path: string, body: object): Promise<void> {

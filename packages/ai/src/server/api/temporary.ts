@@ -28,7 +28,9 @@ addRoute({
 
 		const last = init.messages.at(-1)!;
 		const deciding = !!init.decisions && init.messages.some(message => message.status == 'awaiting');
-		if (!deciding && (last.role != 'user' || !last.content.trim())) {
+		if (init.compact && last.status == 'awaiting') error(409, 'Approve or deny the tool calls first');
+		if (init.compact && last.role == 'summary') error(409, 'There is nothing new to summarize');
+		if (!init.compact && !deciding && (last.role != 'user' || !last.content.trim())) {
 			error(400, 'The last message must be from the user, unless deciding on tool calls');
 		}
 
@@ -39,7 +41,7 @@ addRoute({
 			id: randomUUID(),
 			conversationId: id,
 			created: new Date(),
-			role: 'assistant',
+			role: init.compact ? 'summary' : 'assistant',
 			content: '',
 			reasoning: null,
 			toolCalls: null,
@@ -49,6 +51,7 @@ addRoute({
 			usage: null,
 			voice: false,
 			attachments: null,
+			compaction: init.compact ? { automatic: false, instructions: init.compact.instructions || undefined } : null,
 		};
 
 		emitMessage(userId, pending);

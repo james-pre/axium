@@ -24,6 +24,7 @@
 		results,
 		decisions,
 		grants,
+		replaced = false,
 		onretry,
 		onedit,
 		ondecide,
@@ -37,6 +38,8 @@
 		decisions?: ai.Decisions;
 		/** What the user allowed tool groups for the rest of the conversation */
 		grants?: ai.Grants;
+		/** Whether a summary replaced the message for the model */
+		replaced?: boolean;
 		onretry?(): void;
 		/** Replaces the message's content */
 		onedit?(content: string): Promise<unknown>;
@@ -69,7 +72,7 @@
 	);
 </script>
 
-<div class={['message', message.role, draft !== undefined && 'editing']}>
+<div class={['message', message.role, draft !== undefined && 'editing', replaced && 'replaced']}>
 	{#if message.role == 'system'}
 		<div class="sender subtle icon-text">
 			<Icon i="server" --size="12px" />
@@ -226,6 +229,10 @@
 		&.system.editing {
 			align-self: stretch;
 			max-width: none;
+		}
+
+		&.replaced:not(:hover, :focus-within) {
+			opacity: 0.6;
 		}
 	}
 

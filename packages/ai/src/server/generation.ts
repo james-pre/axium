@@ -10,7 +10,8 @@ import { randomUUID } from 'node:crypto';
 import type schema from '../../db.json';
 import type * as ai from '../common.js';
 import * as loop from '../loop.js';
-import { chat, countTokens, requestLimit, streamChat } from '../node/chat.js';
+import { chat, countTokens, requestLimit, streamChat, type ChatRequest } from '../node/chat.js';
+import type * as tools from '../tools.js';
 import { measure } from '../node/context.js';
 import features from '@axium/core/features';
 import { getMemories } from './memory.js';
@@ -33,6 +34,7 @@ export function toMessage(row: MessageRow): ai.Message {
 		toolCalls: row.toolCalls as ai.ToolCall[] | null,
 		usage: row.usage as ai.Usage | null,
 		attachments: row.attachments as ai.Attachment[] | null,
+		compaction: row.compaction as ai.Compaction | null,
 	} as ai.Message;
 }
 
@@ -72,11 +74,12 @@ export function withProgress(message: ai.Message): ai.Message {
 	return { ...message, content: progress.content, reasoning: progress.reasoning || null };
 }
 
-function toRow({ toolCalls, usage, ...changes }: loop.MessageChanges): Updateable<Schema['ai_messages']> {
+function toRow({ toolCalls, usage, compaction, ...changes }: loop.MessageChanges): Updateable<Schema['ai_messages']> {
 	return {
 		...changes,
 		...(toolCalls !== undefined && { toolCalls: toolCalls && JSON.stringify(toolCalls) }),
 		...(usage !== undefined && { usage: usage && JSON.stringify(usage) }),
+		...(compaction !== undefined && { compaction: compaction && JSON.stringify(compaction) }),
 	};
 }
 
@@ -129,6 +132,7 @@ function temporaryStore(userId: string, conversationId: string, messages: ai.Mes
 				usage: null,
 				voice: false,
 				attachments: null,
+				compaction: null,
 				...message,
 			};
 			known.set(added.id, added);
@@ -159,6 +163,8 @@ interface TurnInit extends Pick<
 	onDone?(model: string, content: string): void;
 	/** The time zone of the session the turn was requested from */
 	timeZone?: string | null;
+	/** Summarizes the conversation into `pending` instead of responding */
+	compact?: ai.CompactInit;
 }
 
 /** Saves tools and tool groups the user allowed in every conversation */
@@ -195,7 +201,12 @@ async function turnSettings(userId: string, conversationId: string, { anonymous,
 	};
 }
 
-/** Responds with the server's model, streaming text to the user. Never throws. */
+/** Counts the tokens in a request, failing while the model isn't loaded */
+function counter(model: string, signal?: AbortSignal) {
+	return (request: loop.TurnRequest) => countTokens({ model, ...pick(request, 'messages', 'tools', 'reasoning'), signal });
+}
+
+/** Responds with the server's model, streaming text to the user, or summarizes the conversation. Never throws. */
 async function respond(init: TurnInit): Promise<void> {
 	const { store } = init;
 	const config = getConfig('@axium/ai');
@@ -208,26 +219,43 @@ async function respond(init: TurnInit): Promise<void> {
 		const model = await modelSettings(init.model);
 		const { preferences, user, memories, sandbox } = await turnSettings(store.userId, store.conversationId, init);
 		let streaming = false;
+		let limit: number | undefined;
 
-		await loop.respond({
+		const context: tools.Context = {
+			userId: user.id,
+			conversationId: init.temporary ? undefined : store.conversationId,
+			signal,
+			api: (method, endpoint, data, ...params) => callAPI(user, method, endpoint, data, ...params),
+			timers: timers.forUser(user.id),
+			sandbox,
+		};
+
+		const shared = {
 			store,
 			model,
 			defaultSystemPrompt: config.system_prompt,
-			maxSteps: config.max_steps,
-			...pick(init, 'reasoning', 'pending', 'history', 'decisions', 'allowedTools', 'grants', 'allowForChat', 'anonymous'),
-			complete: request => streamChat({ ...request, model: model.id }),
+			...pick(init, 'reasoning', 'pending', 'history', 'anonymous'),
+			complete: (request: Omit<ChatRequest, 'model'>) => streamChat({ ...request, model: model.id }),
+			limit: async () => (limit ??= await requestLimit(model.id, signal)),
+			count: counter(model.id, signal),
+			reserve: config.compact_reserve / 100,
 			preferences,
 			timeZone: init.timeZone ?? user.preferences.time_zone,
 			homeTimeZone: user.preferences.time_zone,
 			memories,
-			context: {
-				userId: user.id,
-				conversationId: init.temporary ? undefined : store.conversationId,
-				signal,
-				api: (method, endpoint, data, ...params) => callAPI(user, method, endpoint, data, ...params),
-				timers: timers.forUser(user.id),
-				sandbox,
-			},
+			context,
+		};
+
+		if (init.compact) {
+			await loop.compact({ ...shared, instructions: init.compact.instructions });
+			return;
+		}
+
+		await loop.respond({
+			...shared,
+			maxSteps: config.max_steps,
+			...pick(init, 'decisions', 'allowedTools', 'grants', 'allowForChat'),
+			autoCompact: preferences.auto_compact,
 			allowAlways: names => allowAlways(store.userId, preferences, names),
 			progress,
 			onText(field, text, position) {
@@ -259,16 +287,17 @@ async function savedHistory(conversationId: string, exclude?: string): Promise<a
 	return rows.map(toMessage);
 }
 
-export interface GenerateOptions extends Pick<TurnInit, 'decisions' | 'timeZone'> {}
+export interface GenerateOptions extends Pick<TurnInit, 'decisions' | 'timeZone' | 'compact'> {}
 
-/** Responds into the pending `message` of a saved conversation. Never throws. */
+/** Responds or summarizes into the pending `message` of a saved conversation. Never throws. */
 export async function generate(
 	conversation: ConversationRow,
 	message: MessageRow,
-	{ decisions, timeZone }: GenerateOptions
+	{ decisions, timeZone, compact }: GenerateOptions
 ): Promise<void> {
 	await respond({
 		timeZone,
+		compact,
 		store: savedStore(conversation),
 		model: conversation.model,
 		reasoning: conversation.reasoning,
@@ -299,13 +328,14 @@ function temporaryHistory(conversationId: string, messages: ai.TemporaryMessage[
 		...message,
 		usage: message.usage ?? null,
 		attachments: message.attachments ?? null,
+		compaction: message.compaction ?? null,
 		toolCalls: message.toolCalls ?? null,
 		toolCallId: message.toolCallId ?? null,
 		status: message.status ?? 'done',
 	}));
 }
 
-/** Responds into `pending` for a temporary conversation, which is never saved. Never throws. */
+/** Responds or summarizes into `pending` for a temporary conversation, which is never saved. Never throws. */
 export async function generateTemporary(
 	userId: string,
 	init: ai.TemporaryInit,
@@ -326,6 +356,7 @@ export async function generateTemporary(
 		anonymous: init.anonymous,
 		temporary: true,
 		timeZone,
+		compact: init.compact,
 	});
 }
 
@@ -347,11 +378,13 @@ interface ContextInit extends Pick<TurnInit, 'model' | 'reasoning' | 'anonymous'
 async function measureContext(init: ContextInit): Promise<ai.ContextUsage> {
 	const model = await modelSettings(init.model);
 
-	const last = init.history.findLast(message => message.role == 'assistant' && message.usage)?.usage;
+	const last = init.history.findLast(
+		message => (message.role == 'assistant' && message.usage) || (message.role == 'summary' && message.compaction?.after !== undefined)
+	);
 	const fallback: ai.ContextUsage = {
 		model: model.id,
 		counted: false,
-		used: last ? last.promptTokens + last.completionTokens : undefined,
+		used: last?.role == 'summary' ? last.compaction?.after : last?.usage ? last.usage.promptTokens + last.usage.completionTokens : undefined,
 	};
 	if (model.status != 'loaded' && !init.prompt) return fallback;
 
@@ -378,10 +411,11 @@ async function measureContext(init: ContextInit): Promise<ai.ContextUsage> {
 	try {
 		const limit = await requestLimit(model.id, init.signal);
 		const { prompt } = fallback;
-		if (init.parts) return { model: model.id, counted: true, limit, prompt, ...(await measure(model.id, request, init.signal)) };
+		const reserve = limit && preferences.auto_compact ? Math.ceil((limit * getConfig('@axium/ai').compact_reserve) / 100) : undefined;
+		if (init.parts) return { model: model.id, counted: true, limit, prompt, reserve, ...(await measure(model.id, request, init.signal)) };
 
-		const used = await countTokens({ model: model.id, ...pick(request, 'messages', 'tools', 'reasoning'), signal: init.signal });
-		return { model: model.id, counted: true, limit, used, prompt };
+		const used = await counter(model.id, init.signal)(request);
+		return { model: model.id, counted: true, limit, used, prompt, reserve };
 	} catch (error) {
 		io.debug(`AI: could not count the context of ${init.conversationId}: ${io.errorText(error)}`);
 		return fallback;

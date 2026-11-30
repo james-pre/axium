@@ -266,6 +266,51 @@ addRoute({
 
 				return { message };
 			}
+			case 'compact': {
+				if (isGenerating(id)) error(409, 'A response is already being generated');
+
+				const latest = await database
+					.selectFrom('ai_messages')
+					.select(['role', 'status'])
+					.where('conversationId', '=', id)
+					.orderBy('created', 'desc')
+					.limit(1)
+					.executeTakeFirst()
+					.catch(withError('Could not get messages'));
+
+				if (!latest || (latest.role == 'summary' && latest.status == 'done')) error(409, 'There is nothing new to summarize');
+				if (latest.status == 'awaiting') error(409, 'Approve or deny the tool calls first');
+
+				const failed = await database
+					.deleteFrom('ai_messages')
+					.where('conversationId', '=', id)
+					.where('role', '=', 'summary')
+					.where('status', 'in', ['error', 'cancelled'])
+					.returning('id')
+					.execute()
+					.catch(withError('Could not remove failed summaries'));
+
+				if (failed.length) emitRemoved(conversation.userId, { conversationId: id, ids: failed.map(row => row.id) });
+
+				const pending = await database
+					.insertInto('ai_messages')
+					.values({
+						conversationId: id,
+						role: 'summary',
+						status: 'pending',
+						compaction: JSON.stringify({ automatic: false, instructions: body.instructions || undefined } satisfies ai.Compaction),
+					})
+					.returningAll()
+					.executeTakeFirstOrThrow()
+					.catch(withError('Could not save message'));
+
+				const message = toMessage(pending);
+				emitMessage(conversation.userId, message);
+
+				void generate(conversation, pending, { compact: { instructions: body.instructions }, timeZone });
+
+				return { message };
+			}
 		}
 	},
 	async DELETE(request, { id }): AsyncResult<'DELETE', 'ai/conversations/:id'> {

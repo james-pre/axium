@@ -110,6 +110,8 @@ export const Config = z
 		/** What is said in `speaker_reference`; models that support it then also imitate its accent and delivery */
 		speaker_reference_text: z.string().trim().min(1).nullish().register(locales.zod, { multiline: true }),
 		sandbox: SandboxConfig,
+		/** How much of a request's context is kept free for summarizing the conversation, in percent; conversations are compacted once less is free */
+		compact_reserve: z.number().min(1).max(50),
 	})
 	.register(locales.zod, { prefix: 'ai.config' });
 export interface Config extends z.infer<typeof Config> {}
@@ -398,7 +400,8 @@ export const Conversation = z.object({
 });
 export interface Conversation extends z.infer<typeof Conversation> {}
 
-export const MessageRole = z.literal(['user', 'assistant', 'tool', 'system']);
+/** A `summary` replaces the messages before it for the model */
+export const MessageRole = z.literal(['user', 'assistant', 'tool', 'system', 'summary']);
 export type MessageRole = z.infer<typeof MessageRole>;
 
 /** Roles of messages people send. The model only responds to `user` messages; it sees `system` ones with the next. */
@@ -476,6 +479,17 @@ export const Usage = z.object({
 });
 export interface Usage extends z.infer<typeof Usage> {}
 
+/** How a summary changed the size of the conversation's requests, in tokens */
+export const Compaction = z.object({
+	/** Whether the summary was made because the context was nearly full, rather than because the user asked */
+	automatic: z.boolean(),
+	/** What the user asked the summary to focus on */
+	instructions: z.string().max(2000).optional(),
+	before: z.int().nonnegative().optional(),
+	after: z.int().nonnegative().optional(),
+});
+export interface Compaction extends z.infer<typeof Compaction> {}
+
 /** A file the user added to a conversation's sandbox */
 export const Attachment = z.object({
 	name: z.string().min(1).max(255),
@@ -500,6 +514,7 @@ export const Message = z.object({
 	usage: Usage.nullable(),
 	voice: z.boolean(),
 	attachments: Attachment.array().nullable(),
+	compaction: Compaction.nullable(),
 });
 export interface Message extends z.infer<typeof Message> {}
 
@@ -511,6 +526,12 @@ export const MessageInit = z.object({
 });
 export type MessageInit = z.infer<typeof MessageInit>;
 
+export const CompactInit = z.object({
+	/** What the summary should focus on */
+	instructions: z.string().trim().max(2000).optional(),
+});
+export interface CompactInit extends z.infer<typeof CompactInit> {}
+
 export const ConversationAction = z.discriminatedUnion('action', [
 	/** Cancel the current response */
 	z.object({ action: z.literal('cancel') }),
@@ -520,6 +541,8 @@ export const ConversationAction = z.discriminatedUnion('action', [
 	MessageInit.pick({ content: true }).extend({ action: z.literal('edit'), message: z.uuid() }),
 	/** Approves or denies every tool call awaiting the user, then continues the response */
 	z.object({ action: z.literal('decide'), decisions: Decisions }),
+	/** Summarizes the conversation, so the model only sees the summary and what comes after it */
+	CompactInit.extend({ action: z.literal('compact') }),
 ]);
 export type ConversationAction = z.infer<typeof ConversationAction>;
 
@@ -530,6 +553,7 @@ export const TemporaryMessage = Message.pick({ id: true, role: true, toolCalls: 
 	content: z.string().max(100_000),
 	voice: z.boolean().default(false),
 	attachments: Attachment.array().max(100).nullish(),
+	compaction: Compaction.nullish(),
 	created: z.coerce.date(),
 });
 export interface TemporaryMessage extends z.infer<typeof TemporaryMessage> {}
@@ -547,6 +571,8 @@ export const TemporaryInit = z.object({
 	/** Tools and tool groups the user allowed for the rest of the conversation */
 	allowedTools: z.string().array().max(100).default([]),
 	grants: Grants.default({}),
+	/** Summarizes the conversation instead of responding */
+	compact: CompactInit.optional(),
 });
 export interface TemporaryInit extends z.infer<typeof TemporaryInit> {}
 
@@ -627,6 +653,8 @@ export const Preferences = z
 			.default('default')
 			.register(locales.zod, { prefix: 'ai.reasoning_level' }),
 		ctrl_enter: z.boolean().default(false),
+		/** Whether conversations are summarized once their context is nearly full */
+		auto_compact: z.boolean().default(true),
 		/** Added to the system prompt of every conversation */
 		instructions: z.string().max(10_000).optional().register(locales.zod, { multiline: true }),
 		tools: z
@@ -728,6 +756,8 @@ export const ContextUsage = z.object({
 	parts: z.partialRecord(ContextPart, z.int().nonnegative()).optional(),
 	/** The system prompt the next request starts with, when asked for */
 	prompt: z.string().optional(),
+	/** Tokens kept free for summarizing the conversation, when it is compacted automatically and the limit is known */
+	reserve: z.int().nonnegative().optional(),
 });
 export interface ContextUsage extends z.infer<typeof ContextUsage> {}
 
@@ -809,7 +839,7 @@ const AIAPI = {
 		PATCH: [ConversationInit, Conversation],
 		/** Sends a message and, for user messages, starts the response; returns the message and any pending response */
 		PUT: [MessageInit, Message.array()],
-		/** `message` is the new pending response, for `retry` and editing a user message */
+		/** `message` is the new pending response, for `retry` and editing a user message, or the pending summary for `compact` */
 		POST: [ConversationAction, z.object({ message: Message.optional() })],
 		DELETE: Conversation,
 	},
@@ -818,7 +848,7 @@ const AIAPI = {
 		GET: [ContextQuery, ContextUsage],
 	},
 	'ai/temporary/:id': {
-		/** Starts a response without saving anything; returns the pending response */
+		/** Starts a response, or a summary with `compact`, without saving anything; returns the pending message */
 		PUT: [TemporaryInit, Message],
 		POST: [TemporaryAction, z.object({})],
 	},

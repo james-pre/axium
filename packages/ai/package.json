@@ -149,7 +149,8 @@
 				"timeout": 300,
 				"concurrency": 2,
 				"max_transfer_size": 100
-			}
+			},
+			"compact_reserve": 5
 		}
 	}
 }
