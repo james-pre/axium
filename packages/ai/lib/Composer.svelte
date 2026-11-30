@@ -318,7 +318,12 @@
 					<Icon i="stop" />
 				</button>
 			{:else}
-				<button type="submit" class={['send', !ctrlEnter && 'mobile-hide']} title={text('ai.send')} disabled={sending || uploading || !content.trim()}>
+				<button
+					type="submit"
+					class={['send', !ctrlEnter && 'mobile-hide']}
+					title={text('ai.send')}
+					disabled={sending || uploading || !content.trim()}
+				>
 					<Icon i="arrow-up" />
 				</button>
 			{/if}
