@@ -572,8 +572,8 @@ export const TimerRemoved = z.object({
 });
 export interface TimerRemoved extends z.infer<typeof TimerRemoved> {}
 
-/** `packages` allows only package registries, `all` any public address */
-export const SandboxNetwork = z.literal(['none', 'packages', 'all']);
+/** `packages` allows only package registries, `public` any public address, and `all` private addresses too */
+export const SandboxNetwork = z.literal(['none', 'packages', 'public', 'all']);
 export type SandboxNetwork = z.infer<typeof SandboxNetwork>;
 
 export const Preferences = z

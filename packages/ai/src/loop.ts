@@ -103,7 +103,8 @@ const sandboxNetworkGuidance: Record<ai.SandboxNetwork, string> = {
 	none: 'The sandbox has no internet access, so only what is already installed can be used (see `pip list`). If a task needs more, tell the user they can allow package registries in their AI preferences.',
 	packages:
 		'The sandbox can reach package registries (pip, npm and similar) but no other sites, so install what a task needs, e.g. with `pip install`.',
-	all: 'The sandbox can reach public internet sites, including package registries, so install what a task needs, e.g. with `pip install`.',
+	public: 'The sandbox can reach public internet sites, including package registries, so install what a task needs, e.g. with `pip install`.',
+	all: "The sandbox can reach public internet sites, including package registries, and addresses on the server's private network. Install what a task needs, e.g. with `pip install`.",
 };
 
 /** Added to the last tool result the model sees before it must answer without tools */
