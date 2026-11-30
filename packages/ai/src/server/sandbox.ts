@@ -141,7 +141,7 @@ async function readLine(stream: Readable): Promise<string | undefined> {
 	let buffered = Buffer.alloc(0);
 
 	function onReadable() {
-		for (let chunk: Buffer | null; (chunk = stream.read()) !== null; ) {
+		for (let chunk: Buffer | null; (chunk = stream.read()) !== null;) {
 			buffered = Buffer.concat([buffered, chunk]);
 			const lineEnd = buffered.indexOf(0x0a);
 			if (lineEnd == -1) continue;
