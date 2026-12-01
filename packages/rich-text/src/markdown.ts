@@ -22,23 +22,26 @@ function textNodes(text: string, marks: RichTextMark[]): RichTextNode[] {
 		]);
 }
 
-function inline(tokens: Token[], marks: RichTextMark[] = []): RichTextNode[] {
+function inlineTokens(tokens: Token[], marks: RichTextMark[] = []): RichTextNode[] {
 	return tokens.flatMap((token): RichTextNode[] => {
 		switch (token.type) {
 			case 'text':
-				return 'tokens' in token && token.tokens ? inline(token.tokens, marks) : textNodes(decodeEntities(token.text), marks);
+				return 'tokens' in token && token.tokens ? inlineTokens(token.tokens, marks) : textNodes(decodeEntities(token.text), marks);
 			case 'escape':
 				return textNodes(token.text, marks);
 			case 'strong':
-				return inline((token as Tokens.Strong).tokens, [...marks, { type: 'bold' }]);
+				return inlineTokens((token as Tokens.Strong).tokens, [...marks, { type: 'bold' }]);
 			case 'em':
-				return inline((token as Tokens.Em).tokens, [...marks, { type: 'italic' }]);
+				return inlineTokens((token as Tokens.Em).tokens, [...marks, { type: 'italic' }]);
 			case 'del':
-				return inline((token as Tokens.Del).tokens, [...marks, { type: 'strike' }]);
+				return inlineTokens((token as Tokens.Del).tokens, [...marks, { type: 'strike' }]);
 			case 'codespan':
 				return textNodes(token.text, [...marks, { type: 'code' }]);
 			case 'link':
-				return inline((token as Tokens.Link).tokens, [...marks, { type: 'link', attrs: { href: (token as Tokens.Link).href } }]);
+				return inlineTokens((token as Tokens.Link).tokens, [
+					...marks,
+					{ type: 'link', attrs: { href: (token as Tokens.Link).href } },
+				]);
 			case 'image':
 				return textNodes((token as Tokens.Image).text, marks);
 			case 'br':
@@ -47,6 +50,20 @@ function inline(tokens: Token[], marks: RichTextMark[] = []): RichTextNode[] {
 				return textNodes(token.raw, marks);
 		}
 	});
+}
+
+/** Inline nodes for tokens, with neighbouring text that has the same marks joined */
+function inline(tokens: Token[]): RichTextNode[] {
+	const result: RichTextNode[] = [];
+	for (const node of inlineTokens(tokens)) {
+		const last = result.at(-1);
+		if (node.type != 'text' || last?.type != 'text' || JSON.stringify(last.marks) != JSON.stringify(node.marks)) {
+			result.push(node);
+			continue;
+		}
+		result[result.length - 1] = { ...last, text: (last.text ?? '') + (node.text ?? '') };
+	}
+	return result;
 }
 
 function paragraph(tokens: Token[]): RichTextNode {
@@ -137,8 +154,11 @@ export interface MarkdownOptions {
 	nodes?: Record<string, (node: RichTextNode) => string>;
 }
 
-function escapeText(text: string): string {
-	return text.replace(/[\\`*_[\]<>|~]/g, '\\$&').replace(/^(\s*)([#+-]|\d+\.)(?=\s)/, '$1\\$2');
+/** Escape text so it reads back unchanged, including block syntax when it starts a line */
+function escapeText(text: string, lineStart: boolean): string {
+	const escaped = text.replace(/[\\`*_[\]<>|~]/g, '\\$&').replace(/&(?=#x?[0-9a-f]+;|\w+;)/gi, '\\&');
+	if (!lineStart) return escaped;
+	return escaped.replace(/^(\d+)([.)])(?=\s|$)/, '$1\\$2').replace(/^([#+-](?=\s|$)|[=-](?=[\s=-]*$))/, '\\$1');
 }
 
 /** Marks in the order their Markdown is opened, so code is always innermost */
@@ -185,9 +205,10 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 	const { nodes = {} } = options;
 
 	/** Opens and closes marks only where they change, keeping spaces outside of them */
-	function inlineContent(current: RichTextNode): string {
+	function inlineContent(current: RichTextNode, startsLine: boolean = true): string {
 		let result = '',
-			trailing = '';
+			trailing = '',
+			lineStart = startsLine;
 		const active: RichTextMark[] = [];
 
 		const closeTo = (length: number) => {
@@ -203,7 +224,8 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 			closeTo(kept);
 
 			if (child.type != 'text') {
-				result += child.type == 'hardBreak' ? '\\\n' : child.type in nodes ? nodes[child.type](child) : inlineContent(child);
+				result += child.type == 'hardBreak' ? '\\\n' : child.type in nodes ? nodes[child.type](child) : inlineContent(child, false);
+				lineStart = child.type == 'hardBreak';
 				continue;
 			}
 
@@ -216,8 +238,9 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 				result += openMark(mark);
 				active.push(mark);
 			}
-			result += code ? body.replaceAll('`', 'ˋ') : escapeText(body);
+			result += code ? body.replaceAll('`', 'ˋ') : escapeText(body, lineStart);
 			trailing = after;
+			lineStart = false;
 		}
 
 		closeTo(0);
@@ -243,7 +266,9 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 			case 'paragraph':
 				return inlineContent(current);
 			case 'heading':
-				return '#'.repeat(Number(current.attrs?.level) || 1) + ' ' + inlineContent(current);
+				return (
+					'#'.repeat(Number(current.attrs?.level) || 1) + ' ' + inlineContent(current, false).replace(/(^|\s)#(#*)$/, '$1\\#$2')
+				);
 			case 'blockquote':
 				return children(current, '\n\n')
 					.split('\n')
