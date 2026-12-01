@@ -29,7 +29,7 @@ export async function find(plugin: string, userId: string, ...key: readonly stri
 		.selectAll('storage')
 		.where('directory.plugin', '=', plugin)
 		.where('directory.userId', '=', userId)
-		.where('directory.key', '=', [...key])
+		.where(eb => eb('directory.key', '=', eb.val([...key])))
 		.executeTakeFirst()
 		.catch(withError('Could not get app directory'));
 
