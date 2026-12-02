@@ -59,7 +59,7 @@
 					/>
 				{:else}
 					<a href="/ai/{conversation.id}">{conversation.title || text('ai.untitled')}</a>
-					<ConversationMenu id={conversation.id} onrename={() => (renaming = conversation.id)} />
+					<ConversationMenu id={conversation.id} tainted={conversation.tainted} onrename={() => (renaming = conversation.id)} />
 				{/if}
 			</div>
 		{/each}

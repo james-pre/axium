@@ -10,6 +10,14 @@ export function renameConversation(id: string, title: string): Promise<unknown> 
 	);
 }
 
+/** Leave a conversation out of periodic memory updates, which can't be undone */
+export function excludeFromMemory(id: string): Promise<unknown> {
+	return toastStatus(
+		fetchAPI('PATCH', 'ai/conversations/:id', { tainted: true }, id).then(() => invalidate('ai:conversations')),
+		text('ai.toast_excluded')
+	);
+}
+
 export function deleteConversation(id: string): Promise<unknown> {
 	return toastStatus(
 		fetchAPI('DELETE', 'ai/conversations/:id', {}, id).then(async () => {

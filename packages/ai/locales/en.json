@@ -282,10 +282,12 @@
 		"stopped": "Stopped",
 		"thinking": "Thinking…",
 		"toast_deleted": "Conversation deleted",
+		"toast_excluded": "Excluded from memory updates",
 		"toast_renamed": "Conversation renamed",
 		"tokens": "{count} tokens",
 		"unknown": "Unknown",
 		"tainted": "Not used for periodic memory updates.",
+		"exclude_memory": "Exclude from memory",
 		"temporary": {
 			"title": "Temporary chat",
 			"toggle": "Temporary",

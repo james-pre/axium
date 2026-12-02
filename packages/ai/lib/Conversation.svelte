@@ -457,7 +457,7 @@
 				<SandboxFiles conversationId={conversation.id} />
 			{/if}
 			<ConversationPermissions id={conversation.id} bind:allowedTools bind:grants onchange={savePermissions} />
-			<ConversationMenu id={conversation.id} onrename={() => (renaming = true)} showToggle="always" />
+			<ConversationMenu id={conversation.id} {tainted} onrename={() => (renaming = true)} showToggle="always" />
 		{/if}
 	</div>
 
