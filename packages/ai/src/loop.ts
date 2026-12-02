@@ -138,16 +138,11 @@ function sentTag(created: Date, timeZone: string): string {
 function systemPrompt({ prompt, instructions, offered, remembered, voice, timeZone, homeTimeZone, sandboxNetwork }: PromptParts): string {
 	const sections = [prompt];
 
-	// date information
-
-	const local = Temporal.Now.zonedDateTimeISO(timeZone);
-	const date = local.toLocaleString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-
 	sections.push(
-		`For the user, today is ${date}. Their time zone is ${timeZone} (UTC${local.offset}).\
+		`The user's time zone is ${timeZone}.\
 ${homeTimeZone && homeTimeZone != timeZone ? ` Their home time zone is ${homeTimeZone}.` : ''}\
- Each of the user's messages starts with a <sent> tag saying when it was sent,\
- in their time and UTC; the latest one is the current time.\
+ Each of the user's messages starts with a <sent> tag saying when it was sent, in their time and UTC;\
+ the latest one is the current date and time, so use it for anything that depends on when it is now.\
  The tag isn't part of what they wrote, so don't repeat it.`
 	);
 

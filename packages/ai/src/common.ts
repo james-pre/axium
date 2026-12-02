@@ -91,7 +91,7 @@ export const Config = z
 		/** Where downloaded models and llama-server's state are kept */
 		data_dir: z.string().min(1),
 		llama: LlamaConfig,
-		/** Used for models without their own system prompt; the current date is appended */
+		/** Used for models without their own system prompt */
 		system_prompt: z.string().register(locales.zod, { multiline: true }),
 		/** Seconds a single response may take before it is stopped */
 		timeout: z.number().positive(),
