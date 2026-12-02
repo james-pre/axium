@@ -211,6 +211,15 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 			lineStart = startsLine;
 		const active: RichTextMark[] = [];
 
+		const open = (marks: RichTextMark[]) => {
+			const opening = marks.filter(mark => !active.some(current => sameMark(current, mark)));
+			opening.sort((a, b) => markOrder.indexOf(a.type) - markOrder.indexOf(b.type));
+			for (const mark of opening) {
+				result += openMark(mark);
+				active.push(mark);
+			}
+		};
+
 		const closeTo = (length: number) => {
 			while (active.length > length) result += closeMark(active.pop()!);
 			result += trailing;
@@ -218,13 +227,21 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 		};
 
 		for (const child of current.content ?? []) {
-			const marks = child.type == 'text' ? (child.marks ?? []).filter(mark => markOrder.includes(mark.type)) : [];
+			const marked = child.type == 'text' || child.type in nodes;
+			const marks = marked ? (child.marks ?? []).filter(mark => markOrder.includes(mark.type)) : [];
 			let kept = 0;
 			while (kept < active.length && marks.some(mark => sameMark(mark, active[kept]))) kept++;
 			closeTo(kept);
 
+			if (child.type in nodes) {
+				open(marks);
+				result += nodes[child.type](child);
+				lineStart = false;
+				continue;
+			}
+
 			if (child.type != 'text') {
-				result += child.type == 'hardBreak' ? '\\\n' : child.type in nodes ? nodes[child.type](child) : inlineContent(child, false);
+				result += child.type == 'hardBreak' ? '\\\n' : inlineContent(child, false);
 				lineStart = child.type == 'hardBreak';
 				continue;
 			}
@@ -232,12 +249,7 @@ export function toMarkdown(node: RichTextNode, options: MarkdownOptions = {}): s
 			const code = marks.some(mark => mark.type == 'code');
 			const [, leading, body, after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(child.text ?? '')!;
 			result += leading;
-			const opening = marks.filter(mark => !active.some(open => sameMark(open, mark)));
-			opening.sort((a, b) => markOrder.indexOf(a.type) - markOrder.indexOf(b.type));
-			for (const mark of opening) {
-				result += openMark(mark);
-				active.push(mark);
-			}
+			open(marks);
 			result += code ? body.replaceAll('`', 'ˋ') : escapeText(body, lineStart);
 			trailing = after;
 			lineStart = false;

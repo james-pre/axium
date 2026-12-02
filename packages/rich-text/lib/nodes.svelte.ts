@@ -75,7 +75,7 @@ export function defineNode<Data>(options: CustomNodeOptions<Data>): CustomNode<D
 				return;
 			}
 			const data = options.paste!(child.attrs.data);
-			if (data !== null) children.push(child.type.create({ data }));
+			if (data !== null) children.push(child.type.create({ data }, null, child.marks));
 		});
 		return Fragment.fromArray(children);
 	}

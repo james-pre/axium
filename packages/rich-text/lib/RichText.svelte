@@ -3,9 +3,10 @@
 	import { emptyDocument, type RichTextDocument } from '@axium/rich-text';
 	import { Editor, Extension } from '@tiptap/core';
 	import { BubbleMenu } from '@tiptap/extension-bubble-menu';
+	import type { Mark } from '@tiptap/pm/model';
 	import type { EditorState } from '@tiptap/pm/state';
 	import { mount, unmount, untrack } from 'svelte';
-	import { formattingActions, type RichTextAction, type RichTextContext } from './actions.js';
+	import { formattingActions, type RichTextAction, type RichTextContext, type WrapOptions } from './actions.js';
 	import { createExtensions, type RichTextPreset } from './extensions.js';
 	import './locales.js';
 	import type { CustomNode } from './nodes.svelte.js';
@@ -193,11 +194,37 @@
 	}
 
 	/** Replace the selection with a `node` built from the selected text. */
-	export function wrapSelection<Data>(node: CustomNode<Data>, build: (text: string) => Data): boolean {
+	export function wrapSelection<Data>(node: CustomNode<Data>, build: (text: string) => Data, options: WrapOptions = {}): boolean {
 		if (!editor || editor.state.selection.empty) return false;
 		const { from, to } = editor.state.selection;
-		const data = build(editor.state.doc.textBetween(from, to, '\n'));
-		return editor.chain().focus().insertContentAt({ from, to }, { type: node.name, attrs: { data } }).run();
+
+		if (!options.keepFormatting) {
+			const data = build(editor.state.doc.textBetween(from, to, '\n'));
+			return editor.chain().focus().insertContentAt({ from, to }, { type: node.name, attrs: { data } }).run();
+		}
+
+		const { doc, schema, tr } = editor.state;
+		const type = schema.nodes[node.name];
+		const runs: { from: number; to: number; marks: readonly Mark[] }[] = [];
+
+		doc.nodesBetween(from, to, (child, position, parent, index) => {
+			if (!child.isText || !parent) return;
+			const start = Math.max(from, position),
+				end = Math.min(to, position + child.nodeSize);
+			if (!doc.textBetween(start, end).trim()) return;
+			if (!parent.canReplaceWith(index, index + 1, type, child.marks)) return;
+			runs.push({ from: start, to: end, marks: child.marks });
+		});
+
+		if (!runs.length) return false;
+
+		for (const run of runs.toReversed()) {
+			tr.replaceWith(run.from, run.to, type.create({ data: build(doc.textBetween(run.from, run.to)) }, null, run.marks));
+		}
+
+		editor.view.dispatch(tr);
+		editor.commands.focus();
+		return true;
 	}
 
 	export function getEditor(): Editor | undefined {

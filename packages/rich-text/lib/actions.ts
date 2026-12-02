@@ -2,12 +2,20 @@ import { text } from '@axium/client';
 import type { Editor } from '@tiptap/core';
 import type { CustomNode } from './nodes.svelte.js';
 
+export interface WrapOptions {
+	/**
+	 * Wrap each run of text with the same formatting in its own node, which keeps that formatting.
+	 * Blank runs and text where the node isn't allowed, like code blocks, are left as they are.
+	 */
+	keepFormatting?: boolean;
+}
+
 export interface RichTextContext {
 	editor: Editor;
 	/** The selected text */
 	text: string;
 	/** Replace the selection with a custom node built from the selected text. */
-	wrapSelection<Data>(node: CustomNode<Data>, build: (text: string) => Data): boolean;
+	wrapSelection<Data>(node: CustomNode<Data>, build: (text: string) => Data, options?: WrapOptions): boolean;
 	/** Show the link field in the selection menu. */
 	editLink(): void;
 }
