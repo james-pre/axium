@@ -102,7 +102,7 @@ addRoute({
 
 		return await database
 			.insertInto('ai_conversations')
-			.values({ title: init.title, titleSource: init.title ? 'user' : 'none', model, reasoning: init.reasoning, userId })
+			.values({ title: init.title, titleSource: init.title ? 'user' : 'none', model, reasoning: init.reasoning, tainted: init.tainted, userId })
 			.returningAll()
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not create conversation'));

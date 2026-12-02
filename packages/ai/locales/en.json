@@ -285,6 +285,7 @@
 		"toast_renamed": "Conversation renamed",
 		"tokens": "{count} tokens",
 		"unknown": "Unknown",
+		"tainted": "Not used for periodic memory updates.",
 		"temporary": {
 			"title": "Temporary chat",
 			"toggle": "Temporary",

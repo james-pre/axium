@@ -16,6 +16,8 @@ export interface Store {
 	conversationId: string;
 	add(message: MessageChanges & Pick<ai.Message, 'role'>): Promise<ai.Message>;
 	update(id: string, changes: MessageChanges): Promise<ai.Message>;
+	/** Leaves the conversation out of periodic memory updates for good */
+	taint?(): Promise<void>;
 }
 
 /** The text streamed into the message being generated, which is only saved once it ends */
@@ -556,6 +558,8 @@ export async function respond(init: TurnInit): Promise<void> {
 
 			let awaiting = false;
 			const queue: { call: ai.ToolCall; tool?: tools.Tool; message: ai.Message }[] = [];
+
+			if (calls.some(call => tools.taints(tools.get(call.name)))) await store.taint?.();
 
 			for (const call of calls) {
 				const tool = tools.get(call.name);

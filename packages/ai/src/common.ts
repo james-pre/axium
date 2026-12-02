@@ -391,6 +391,8 @@ export const ConversationInit = z.object({
 	/** Tools and tool groups the user allowed for the rest of the conversation */
 	allowedTools: z.string().array().max(100).optional(),
 	grants: Grants.optional(),
+	/** Leaves the conversation out of periodic memory updates; this can't be undone */
+	tainted: z.literal(true).optional(),
 });
 export type ConversationInit = z.infer<typeof ConversationInit>;
 
@@ -406,6 +408,8 @@ export const Conversation = z.object({
 	/** Tools and tool groups the user allowed for the rest of the conversation */
 	allowedTools: z.string().array(),
 	grants: Grants,
+	/** Left out of periodic memory updates, permanently */
+	tainted: z.boolean(),
 });
 export interface Conversation extends z.infer<typeof Conversation> {}
 

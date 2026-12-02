@@ -110,6 +110,16 @@ function savedStore(conversation: ConversationRow): loop.Store {
 			emitMessage(conversation.userId, updated);
 			return updated;
 		},
+		async taint() {
+			const updated = await database
+				.updateTable('ai_conversations')
+				.set({ tainted: true })
+				.where('id', '=', conversation.id)
+				.where('tainted', '=', false)
+				.returningAll()
+				.executeTakeFirst();
+			if (updated) socketServer?.to('user:' + conversation.userId).emit('ai.conversation', updated);
+		},
 	};
 }
 

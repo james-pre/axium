@@ -32,7 +32,7 @@
 		actions,
 	}: {
 		conversation: Pick<ai.Conversation, 'id' | 'model' | 'reasoning'> &
-			Partial<Pick<ai.Conversation, 'allowedTools' | 'grants'>> & { messages: ai.Message[] };
+			Partial<Pick<ai.Conversation, 'allowedTools' | 'grants' | 'tainted'>> & { messages: ai.Message[] };
 		models: ai.Models;
 		title: string;
 		ctrlEnter?: boolean;
@@ -54,13 +54,15 @@
 		anonymous = $state(false),
 		decisions = $state<ai.Decisions>({}),
 		allowedTools = $state<string[]>(conversation.allowedTools ?? []),
-		grants = $state<ai.Grants>(conversation.grants ?? {});
+		grants = $state<ai.Grants>(conversation.grants ?? {}),
+		tainted = $state(conversation.tainted ?? false);
 
 	$effect(() =>
 		onConversationChange(updated => {
 			if (updated.id != conversation.id) return;
 			allowedTools = updated.allowedTools;
 			grants = updated.grants;
+			tainted = updated.tainted;
 		})
 	);
 
@@ -437,6 +439,11 @@
 					<span>{title || text('ai.untitled')}</span>
 				{/if}
 			</div>
+			{#if tainted}
+				<span class="tainted subtle" title={text('ai.tainted')} aria-label={text('ai.tainted')}>
+					<Icon i="eye-slash" --size="14px" />
+				</span>
+			{/if}
 			{#if messages.length}
 				<ContextMeter
 					load={loadContext}

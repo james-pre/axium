@@ -87,6 +87,8 @@ export interface Group<Key extends string = string> {
 	/** Shown to the user */
 	label: string;
 	fields?: readonly GrantField<Key>[];
+	/** Calling any of the group's tools taints the conversation */
+	taints?: boolean;
 }
 
 export interface Tool<Input extends z.ZodObject = z.ZodObject, Key extends string = string> {
@@ -109,6 +111,8 @@ export interface Tool<Input extends z.ZodObject = z.ZodObject, Key extends strin
 	available?(): boolean;
 	/** Only offered to models that accept this kind of input */
 	needs?: ai.Modality;
+	/** Calling the tool taints the conversation, leaving it out of periodic memory updates for good */
+	taints?: boolean;
 	/** The result is given to the model as-is when it's a string, and as JSON otherwise */
 	run(input: z.infer<Input>, context: CallContext<Key>): Promise<unknown>;
 }
@@ -125,10 +129,15 @@ export function add<const Input extends z.ZodObject, const Key extends string = 
 		const existing = groups.get(group.name);
 		if (existing && existing !== group) throw new ReferenceError(`Another tool group is named "${group.name}"`);
 		if (registry.has(group.name)) throw new ReferenceError(`The name "${group.name}" is already used`);
-		groups.set(group.name, group as Group);
+		groups.set(group.name, group);
 	}
 
-	registry.set(tool.name, tool as Tool);
+	registry.set(tool.name, tool);
+}
+
+/** Whether calling the tool taints the conversation */
+export function taints(tool: Tool | undefined): boolean {
+	return !!(tool?.taints || tool?.group?.taints);
 }
 
 /** What approvals and grants are kept by: the tool's group, or the tool itself */

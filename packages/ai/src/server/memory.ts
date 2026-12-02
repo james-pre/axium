@@ -104,6 +104,7 @@ async function update(userId: string, signal: AbortSignal): Promise<void> {
 		.innerJoin('ai_conversations', 'ai_conversations.id', 'ai_messages.conversationId')
 		.select(['ai_messages.conversationId', 'ai_conversations.title', 'ai_messages.role', 'ai_messages.content', 'ai_messages.created'])
 		.where('ai_conversations.userId', '=', userId)
+		.where('ai_conversations.tainted', '=', false)
 		.where('ai_messages.role', 'in', ['user', 'assistant'])
 		.where('ai_messages.status', '=', 'done')
 		.where('ai_messages.content', '!=', '')
