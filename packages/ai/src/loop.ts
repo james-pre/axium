@@ -250,16 +250,16 @@ const repeatedFailure: tools.CallResult = {
 	error: 'Repeated a failed call',
 };
 
-/**
- * Runs or denies the tool calls in `history` that await the user, replacing them with the results.
- * Tools the user allowed beyond this call are added to `allowed` and saved.
- */
 /** Runs a call with what the user allowed its tool group, by default for the rest of the conversation */
 async function runCall(tool: tools.Tool | undefined, call: ai.ToolCall, init: TurnInit, chosen?: ai.Grant): Promise<tools.CallResult> {
 	const grant = await tools.resolveGrant(tool, init.context.userId, chosen ?? (tool && init.grants[tools.approvalKey(tool)]));
 	return await tools.run(tool, call, { ...init.context, grant });
 }
 
+/**
+ * Runs or denies the tool calls in `history` that await the user, replacing them with the results.
+ * Tools the user allowed beyond this call are added to `allowed` and saved.
+ */
 async function resolveAwaiting(history: ai.Message[], init: TurnInit, allowed: Set<string>): Promise<void> {
 	const calls = new Map(history.flatMap(message => message.toolCalls ?? []).map(call => [call.id, call]));
 	const always = new Set<string>();
@@ -294,7 +294,13 @@ async function resolveAwaiting(history: ai.Message[], init: TurnInit, allowed: S
 			changed = true;
 		}
 
-		history[index] = await init.store.update(message.id, await runCall(tool, call, init, grant));
+		const { images, ...outcome } = await runCall(tool, call, init, grant);
+		if (outcome.status == 'awaiting') {
+			const reason = outcome.grantRequest?.reason ?? 'This needs more than the user allowed';
+			Object.assign(outcome, { status: 'error', content: `Error: ${reason}, even with what the user just allowed.`, error: reason });
+		}
+
+		history[index] = await init.store.update(message.id, outcome);
 	}
 
 	if (changed) await init.allowForChat?.([...allowed], init.grants);
@@ -569,6 +575,13 @@ export async function respond(init: TurnInit): Promise<void> {
 				const key = call.name + '\n' + call.arguments;
 				const { images, ...outcome } = failed.has(key) ? repeatedFailure : await runCall(tool, call, init);
 				if (outcome.status == 'error') failed.add(key);
+
+				if (outcome.status == 'awaiting' && !signal.aborted) {
+					await store.update(message.id, { status: 'awaiting', grantRequest: outcome.grantRequest });
+					running.delete(message.id);
+					awaiting = true;
+					continue;
+				}
 
 				const done = await store.update(message.id, signal.aborted ? { status: 'cancelled' } : outcome);
 				running.delete(message.id);

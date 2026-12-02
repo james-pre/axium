@@ -370,6 +370,15 @@ export interface HubDetails extends z.infer<typeof HubDetails> {}
 export const Grant = z.record(z.string(), z.string().max(200));
 export type Grant = z.infer<typeof Grant>;
 
+/** What a call needs its tool group allowed, when that is more than the user allowed */
+export const GrantRequest = z.object({
+	/** Field values that would let the call run */
+	suggested: Grant,
+	/** Why the call needs them */
+	reason: z.string().max(1000).optional(),
+});
+export interface GrantRequest extends z.infer<typeof GrantRequest> {}
+
 /** Grants the user chose for the rest of a conversation, by tool group */
 export const Grants = z.record(z.string(), Grant);
 export type Grants = z.infer<typeof Grants>;
@@ -515,6 +524,8 @@ export const Message = z.object({
 	voice: z.boolean(),
 	attachments: Attachment.array().nullable(),
 	compaction: Compaction.nullable(),
+	/** For tool calls that await approval because they need more than the user allowed */
+	grantRequest: GrantRequest.nullable(),
 });
 export interface Message extends z.infer<typeof Message> {}
 
@@ -554,6 +565,7 @@ export const TemporaryMessage = Message.pick({ id: true, role: true, toolCalls: 
 	voice: z.boolean().default(false),
 	attachments: Attachment.array().max(100).nullish(),
 	compaction: Compaction.nullish(),
+	grantRequest: GrantRequest.nullish(),
 	created: z.coerce.date(),
 });
 export interface TemporaryMessage extends z.infer<typeof TemporaryMessage> {}

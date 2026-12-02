@@ -35,6 +35,7 @@ export function toMessage(row: MessageRow): ai.Message {
 		usage: row.usage as ai.Usage | null,
 		attachments: row.attachments as ai.Attachment[] | null,
 		compaction: row.compaction as ai.Compaction | null,
+		grantRequest: row.grantRequest as ai.GrantRequest | null,
 	} as ai.Message;
 }
 
@@ -74,12 +75,13 @@ export function withProgress(message: ai.Message): ai.Message {
 	return { ...message, content: progress.content, reasoning: progress.reasoning || null };
 }
 
-function toRow({ toolCalls, usage, compaction, ...changes }: loop.MessageChanges): Updateable<Schema['ai_messages']> {
+function toRow({ toolCalls, usage, compaction, grantRequest, ...changes }: loop.MessageChanges): Updateable<Schema['ai_messages']> {
 	return {
 		...changes,
 		...(toolCalls !== undefined && { toolCalls: toolCalls && JSON.stringify(toolCalls) }),
 		...(usage !== undefined && { usage: usage && JSON.stringify(usage) }),
 		...(compaction !== undefined && { compaction: compaction && JSON.stringify(compaction) }),
+		...(grantRequest !== undefined && { grantRequest: grantRequest && JSON.stringify(grantRequest) }),
 	};
 }
 
@@ -133,6 +135,7 @@ function temporaryStore(userId: string, conversationId: string, messages: ai.Mes
 				voice: false,
 				attachments: null,
 				compaction: null,
+				grantRequest: null,
 				...message,
 			};
 			known.set(added.id, added);
@@ -329,6 +332,7 @@ function temporaryHistory(conversationId: string, messages: ai.TemporaryMessage[
 		usage: message.usage ?? null,
 		attachments: message.attachments ?? null,
 		compaction: message.compaction ?? null,
+		grantRequest: message.grantRequest ?? null,
 		toolCalls: message.toolCalls ?? null,
 		toolCallId: message.toolCallId ?? null,
 		status: message.status ?? 'done',

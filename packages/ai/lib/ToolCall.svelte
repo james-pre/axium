@@ -36,7 +36,7 @@
 		approvalInfo(call.name)
 			.then(info => {
 				approval = info;
-				grant = completeGrant(info, grants?.[info.key]);
+				grant = completeGrant(info, { ...grants?.[info.key], ...result?.grantRequest?.suggested });
 			})
 			.catch(() => (approval = undefined));
 	});
@@ -119,6 +119,9 @@
 					</label>
 				{/each}
 			</div>
+		{/if}
+		{#if result?.grantRequest?.reason}
+			<p class="reason subtle">{result.grantRequest.reason}</p>
 		{/if}
 		<div class="approval">
 			<span>{approval?.label ? text('ai.tool_awaiting_group', { group: approval.label }) : text('ai.tool_awaiting')}</span>
@@ -222,6 +225,10 @@
 		.approve {
 			background-color: var(--bg-accent);
 		}
+	}
+
+	.reason {
+		margin: 0;
 	}
 
 	.error {

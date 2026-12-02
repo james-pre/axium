@@ -173,7 +173,7 @@
 	function temporaryHistory(): ai.TemporaryMessage[] {
 		return messages
 			.filter(message => message.status != 'pending' && !isFailedSummary(message))
-			.map(({ id, role, content, toolCalls, toolCallId, status, voice, attachments, usage, compaction, created }) => ({
+			.map(({ id, role, content, toolCalls, toolCallId, status, voice, attachments, usage, compaction, grantRequest, created }) => ({
 				id,
 				role,
 				content,
@@ -184,6 +184,7 @@
 				attachments,
 				usage,
 				compaction,
+				grantRequest,
 				created,
 			}));
 	}
@@ -282,6 +283,7 @@
 			voice: spoken,
 			attachments: attachments ?? null,
 			compaction: null,
+			grantRequest: null,
 		};
 		if (spoken) voice.addTurn(message.id);
 		if (messages.length) upsert(message);

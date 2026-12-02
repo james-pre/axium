@@ -240,14 +240,32 @@ export class WithImages {
 	) {}
 }
 
+/**
+ * Thrown by a tool when the call needs more than what the user allowed its group, so the user is asked to allow it.
+ * Calls of tools without grant fields fail with it instead, as they do when the user already approved the call.
+ */
+export class GrantNeeded<Key extends string = string> extends Error {
+	readonly name = 'GrantNeeded';
+
+	constructor(
+		/** Field values that would let the call run, shown to the user over what they allowed before */
+		readonly suggested: Partial<Grant<Key>>,
+		message = 'This needs more than the user allowed'
+	) {
+		super(message);
+	}
+}
+
 export interface CallResult {
-	status: 'done' | 'error';
+	/** `awaiting` is a call that threw `GrantNeeded` */
+	status: 'done' | 'error' | 'awaiting';
 	/** What the model sees */
 	content: string;
 	/** Shown to the model for the rest of the turn, but not saved */
 	images?: Image[];
 	/** What the user sees */
 	error: string | null;
+	grantRequest?: ai.GrantRequest;
 }
 
 function failure(error: string): CallResult {
@@ -283,6 +301,12 @@ export async function run(tool: Tool | undefined, call: ai.ToolCall, context: Ca
 			error: null,
 		};
 	} catch (error) {
+		if (error instanceof GrantNeeded && tool.group?.fields?.length) {
+			const suggested = Object.fromEntries(
+				Object.entries(error.suggested).filter((entry): entry is [string, string] => typeof entry[1] == 'string')
+			);
+			return { status: 'awaiting', content: '', error: null, grantRequest: { suggested, reason: error.message } };
+		}
 		io.debug('AI: tool', tool.name, 'failed:', io.errorText(error));
 		return failure(io.errorText(error));
 	}

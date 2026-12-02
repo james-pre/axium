@@ -52,6 +52,7 @@ addRoute({
 			voice: false,
 			attachments: null,
 			compaction: init.compact ? { automatic: false, instructions: init.compact.instructions || undefined } : null,
+			grantRequest: null,
 		};
 
 		emitMessage(userId, pending);
