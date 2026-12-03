@@ -16,11 +16,13 @@
 		mobile: true;
 	}
 
-	let { children, tabs, bottom }: { children(): any; tabs: (Tab | MobileTab)[]; bottom?(): any } = $props();
+	let { children, tabs, top, bottom }: { children(): any; tabs: (Tab | MobileTab)[]; top?(): any; bottom?(): any } = $props();
 </script>
 
 <div class="sidebar-container">
 	<div class="sidebar">
+		{@render top?.()}
+
 		{#each tabs as tab}
 			<a href={tab.href} class={['item', 'icon-text', tab.active && 'active', tab.mobile && 'mobile-only']}>
 				<Icon i={tab.icon} />
