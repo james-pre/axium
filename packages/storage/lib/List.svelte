@@ -21,6 +21,7 @@
 		toastUpload,
 		uploadEntries,
 	} from '@axium/storage/client/frontend';
+	import { hasPreview, openersFor } from '@axium/storage/client/3rd-party';
 	import { StorageItemSorting, StoragePreferences, type StorageItemMetadata } from '@axium/storage/common';
 	import Path from './Path.svelte';
 	import Preview from './Preview.svelte';
@@ -159,11 +160,20 @@
 	$effect(() => selection.setOrder(sortedItems.map(item => item.id)));
 
 	function openItem(item: StorageItemMetadata) {
-		if (item.type != 'inode/directory') {
-			activeId = item.id;
-			dialogs.preview.showModal();
-		} else if (appMode) void goto('/files/' + item.id);
-		else getDirectoryMetadata(item.id, { sync: true }).then(result => (items = result));
+		if (item.type == 'inode/directory') {
+			if (appMode) void goto('/files/' + item.id);
+			else getDirectoryMetadata(item.id, { sync: true }).then(result => (items = result));
+			return;
+		}
+
+		const itemOpeners = openersFor(item.type);
+		if (itemOpeners.length == 1 && !hasPreview(item.type)) {
+			window.open(itemOpeners[0].openURL(item), '_blank');
+			return;
+		}
+
+		activeId = item.id;
+		dialogs.preview.showModal();
 	}
 
 	function removeActiveItem() {

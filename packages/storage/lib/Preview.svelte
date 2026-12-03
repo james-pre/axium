@@ -4,7 +4,7 @@
 	import { toast } from '@axium/client/toast';
 	import type { AccessControllable } from '@axium/core';
 	import { downloadItem, downloadItemStream, updateItemMetadata } from '@axium/storage/client';
-	import { openers, previews } from '@axium/storage/client/3rd-party';
+	import { openersFor, previews } from '@axium/storage/client/3rd-party';
 	import { _downloadItem, copyShortURL } from '@axium/storage/client/frontend';
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import '@axium/storage/polyfills';
@@ -25,7 +25,7 @@
 		noTopBar?: boolean;
 	} = $props();
 
-	const itemOpeners = openers.filter(opener => opener.types.includes(item.type));
+	const itemOpeners = openersFor(item.type);
 
 	let dialogs = $state<Record<string, HTMLDialogElement>>({});
 </script>
@@ -40,7 +40,12 @@
 	<div class="preview-top-bar">
 		<div class="title">{item.name}</div>
 
-		{#if itemOpeners.length}
+		{#if itemOpeners.length == 1}
+			{const [opener] = $derived(itemOpeners)}
+			<a class="openers" href={opener.openURL(item)} target="_blank">
+				<span>{text('storage.Preview.open_with')} {opener.name}</span>
+			</a>
+		{:else if itemOpeners.length}
 			{const [first, ...others] = $derived(itemOpeners)}
 			<div class="openers">
 				<span>{text('storage.Preview.open_with')} <a href={first.openURL(item)} target="_blank">{first.name}</a></span>

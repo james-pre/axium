@@ -14,3 +14,18 @@ export interface Opener {
 }
 
 export const openers: Opener[] = [];
+
+export function openersFor(type: string): Opener[] {
+	return openers.filter(opener => opener.types.includes(type));
+}
+
+export function hasPreview(type: string): boolean {
+	return (
+		type.startsWith('image/') ||
+		type.startsWith('audio/') ||
+		type.startsWith('video/') ||
+		type.startsWith('text/') ||
+		type == 'application/pdf' ||
+		previews.has(type)
+	);
+}

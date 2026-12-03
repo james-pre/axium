@@ -35,6 +35,15 @@
 	anchor-name: --preview-openers;
 }
 
+a.openers {
+	display: flex;
+	align-items: center;
+
+	&:hover {
+		background-color: var(--bg-accent);
+	}
+}
+
 .openers :global([popover]) {
 	inset: anchor(bottom) anchor(right) auto anchor(left);
 	position-anchor: --preview-openers;
