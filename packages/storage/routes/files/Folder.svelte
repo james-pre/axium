@@ -17,18 +17,18 @@
 		id: string | null;
 	} = $props();
 
-	const onfocusout = syncObjects(() => items, {
-		type: 'storage',
-		filter: item => item.parentId == id && !item.trashedAt && (!!id || item.userId == user?.id),
-	});
-
 	function onAdd(item: StorageItemMetadata, replaced?: string) {
 		if (replaced) items = items.filter(existing => existing.id != replaced);
 		if (!items.some(existing => existing.id == item.id)) items.push(item);
 	}
 </script>
 
-<svelte:window {onfocusout} />
+<svelte:window
+	onfocusout={syncObjects(() => items, {
+		type: 'storage',
+		filter: item => item.parentId == id && !item.trashedAt && (!!id || item.userId == user?.id),
+	})}
+/>
 
 <div
 	class="upload-zone"
