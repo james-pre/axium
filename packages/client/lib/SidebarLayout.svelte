@@ -1,45 +1,42 @@
 <script lang="ts" module>
-	export interface TabLike<T = {}> {
+	export interface TabLike {
 		readonly href: string;
 		readonly name?: string;
 		readonly icon: string;
 		readonly active: boolean;
 		/** If set, this tab should *only* be shown on mobile */
 		readonly mobile?: boolean;
-		readonly extra?: T;
 	}
 
-	export interface Tab<T = {}> extends TabLike<T> {
+	export interface Tab extends TabLike {
 		readonly name: string;
 		readonly mobile?: false;
 	}
 
-	export interface MobileTab<T = {}> extends TabLike<T> {
+	export interface MobileTab extends TabLike {
 		readonly mobile: true;
 	}
 </script>
 
-<script lang="ts" generics="T extends {}">
+<script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 
-	type SidebarSnippet = Snippet<[extra?: T]>;
-
-	type Props<T extends {}> = {
-		children: SidebarSnippet;
-		tabs: readonly (Tab<T> | MobileTab<T>)[];
-		top?: SidebarSnippet;
-		bottom?: SidebarSnippet;
+	type Props = {
+		children: Snippet<[]>;
+		tabs: readonly (Tab | MobileTab)[];
+		top?: Snippet<[]>;
+		bottom?: Snippet<[]>;
 	};
 
-	let { children, tabs, top, bottom }: Props<T> = $props();
+	let { children, tabs, top, bottom }: Props = $props();
 
 	const active = $derived(tabs.find(t => t.active));
 </script>
 
 <div class="sidebar-container">
 	<div class="sidebar">
-		{@render top?.(active?.extra)}
+		{@render top?.()}
 
 		{#each tabs as tab}
 			<a href={tab.href} class={['item', 'icon-text', tab.active && 'active', tab.mobile && 'mobile-only']}>
@@ -50,13 +47,13 @@
 
 		{#if bottom}
 			<div class="sidebar-bottom">
-				{@render bottom(active?.extra)}
+				{@render bottom()}
 			</div>
 		{/if}
 	</div>
 
 	<div class="sidebar-content">
-		{@render children(active?.extra)}
+		{@render children()}
 	</div>
 </div>
 
