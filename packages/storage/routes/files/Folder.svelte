@@ -2,10 +2,11 @@
 	import { text } from '@axium/client';
 	import { drag } from '@axium/client/attachments';
 	import { syncObjects } from '@axium/client/reactive';
-	import { toastUpload, uploadEntries } from '@axium/storage/client/frontend';
-	import { Add, List } from '@axium/storage/components';
-	import type { StorageItemMetadata } from '@axium/storage/common';
 	import type { UserPublic } from '@axium/core';
+	import { toastUpload, uploadEntries } from '@axium/storage/client/frontend';
+	import type { StorageItemMetadata } from '@axium/storage/common';
+	import { List } from '@axium/storage/components';
+	import { folder } from './+layout.svelte';
 
 	let {
 		items = $bindable(),
@@ -21,6 +22,14 @@
 		if (replaced) items = items.filter(existing => existing.id != replaced);
 		if (!items.some(existing => existing.id == item.id)) items.push(item);
 	}
+
+	$effect(() => {
+		folder.id = id || undefined;
+		folder.onAdd = onAdd;
+		return () => {
+			if (onAdd === folder.onAdd) folder.onAdd = undefined;
+		};
+	});
 </script>
 
 <svelte:window
@@ -35,7 +44,6 @@
 	{@attach drag.uploadTarget(text('storage.Folder.drop_upload'), entries => toastUpload(uploadEntries(entries, id, onAdd)))}
 >
 	<List appMode enableDrag bind:items {user} folderId={id} />
-	<Add parentId={id ?? undefined} {user} {onAdd} />
 </div>
 
 <style>

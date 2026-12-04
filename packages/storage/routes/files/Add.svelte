@@ -53,7 +53,8 @@
 				document.querySelector<HTMLInputElement>('#StorageAdd-upload')?.click();
 			}}
 		>
-			<Icon i="plus" />{text('storage.Add.text')}
+			<Icon i="plus" />
+			<span class="mobile-hide">{text('storage.Add.text')}</span>
 		</button>
 	{/snippet}
 
@@ -123,3 +124,18 @@
 		</div>
 	{/if}
 </FormDialog>
+
+<style>
+	.StorageAdd {
+		justify-content: center;
+		background-color: var(--bg-alt);
+		margin: 0 0 1em 1em;
+
+		@media (width < 700px) {
+			flex: 1 1 0;
+			margin: 0;
+			padding: 1em;
+			border-radius: 1em;
+		}
+	}
+</style>
