@@ -182,9 +182,7 @@
 	}
 
 	const labelText = $derived(localeInfo?.key ? text(localeInfo.key) : label || path);
-	const placeholder = $derived(
-		noLabel == 'placeholder' ? labelText : localeInfo?.placeholder ? text(localeInfo.placeholder) : undefined
-	);
+	const placeholder = $derived(noLabel == 'placeholder' ? labelText : localeInfo?.placeholder ? text(localeInfo.placeholder) : undefined);
 
 	/** Array element types that indicate the array should put elements on their own lines */
 	const largeArrayTypes = ['object', 'array', 'record', 'tuple', 'template_literal'];
