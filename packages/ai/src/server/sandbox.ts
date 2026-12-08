@@ -198,6 +198,8 @@ async function readLine(stream: Readable): Promise<string | undefined> {
 interface ExecOptions extends Pick<vm.Options, 'stdin' | 'signal'>, Partial<Pick<vm.Options, 'network'>> {
 	/** In milliseconds */
 	timeout?: number;
+	/** The most bytes kept from each of stdout and stderr, which defaults to what a command shows the model */
+	maxOutput?: number;
 }
 
 function vmOptions(disk: string, command: string, options: ExecOptions): vm.Options {
@@ -232,7 +234,7 @@ async function exec(disk: string, temporary: boolean, command: string, options: 
 		await prepareDisk(disk, temporary);
 		await acquire(options.signal);
 		try {
-			return await vm.run({ ...vmOptions(disk, command, options), maxOutput: maxCommandOutput });
+			return await vm.run({ ...vmOptions(disk, command, options), maxOutput: options.maxOutput ?? maxCommandOutput });
 		} finally {
 			release();
 		}
@@ -286,7 +288,7 @@ export function forConversation(userId: string, conversationId: string, { tempor
 			const command = `size=$(stat -c %s -- ${quote(path)}) || exit 1
 if [ "$size" -gt ${maxReadSize} ]; then echo "The file is larger than ${maxReadSize / 1024 / 1024} MiB" >&2; exit 1; fi
 cat -- ${quote(path)}`;
-			return check(await exec(disk, temporary, command, { signal }), 'read ' + path);
+			return check(await exec(disk, temporary, command, { signal, maxOutput: maxReadSize }), 'read ' + path);
 		},
 		async write(path, data, signal) {
 			const command = `mkdir -p -- "$(dirname -- ${quote(path)})" && cat > ${quote(path)}`;
