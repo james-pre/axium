@@ -176,10 +176,8 @@ export function withError(text: string, code: number = 500) {
 	return function (e: Error | ResponseError) {
 		if (e.name == 'ResponseError') throw e;
 		if (e instanceof NoResultError && code == 500) error(404, text);
-		if (code == 500) {
-			void audit('response_error', undefined, { stack: e.stack });
-			io.error('(in response) ' + e.stack);
-		}
+		if (code == 500) void audit('response_error', undefined, { stack: e.stack });
+		if (code >= 500) io.error(`(in response) ${text}: ${e.stack}`);
 		error(code, text + (config.debug && e.message ? `: ${e.message}` : ''));
 	};
 }
