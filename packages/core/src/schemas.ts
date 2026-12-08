@@ -115,6 +115,8 @@ export interface SchemaMetadata {
 	requires?: Record<string, readonly unknown[]>;
 	/** If set this string is kept in the secret store instead of config files and is never sent to clients */
 	secret?: boolean;
+	/** Translation key of the text shown while the field is empty */
+	placeholder?: string;
 }
 
 export const SecretStore = z.literal(['systemd', 'file']);
