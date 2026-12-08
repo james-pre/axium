@@ -4,7 +4,7 @@
 	import { ModelActions, ModelStatus } from '@axium/ai/components';
 	import { modelUpdates, withUpdates } from '@axium/ai/live';
 	import { fetchAPI, text } from '@axium/client';
-	import { Icon } from '@axium/client/components';
+	import { Icon, ZodForm } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import { bytes } from 'utilium/format';
 
@@ -37,11 +37,7 @@
 	let name = $state(data.model.name),
 		reasoning = $state(data.model.reasoning ?? ''),
 		systemPrompt = $state(data.model.systemPrompt ?? ''),
-		device = $state(data.model.options.device ?? ''),
-		context = $state(data.model.options.context),
-		reserve = $state(data.model.options.reserve),
-		parallel = $state(data.model.options.parallel),
-		mmproj = $state(data.model.options.mmproj ?? ''),
+		options = $state<ai.ModelOptions>({ ...data.model.options }),
 		saving = $state(false);
 
 	async function save(update: ai.ModelUpdate) {
@@ -63,13 +59,7 @@
 			name: name.trim() || model.name,
 			reasoning: reasoning || null,
 			systemPrompt: systemPrompt.trim() || null,
-			options: {
-				device: device.trim() || undefined,
-				context: context || undefined,
-				reserve: reserve ?? undefined,
-				parallel: parallel || undefined,
-				mmproj: mmproj.trim() || undefined,
-			},
+			options: $state.snapshot(options),
 		});
 	}
 
@@ -191,35 +181,7 @@
 
 				<h4>{text('ai.detail.loading')}</h4>
 				<p class="subtle">{text('ai.detail.loading_note')}</p>
-				<div class="options">
-					<div class="field">
-						<label for="{id}:device">{text('ai.option.device')}</label>
-						<input id="{id}:device" bind:value={device} placeholder={text('ai.option.automatic')} maxlength="64" />
-					</div>
-					<div class="field">
-						<label for="{id}:context">{text('ai.option.context')}</label>
-						<input id="{id}:context" type="number" min="1" bind:value={context} placeholder={text('ai.option.automatic')} />
-					</div>
-					<div class="field">
-						<label for="{id}:reserve">{text('ai.option.reserve')}</label>
-						<input id="{id}:reserve" type="number" min="0" bind:value={reserve} placeholder={text('ai.option.automatic')} />
-					</div>
-					<div class="field">
-						<label for="{id}:parallel">{text('ai.option.parallel')}</label>
-						<input
-							id="{id}:parallel"
-							type="number"
-							min="1"
-							max="64"
-							bind:value={parallel}
-							placeholder={text('ai.option.automatic')}
-						/>
-					</div>
-					<div class="field">
-						<label for="{id}:mmproj">{text('ai.option.mmproj')}</label>
-						<input id="{id}:mmproj" bind:value={mmproj} placeholder={text('ai.option.mmproj_default')} maxlength="4096" />
-					</div>
-				</div>
+				<ZodForm schema={ai.ModelOptions} bind:rootValue={options} updateValue={() => {}} idPrefix={id} />
 
 				<div>
 					<button type="submit" disabled={saving}>{text('ai.save')}</button>
@@ -298,21 +260,6 @@
 		flex-direction: column;
 		gap: 0.25em;
 		width: 100%;
-	}
-
-	.options {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(13em, 1fr));
-		gap: 0.25em 0.75em;
-		width: 100%;
-
-		.field {
-			display: grid;
-			grid-row: span 2;
-			grid-template-rows: subgrid;
-			align-items: end;
-			gap: 0.25em;
-		}
 	}
 
 	.prompt {

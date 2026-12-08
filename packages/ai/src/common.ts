@@ -154,26 +154,32 @@ export const ModelMemory = z.object({
 export interface ModelMemory extends z.infer<typeof ModelMemory> {}
 
 /** How llama-server loads a model */
-export const ModelOptions = z.object({
-	/** Comma-separated llama.cpp device names */
-	device: z
-		.string()
-		.max(64)
-		.regex(/^[\w,]+$/)
-		.optional(),
-	/** Context size in tokens */
-	context: z.int().positive().optional(),
-	/** Device memory to leave free when fitting the model, in MiB */
-	reserve: z.int().nonnegative().optional(),
-	/** Number of requests the model serves at once */
-	parallel: z.int().positive().max(64).optional(),
-	/** Path of a local multimodal projector file, used instead of the repository's */
-	mmproj: z
-		.string()
-		.regex(/^\/[^\r\n]*$/, 'Must be an absolute path')
-		.max(4096)
-		.optional(),
-});
+export const ModelOptions = z
+	.object({
+		/** Comma-separated llama.cpp device names */
+		device: z
+			.string()
+			.max(64)
+			.regex(/^[\w,]+$/)
+			.optional()
+			.register(locales.zod, { placeholder: 'ai.option.automatic' }),
+		/** Context size in tokens */
+		context: z.int().positive().optional().register(locales.zod, { placeholder: 'ai.option.automatic' }),
+		/** Device memory to leave free when fitting the model, in MiB */
+		reserve: z.int().nonnegative().optional().register(locales.zod, { placeholder: 'ai.option.automatic' }),
+		/** Number of requests the model serves at once */
+		parallel: z.int().positive().max(64).optional().register(locales.zod, { placeholder: 'ai.option.automatic' }),
+		/** Tokens the model's multi-token prediction (MTP) head drafts per step, from the repository's `mtp-` file; unset turns drafting off */
+		draft: z.int().positive().max(16).optional().register(locales.zod, { placeholder: 'ai.option.off' }),
+		/** Path of a local multimodal projector file, used instead of the repository's */
+		mmproj: z
+			.string()
+			.regex(/^\/[^\r\n]*$/, 'Must be an absolute path')
+			.max(4096)
+			.optional()
+			.register(locales.zod, { placeholder: 'ai.option.mmproj_default' }),
+	})
+	.register(locales.zod, { prefix: 'ai.option' });
 export interface ModelOptions extends z.infer<typeof ModelOptions> {}
 
 export const DownloadProgress = z.object({

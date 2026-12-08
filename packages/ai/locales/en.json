@@ -97,6 +97,8 @@
 			"context": "Context size (tokens)",
 			"device": "Devices",
 			"parallel": "Parallel requests",
+			"draft": "MTP draft tokens",
+			"off": "Off",
 			"reserve": "VRAM to leave free (MiB)",
 			"mmproj": "Projector file",
 			"mmproj_default": "The repository's"
