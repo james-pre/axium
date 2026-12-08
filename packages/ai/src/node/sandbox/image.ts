@@ -188,8 +188,7 @@ class Registry {
 /** Runs a command that can only write to `target`, which it sees at /target */
 async function jailed(target: string, args: string[], options: { binds?: [string, string][]; stdin?: string } = {}): Promise<void> {
 	const child = spawn(
-		'bwrap',
-		[
+		...vm.jail([
 			'--unshare-all',
 			'--unshare-user',
 			'--disable-userns',
@@ -212,7 +211,7 @@ async function jailed(target: string, args: string[], options: { binds?: [string
 			'/target',
 			...(options.binds ?? []).flatMap(([source, destination]) => ['--ro-bind', source, destination]),
 			...args,
-		],
+		]),
 		{ stdio: ['pipe', 'ignore', 'pipe'] }
 	);
 	child.stdin.end(options.stdin);

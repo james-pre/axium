@@ -44,6 +44,17 @@ export interface Running {
 	exited: Promise<Exit>;
 }
 
+/** Exits with this when `bwrap` can't be run */
+const missingJail = 127;
+
+/**
+ * The command that runs bubblewrap without the capabilities the server may hold, such as `CAP_NET_BIND_SERVICE` from systemd,
+ * since bubblewrap refuses to start with capabilities unless it is setuid.
+ */
+export function jail(args: string[]): [command: string, args: string[]] {
+	return ['setpriv', ['--inh-caps=-all', '--ambient-caps=-all', '--', 'bwrap', ...args]];
+}
+
 /** Compiled `launch.js` and its imports */
 const launcherDir = import.meta.dirname;
 
@@ -146,7 +157,7 @@ export async function start(options: Options): Promise<Running> {
 		throw error;
 	}
 
-	const child = spawn('bwrap', jailArguments(options, run), { stdio: ['pipe', 'pipe', 'pipe'] });
+	const child = spawn(...jail(jailArguments(options, run)), { stdio: ['pipe', 'pipe', 'pipe'] });
 
 	let timedOut = false;
 	const timer = setTimeout(() => {
@@ -227,8 +238,7 @@ export async function check(): Promise<void> {
 	});
 
 	const child = spawn(
-		'bwrap',
-		[
+		...jail([
 			'--unshare-all',
 			'--unshare-user',
 			'--die-with-parent',
@@ -246,19 +256,20 @@ export async function check(): Promise<void> {
 			'--disable-warning=ExperimentalWarning',
 			'/launcher/launch.js',
 			'--check',
-		],
+		]),
 		{ stdio: ['ignore', 'ignore', 'pipe'] }
 	);
 
 	const { data: stderr } = await collect(child.stderr, 4096);
 	const code = await new Promise<number | null>((resolve, reject) => {
 		child.once('error', error =>
-			reject((error as NodeJS.ErrnoException).code == 'ENOENT' ? new Error('bubblewrap (bwrap) is not installed') : error)
+			reject((error as NodeJS.ErrnoException).code == 'ENOENT' ? new Error('setpriv (util-linux) is not installed') : error)
 		);
 		child.once('close', resolve);
 	});
 
 	if (code === 0) return;
+	if (code === missingJail) throw new Error('bubblewrap (bwrap) is not installed');
 	const detail = stderr.toString().trim();
 	if (/libkrun/i.test(detail)) throw new Error('libkrun is not installed (it needs the libkrun and libkrunfw packages)');
 	throw new Error(detail || `The sandbox check exited with code ${code}`);
