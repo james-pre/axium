@@ -315,7 +315,7 @@ export function collapse(deltas: Version[]): Version {
 		add_indexes: Record<string, data.Index> = {},
 		drop_indexes: string[] = [];
 
-	for (const delta of deltas) {
+	for (const delta of structuredClone(deltas)) {
 		validate(delta);
 
 		for (const [name, table] of Object.entries(delta.alter_tables)) {
