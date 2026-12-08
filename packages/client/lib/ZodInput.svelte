@@ -22,6 +22,8 @@
 		_parseSchema?: ZodPref;
 		defaultValue?: any;
 		optional?: boolean;
+		/** What an emptied optional field is set to; `undefined` removes it */
+		empty?: null;
 		readonly?: boolean;
 		noLabel?: boolean | 'placeholder';
 		updateValue(value: any): unknown;
@@ -35,6 +37,7 @@
 		schema,
 		_parseSchema = schema,
 		optional,
+		empty,
 		readonly,
 		defaultValue,
 		idPrefix,
@@ -86,6 +89,15 @@
 	}
 
 	function onchange(e: Event) {
+		if (optional && (value === '' || value === null || value === undefined)) {
+			error = null;
+			if (getByString(rootValue, path) === empty) return;
+			if (empty === null) setByString(rootValue, path, null);
+			else removeValue();
+			updateValue(rootValue);
+			return;
+		}
+
 		let val;
 
 		try {
@@ -170,7 +182,9 @@
 	}
 
 	const labelText = $derived(localeInfo?.key ? text(localeInfo.key) : label || path);
-	const placeholder = noLabel == 'placeholder' ? labelText : undefined;
+	const placeholder = $derived(
+		noLabel == 'placeholder' ? labelText : localeInfo?.placeholder ? text(localeInfo.placeholder) : undefined
+	);
 
 	/** Array element types that indicate the array should put elements on their own lines */
 	const largeArrayTypes = ['object', 'array', 'record', 'tuple', 'template_literal'];
@@ -317,7 +331,15 @@
 	/>
 {:else if schema.type == 'nullable' || schema.type == 'optional'}
 	<!-- defaults are handled differently -->
-	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.innerType} optional={true} />
+	<ZodInput
+		bind:rootValue
+		{...props}
+		{localeInfo}
+		label={labelText}
+		schema={schema.def.innerType}
+		optional={true}
+		empty={schema.type == 'nullable' ? null : undefined}
+	/>
 {:else if schema.type == 'nonoptional'}
 	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.innerType} optional={false} />
 {:else if schema.type == 'array'}
