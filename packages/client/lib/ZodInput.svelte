@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { text, type ReplacementOptions } from '@axium/client';
-	import type { ZodPref } from '@axium/core';
+	import { zIsTemporal, type ZodPref } from '@axium/core';
 	import feature from '@axium/core/features';
 	import * as locales from '@james-pre/locales';
 	import { getContext } from 'svelte';
@@ -9,6 +9,7 @@
 	import { prettifyError, type z } from 'zod';
 	import Icon from './Icon.svelte';
 	import Secret from './Secret.svelte';
+	import TemporalInput from './TemporalInput.svelte';
 	import ZodForm, { secretsContext, type SecretsGetter } from './ZodForm.svelte';
 	import ZodInput from './ZodInput.svelte';
 
@@ -61,31 +62,16 @@
 
 	let error = $state();
 
-	function dateAttr(date: Date | null, format: 'date' | 'time' | 'datetime' | 'time+sec') {
+	/** A date as `<input type="date">` expects it, in this device's time zone */
+	function dateAttr(date: Date | null): string | null {
 		if (!date) return null;
+		return date.toTemporalInstant().toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDate().toString({ calendarName: 'never' });
+	}
 
-		const pad = (n: number) => String(n).padStart(2, '0');
-
-		const yyyy = date.getFullYear();
-		const mm = pad(date.getMonth() + 1);
-		const dd = pad(date.getDate());
-		const dateStr = `${yyyy}-${mm}-${dd}`;
-
-		const HH = pad(date.getHours());
-		const MM = pad(date.getMinutes());
-		const timeStr = `${HH}:${MM}`;
-
-		switch (format) {
-			case 'date':
-				return dateStr;
-			case 'time':
-				return timeStr;
-			case 'time+sec':
-				return `${timeStr}:${pad(date.getSeconds())}`;
-			case 'datetime':
-			default:
-				return `${dateStr}T${timeStr}`;
-		}
+	/** Temporal values are compared as strings, since comparing them with `==` throws */
+	function equal(a: unknown, b: unknown): boolean {
+		if (!zIsTemporal(schema)) return a == b;
+		return a !== null && a !== undefined && b !== null && b !== undefined && String(a) == String(b);
 	}
 
 	function onchange(e: Event) {
@@ -111,9 +97,9 @@
 		if (e instanceof KeyboardEvent && e.key !== 'Enter') return;
 
 		const oldValue = getByString(rootValue, path);
-		if (val == oldValue) return;
+		if (equal(val, oldValue)) return;
 
-		if (defaultValue == val) removeValue();
+		if (equal(defaultValue, val)) removeValue();
 		else setByString(rootValue, path, val);
 
 		updateValue(rootValue);
@@ -221,6 +207,23 @@
 
 {#if localeInfo?.feature && !feature(localeInfo.feature)}
 	<meta data-feature={localeInfo.feature} />
+{:else if zIsTemporal(schema)}
+	<div class={['ZodInput', noLabel && 'no-label']}>
+		{@render labelFor(id)}
+		{#if error}<span class="ZodInput-error">{error}</span>{/if}
+		<TemporalInput
+			{id}
+			{schema}
+			{value}
+			required={!optional}
+			{readonly}
+			invalid={!!error}
+			onchange={(next, event) => {
+				value = next;
+				onchange(event);
+			}}
+		/>
+	</div>
 {:else if schema.type == 'string' && localeInfo?.secret}
 	<div class={['ZodInput', noLabel && 'no-label']}>
 		{@render labelFor(id)}
@@ -263,11 +266,7 @@
 		</label>
 	</span>
 {:else if schema.type == 'date'}
-	{@render _in({
-		type: 'date',
-		min: dateAttr(schema.minDate, 'date'),
-		max: dateAttr(schema.maxDate, 'date'),
-	})}
+	{@render _in({ type: 'date', min: dateAttr(schema.minDate), max: dateAttr(schema.maxDate) })}
 {:else if schema.type == 'file'}
 	<!-- todo -->
 {:else if schema.type == 'literal'}
@@ -428,7 +427,8 @@
 		anchor-scope: --zod-input;
 
 		input,
-		textarea {
+		textarea,
+		:global(.TemporalInput) {
 			anchor-name: --zod-input;
 		}
 	}
