@@ -1,16 +1,32 @@
 import * as locales from '@james-pre/locales';
-import { Device } from '@nativescript/core';
-import en from '../locales/en.json' with { type: 'json' };
-import type {} from './.locale';
+import { svelteNative } from '@nativescript-community/svelte-native';
 import { registerNativeViewElement } from '@nativescript-community/svelte-native/dom';
 import { PullToRefresh } from '@nativescript-community/ui-pulltorefresh';
+import { Device } from '@nativescript/core';
+import type { Component } from 'svelte';
+import '../lib/styles.css';
+import en from '../locales/en.json' with { type: 'json' };
+import type {} from './.locale';
+import { listenForIntents } from './intents';
 
 locales.extend('en', en);
 
-export default function init() {
+export interface InitOptions {
+	/** Translations by locale, such as the plugin's `locales/en.json` */
+	locales?: Record<string, object>;
+}
+
+/** Starts an Axium app with `root` as its root view. */
+export default function init(root: Component, options: InitOptions = {}): void {
+	for (const [locale, data] of Object.entries(options.locales ?? {})) locales.extend(locale, data);
+
 	const resolved = locales.resolve(Device.language);
 	if (resolved) locales.use(resolved);
 
 	// native elements shared by Axium apps, such as `<pullToRefresh>`, for use in markup
 	registerNativeViewElement('pullToRefresh', () => PullToRefresh);
+
+	listenForIntents();
+
+	void svelteNative(root, {});
 }

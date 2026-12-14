@@ -45,15 +45,15 @@ Button {
 	text-transform: none;
 	font-size: 16;
 	padding: 12 16;
+}
 
-	&.secondary {
-		background-color: var(--bg-alt);
-	}
+Button.secondary {
+	background-color: var(--bg-alt);
+}
 
-	& .danger {
-		color: var(--fg-danger);
-		border-color: var(--border-error-color);
-	}
+Button.danger {
+	color: var(--fg-danger);
+	border-color: var(--border-error-color);
 }
 
 TextField {

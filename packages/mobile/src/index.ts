@@ -1,4 +1,5 @@
 export * from './account';
 export * from './api';
 export * from './device';
-export { default as init } from './init';
+export * from './intents';
+export { default as init, type InitOptions } from './init';

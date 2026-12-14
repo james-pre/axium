@@ -27,6 +27,19 @@ function axiumChunks(manualChunks) {
 	};
 }
 
+const polyfills = join(import.meta.dirname, '../src/polyfills.ts');
+
+/** Loads the shared polyfills before anything else in NativeScript's generated entry. */
+function axiumPolyfills() {
+	return {
+		name: 'axium-polyfills',
+		transform(code, id) {
+			if (id != '\0virtual:entry-with-polyfills') return;
+			return { code: `import ${JSON.stringify(polyfills)};\n` + code, map: null };
+		},
+	};
+}
+
 function isCoreAlias(alias) {
 	return alias.find instanceof RegExp && alias.find.source.startsWith('^@nativescript\\/core');
 }
@@ -38,7 +51,7 @@ function isCoreAlias(alias) {
  */
 export function axiumViteConfig({ mode }) {
 	const config = mergeConfig(typescriptConfig({ mode }), {
-		plugins: [svelte({ configFile: false, compilerOptions, preprocess })],
+		plugins: [axiumPolyfills(), svelte({ configFile: false, compilerOptions, preprocess })],
 		resolve: {
 			conditions: ['svelte-custom-renderer', 'svelte'],
 			preserveSymlinks: false,

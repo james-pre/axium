@@ -1,6 +1,7 @@
-import { Device } from '@nativescript/core';
+import { Device, Utils } from '@nativescript/core';
 
-/** A name for this device, such as "Pixel 9 (Android 16)". */
+/** The name the user gave this device in its settings, such as "Bob's Pixel", or its model when there is none. */
 export function deviceName(): string {
-	return `${Device.model} (${Device.os} ${Device.osVersion})`;
+	const resolver = Utils.android.getApplicationContext().getContentResolver();
+	return android.provider.Settings.Global.getString(resolver, android.provider.Settings.Global.DEVICE_NAME) || Device.model;
 }
