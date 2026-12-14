@@ -1,3 +1,4 @@
+import * as zt from '@james-pre/zod-temporal';
 import { timeSpan } from 'utilium/format';
 import * as z from 'zod';
 import * as ai from '../common.js';
@@ -8,44 +9,36 @@ function describe(timer: ai.Timer) {
 		id: timer.id,
 		label: timer.label ?? undefined,
 		message: timer.message ?? undefined,
-		duration: timeSpan(timer.duration * 1000, 3),
+		duration: timer.duration.round({ largestUnit: 'days' }).toLocaleString('en', { style: 'long' }),
 		remaining: timeSpan(new Date(timer.ends).getTime() - Date.now()),
 		ends: new Date(timer.ends).toISOString(),
 	};
 }
 
-const Count = z.int().nonnegative().optional();
-
 tools.add({
 	name: 'set_timer',
 	description:
 		'Starts a timer that notifies the user when it ends. ' +
-		'For a length of time, e.g. "in 10 minutes", use the duration fields. ' +
+		'For a length of time, e.g. "in 10 minutes", use `duration`. ' +
 		'For a time of day, e.g. "at 3" or "after class", use `at` instead of working out the length.',
 	environment: null,
 	access: 'write',
 	approval: 'allow',
-	// @todo Temporal
 	input: z.object({
-		hours: Count,
-		minutes: Count,
-		seconds: Count,
-		at: ai.Instant.optional().describe(
-			"When the timer ends, as an ISO 8601 date and time with the user's UTC offset, e.g. 2026-11-16T15:30-06:00"
-		),
+		duration: zt.duration().optional().describe('How long the timer runs, as an ISO 8601 duration, e.g. PT10M or PT1H30M'),
+		at: zt
+			.instant()
+			.optional()
+			.describe("When the timer ends, as an ISO 8601 date and time with the user's UTC offset, e.g. 2026-11-16T15:30-06:00"),
 		label: ai.TimerLabel.optional().describe('What the timer is for, e.g. "Pasta", shown when it ends'),
 		message: ai.TimerMessage.optional().describe(
 			'Shown when the timer ends, only when there is something to do or remember beyond the label, e.g. "Drain the pasta and add the sauce"'
 		),
 	}),
-	async run({ hours = 0, minutes = 0, seconds = 0, at, label, message }, { timers }) {
-		const duration = hours * 3600 + minutes * 60 + seconds;
-		if (at && duration) throw new Error('Give either `at` or a duration, not both');
+	async run({ duration, at, label, message }, { timers }) {
+		if (at && duration) throw new Error('Give either `at` or `duration`, not both');
 		if (at) return describe(await timers.start({ label, message, at }));
-
 		if (!duration) throw new Error('Give the length of the timer, or when it ends with `at`');
-		if (duration > ai.maxTimerDuration) throw new Error(`Timers can be at most ${timeSpan(ai.maxTimerDuration * 1000)} long`);
-
 		return describe(await timers.start({ label, message, duration }));
 	},
 });

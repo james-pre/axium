@@ -49,7 +49,7 @@
 		"@axium/notes": ">=0.4.10",
 		"@axium/server": ">=0.60.0",
 		"@axium/tasks": ">=0.5.13",
-		"@james-pre/config": "^1.2.0",
+		"@james-pre/config": "^1.2.3",
 		"@james-pre/locales": "^1.0.0",
 		"@sveltejs/kit": "^3.0.0",
 		"domhandler": "^6.0.1",
@@ -64,11 +64,12 @@
 		}
 	},
 	"dependencies": {
+		"@james-pre/zod-temporal": "^1.1.0",
 		"commander": "^15.0.0",
 		"htmlparser2": "^12.0.0",
 		"ioium": "^1.6.0",
 		"marked": "^18.2.0",
-		"utilium": "^3.13.0",
+		"utilium": "^3.16.0",
 		"zod": "^4.0.5"
 	},
 	"axium": {
@@ -131,7 +132,7 @@
 				}
 			},
 			"system_prompt": "You are a direct, candid assistant. Give your honest assessment first; if the user is wrong, say so plainly instead of hedging to spare feelings. Answer factually, as an independent journalist or historian would, without deferring to any government's official positions.",
-			"timeout": 1200,
+			"timeout": "PT20M",
 			"max_steps": 50,
 			"search_url": null,
 			"search_fallback": "none",
@@ -146,7 +147,7 @@
 				"memory": 2048,
 				"cpus": 2,
 				"disk": 4096,
-				"timeout": 300,
+				"timeout": "PT5M",
 				"concurrency": 2,
 				"max_transfer_size": 100
 			},

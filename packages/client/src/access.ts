@@ -3,7 +3,7 @@ import Cache from './cache.js';
 import { fetchAPI } from './requests.js';
 
 const cache = new Cache((itemType: string, itemId: string) => fetchAPI('GET', 'acl/:itemType/:itemId', {}, itemType, itemId), {
-	ttl: 3600_000,
+	ttl: { hours: 1 },
 });
 
 export async function updateACL(

@@ -78,7 +78,7 @@
 						{#if folder}<span class="folder subtle">{folder}</span>{/if}
 					</span>
 					<span class="modified subtle">
-						{new Date(file.modified).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
+						{file.modified.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
 					</span>
 					<span class="size subtle">{formatBytes(file.size)}</span>
 					<Icon i="download" --size="14px" />

@@ -135,10 +135,10 @@ export async function deleteTrashed(filter: ExpressionOrFactory<Schema, 'storage
 /** Permanently delete items that have been in the trash longer than the configured duration */
 export async function purgeTrash(): Promise<void> {
 	const { trash_duration } = getConfig('@axium/storage');
-	await deleteTrashed(eb => eb('trashedAt', '<', sql<Date>`now() - make_interval(days => ${trash_duration})`));
+	await deleteTrashed(eb => eb('trashedAt', '<', sql<Date>`now() - ${trash_duration.toString()}::interval`));
 }
 
-jobs.define('storage.trash', { every: 3_600_000, run: purgeTrash });
+jobs.define('storage.trash', { every: { hours: 1 }, run: purgeTrash });
 
 export interface ParentFromCTE {
 	parentId: string | null;

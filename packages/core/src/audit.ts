@@ -1,4 +1,5 @@
 import * as locales from '@james-pre/locales';
+import * as zt from '@james-pre/zod-temporal';
 import { capitalize, uncapitalize } from 'utilium/string';
 import * as z from 'zod';
 import { UserPublic } from './user.js';
@@ -43,8 +44,8 @@ export interface AuditEvent<T extends Record<string, unknown> = Record<string, u
 }
 
 export const AuditFilter = z.object({
-	since: z.coerce.date().optional(),
-	until: z.coerce.date().optional(),
+	since: zt.instant().optional(),
+	until: zt.instant().optional(),
 	user: z.union([z.uuid(), z.literal(['null']).transform(() => null)]).nullish(),
 	severity: z
 		.literal(severityNames)

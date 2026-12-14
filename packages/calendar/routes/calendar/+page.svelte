@@ -1,7 +1,16 @@
 <script lang="ts">
-	import { getEvents, type EventInitFormData, type EventInitProp } from '@axium/calendar/client';
-	import type { Calendar, Event } from '@axium/calendar/common';
-	import { CalendarInit, dateToInputValue, fromRRuleDate, getCalPermissionsInfo, toRRuleDate, weekDaysFor } from '@axium/calendar/common';
+	import { getEvents, toEventInit, type EventInitFormData, type EventInitProp } from '@axium/calendar/client';
+	import type { Calendar, Event, ZonedEvent } from '@axium/calendar/common';
+	import {
+		CalendarInit,
+		dateRangeFilter,
+		fromRRuleDate,
+		getCalPermissionsInfo,
+		startOfWeek,
+		toRRuleDate,
+		toZonedEvent,
+		weekDaysFor,
+	} from '@axium/calendar/common';
 	import * as Cal from '@axium/calendar/components';
 	import { fetchAPI, text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
@@ -10,8 +19,7 @@
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
 	import { rrulestr } from 'rrule';
 	import { useSwipe } from 'svelte-gestures';
-	import { SvelteDate, SvelteSet } from 'svelte/reactivity';
-	import { _throw } from 'utilium';
+	import { SvelteSet } from 'svelte/reactivity';
 	import * as z from 'zod';
 	import './cal.css';
 	import RecurrenceSelect from './RecurrenceSelect.svelte';
@@ -19,51 +27,99 @@
 	const { data } = $props();
 
 	const { user } = data.session;
+	const { firstDay } = data;
 
-	const now = new SvelteDate();
-	now.setMilliseconds(0);
-	setInterval(() => now.setTime(Date.now()), 60_000);
-	const today = $derived(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0));
-	const defaultStart = $derived(
-		new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), Math.round(now.getMinutes() / 30) * 30, 0, 0)
-	);
+	const timeZone = Temporal.Now.timeZoneId();
+	const timeZoneName =
+		new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' }).formatToParts().find(part => part.type == 'timeZoneName')?.value ??
+		timeZone;
 
-	let start = new SvelteDate(data.filter.start),
-		end = new SvelteDate(data.filter.end),
+	let now = $state(Temporal.Now.zonedDateTimeISO(timeZone));
+	$effect(() => {
+		let timer: ReturnType<typeof setTimeout>;
+		const tick = () => {
+			const current = Temporal.Now.zonedDateTimeISO(timeZone);
+			now = current;
+			timer = setTimeout(tick, 60_000 - (current.second * 1000 + current.millisecond));
+		};
+		tick();
+		return () => clearTimeout(timer);
+	});
+	const today = $derived(now.toPlainDate());
+	const defaultStart = $derived(now.round({ smallestUnit: 'minute', roundingIncrement: 30, roundingMode: 'ceil' }));
+
+	let weekStart = $state(startOfWeek(data.filter.start.toZonedDateTimeISO(timeZone).toPlainDate(), firstDay)),
 		calendars = $state(data.calendars),
 		events = $state<Event[]>([]);
 
+	const weekDays = $derived(weekDaysFor(weekStart, firstDay));
+	const filter = $derived(dateRangeFilter(weekStart, weekStart.add({ weeks: 1 }), timeZone));
+
 	$effect(() => {
 		for (const cal of calendars) cal.color ||= encodeColor(colorHashHex(cal.name));
-		getEvents(calendars, { start: new Date(start.getTime()), end: new Date(end.getTime()) }).then(e => (events = e));
+		getEvents(calendars, filter).then(e => (events = e));
 		calSidebar?.classList.remove('active');
 	});
 
-	const tz = new Date().toLocaleString('en', { timeStyle: 'long' }).split(' ').slice(-1)[0];
+	function moveWeeks(weeks: number) {
+		weekStart = weekStart.add({ weeks });
+	}
 
-	const span = $state('week');
-	const spanDays = $derived(span == 'week' ? 7 : _throw('Invalid span value'));
-	const weekDays = $derived(weekDaysFor(start));
+	const hourLabels = Array.from({ length: 24 }, (_, hour) =>
+		hour ? Temporal.PlainTime.from({ hour }).toLocaleString(undefined, { hour: 'numeric' }) : timeZoneName
+	);
 
 	let dialogs = $state<Record<string, HTMLDialogElement>>({}),
 		hiddenCalIds = new SvelteSet<string>();
 
 	const defaultCalendar = $derived(calendars.find(cal => cal.userId == user.id && cal.isDefault) ?? calendars[0]);
 
-	const defaultEventInit = $derived<any>({
+	const defaultEventInit = $derived<EventInitProp>({
+		summary: '',
+		isAllDay: false,
 		attendees: [],
 		recurrenceExcludes: [],
 		recurrenceId: null,
-		calId: defaultCalendar?.id,
-		start: new Date(defaultStart),
-		end: new Date(defaultStart.getTime() + 3600_000),
+		calId: defaultCalendar?.id ?? '',
+		start: defaultStart,
+		end: defaultStart.add({ hours: 1 }),
 	});
 
 	let eventInit = $state<EventInitProp>(defaultEventInit),
-		eventInitStart = $derived(dateToInputValue(eventInit.start)),
-		eventInitEnd = $derived(dateToInputValue(eventInit.end)),
 		eventEditId = $state<string>(),
 		eventEditCalId = $state<string>();
+
+	/** Text for a date and time input, in the time zone the calendar is shown in */
+	function localText(time: Temporal.ZonedDateTime): string {
+		return time.withTimeZone(timeZone).toPlainDateTime().toString({ smallestUnit: 'minute', calendarName: 'never' });
+	}
+
+	/** Moves the event to start at `start`, keeping its length */
+	function setStart(start: Temporal.ZonedDateTime) {
+		const length = eventInit.start.until(eventInit.end, { largestUnit: 'days' });
+		eventInit.start = start;
+		eventInit.end = start.add(length);
+	}
+
+	/** Ends an all-day event after `lastDay` */
+	function setLastDay(lastDay: Temporal.PlainDate) {
+		const end = lastDay.add({ days: 1 }).toZonedDateTime(timeZone);
+		eventInit.end = Temporal.ZonedDateTime.compare(end, eventInit.start) > 0 ? end : eventInit.start.add({ days: 1 });
+	}
+
+	function setAllDay(isAllDay: boolean) {
+		eventInit.isAllDay = isAllDay;
+		if (isAllDay) {
+			const start = eventInit.start.toPlainDate();
+			const lastDay = eventInit.end.subtract({ nanoseconds: 1 }).toPlainDate();
+			eventInit.start = start.toZonedDateTime(timeZone);
+			setLastDay(Temporal.PlainDate.compare(lastDay, start) < 0 ? start : lastDay);
+			return;
+		}
+		const start = eventInit.start.with({ hour: defaultStart.hour, minute: defaultStart.minute });
+		eventInit.start = start;
+		eventInit.end = start.add({ hours: 1 });
+	}
 
 	const defaultCalInit = {
 		color: null,
@@ -72,17 +128,41 @@
 	let calInit = $state<CalendarInit>(defaultCalInit),
 		calEditId = $state<string>();
 
-	const recurringEvents = $derived(
-		events
-			.filter(ev => ev.recurrence && !hiddenCalIds.has(ev.calId))
-			.map(ev => {
-				const rule = rrulestr('RRULE:' + ev.recurrence, { dtstart: toRRuleDate(ev.start) });
-				const recurrences = rule
-					.between(toRRuleDate(new Date(start.getTime())), toRRuleDate(new Date(end.getTime())), true)
-					.map(fromRRuleDate);
-				return { ...ev, rule, recurrences };
-			})
-	);
+	const visibleEvents = $derived(events.filter(event => !hiddenCalIds.has(event.calId)).map(event => toZonedEvent(event, timeZone)));
+
+	/** Each event shown this week with the event to edit for it, which is the first for recurrences */
+	const shownEvents = $derived.by(() => {
+		const range = { start: filter.start.toZonedDateTimeISO(timeZone), end: filter.end.toZonedDateTimeISO(timeZone) };
+		const shown: [initData: ZonedEvent, event: ZonedEvent][] = [];
+
+		for (const event of visibleEvents) {
+			if (!event.recurrence) {
+				shown.push([event, event]);
+				continue;
+			}
+
+			const rule = rrulestr('RRULE:' + event.recurrence, { dtstart: toRRuleDate(event.start) });
+			const length = event.start.until(event.end, { largestUnit: 'days' });
+			for (const date of rule.between(toRRuleDate(range.start.subtract(length)), toRRuleDate(range.end), true)) {
+				const start = fromRRuleDate(date, timeZone);
+				shown.push([event, { ...event, start, end: start.add(length) }]);
+			}
+		}
+
+		return shown;
+	});
+
+	/** Events overlapping `day`, split into all-day events and ones at a time of day */
+	function eventsOn(day: Temporal.PlainDate) {
+		const dayStart = day.toZonedDateTime(timeZone);
+		const dayEnd = day.add({ days: 1 }).toZonedDateTime(timeZone);
+		const overlapping = shownEvents.filter(
+			([, event]) =>
+				Temporal.ZonedDateTime.compare(event.start, dayEnd) < 0 &&
+				(Temporal.ZonedDateTime.compare(event.end, dayStart) > 0 || event.start.equals(dayStart))
+		);
+		return Object.groupBy(overlapping, ([, event]) => (event.isAllDay ? 'allDay' : 'timed'));
+	}
 
 	const defaultCalColor = encodeColor(colorHashHex(user.name));
 	const defaultEventColor = $derived((eventInit.calendar || defaultCalendar)?.color || defaultCalColor);
@@ -109,23 +189,11 @@
 	</div>
 	<div class="bar">
 		<!-- desktop -->
-		<button class="mobile-hide" onclick={() => start.setTime(today.getTime())}>{text('calendar.today')}</button>
-		<button
-			class="reset mobile-hide"
-			onclick={() => {
-				start.setDate(start.getDate() - spanDays);
-				end.setDate(end.getDate() - spanDays);
-			}}
-		>
+		<button class="mobile-hide" onclick={() => (weekStart = startOfWeek(today, firstDay))}>{text('calendar.today')}</button>
+		<button class="reset mobile-hide" onclick={() => moveWeeks(-1)}>
 			<Icon i="chevron-left" />
 		</button>
-		<button
-			class="reset mobile-hide"
-			onclick={() => {
-				start.setDate(start.getDate() + spanDays);
-				end.setDate(end.getDate() + spanDays);
-			}}
-		>
+		<button class="reset mobile-hide" onclick={() => moveWeeks(1)}>
 			<Icon i="chevron-right" />
 		</button>
 
@@ -133,16 +201,16 @@
 		<button class="reset mobile-only icon-text" onclick={() => calSidebar?.classList.toggle('active')}><Icon i="bars" /></button>
 
 		<!-- shared -->
-		<span class="label">{weekDays[0].toLocaleString('default', { month: 'long', year: 'numeric' })}</span>
+		<span class="label">{weekDays[0].toLocaleString(undefined, { month: 'long', year: 'numeric' })}</span>
 
 		<!-- mobile -->
-		<button class="reset mobile-only" onclick={() => start.setTime(today.getTime())}>
-			<span class="day-number today">{today.getDate()}</span>
+		<button class="reset mobile-only" onclick={() => (weekStart = startOfWeek(today, firstDay))}>
+			<span class="day-number today">{today.day}</span>
 		</button>
 		<button class="reset mobile-only icon-text" command="show-modal" commandfor="event-init"><Icon i="plus" /></button>
 	</div>
 	<div id="cal-sidebar" bind:this={calSidebar}>
-		<Cal.Select bind:start bind:end />
+		<Cal.Select bind:weekStart {today} {firstDay} />
 		<div class="cal-sidebar-header">
 			<h4>{text('calendar.list_owned')}</h4>
 			<button style:display="contents" command="show-modal" commandfor="cal-init">
@@ -242,12 +310,10 @@
 				if (e.detail.pointerType != 'touch') return;
 				switch (e.detail.direction) {
 					case 'left':
-						start.setDate(start.getDate() + spanDays);
-						end.setDate(end.getDate() + spanDays);
+						moveWeeks(1);
 						break;
 					case 'right':
-						start.setDate(start.getDate() - spanDays);
-						end.setDate(end.getDate() - spanDays);
+						moveWeeks(-1);
 						break;
 					case 'top':
 					case 'bottom':
@@ -257,54 +323,39 @@
 		)}
 	>
 		<div id="hours" class="subtle">
-			{#each { length: 24 }, i}
-				{#if !i}
-					<span class="hour">{tz}</span>
-				{:else}
-					<span class="hour">{i}:00</span>
-				{/if}
+			{#each hourLabels as label}
+				<span class="hour">{label}</span>
 			{/each}
 			<span class="hour empty"></span>
 		</div>
-		{#if span == 'week'}
-			{const eventsForWeekDays = $derived(
-				Object.groupBy(
-					events.filter(
-						e =>
-							!hiddenCalIds.has(e.calId) &&
-							e.start < new Date(weekDays[6].getFullYear(), weekDays[6].getMonth(), weekDays[6].getDate() + 1) &&
-							e.end > weekDays[0]
-					),
-					ev => ev.start.getDay()
-				)
-			)}
-			<div class="cal-content week">
-				{#each weekDays as day, i}
-					<div class="day">
-						<div class="day-header">
-							<span class="subtle">{day.toLocaleString('en', { weekday: 'short' })}</span>
-							<span class={['day-number', today.getTime() == day.getTime() && 'today']}>{day.getDate()}</span>
-						</div>
-
-						<div class="day-content">
-							{#each eventsForWeekDays[i] ?? [] as event}
-								<Cal.Event bind:eventEditId bind:eventEditCalId bind:eventInit {event} />
-							{/each}
-
-							{#each recurringEvents.flatMap(ev => ev.recurrences
-									.filter(r => r.getFullYear() == day.getFullYear() && r.getMonth() == day.getMonth() && r.getDate() == day.getDate())
-									.map( r => [ev, { ...ev, start: r, end: new Date(r.getTime() + ev.end.getTime() - ev.start.getTime()) }] )) as [initData, event]}
+		<div class="cal-content week">
+			{#each weekDays as day (day.toString())}
+				{const { allDay = [], timed = [] } = eventsOn(day)}
+				<div class="day">
+					<div class="day-header">
+						<span class="day-label">
+							<span class="subtle">{day.toLocaleString(undefined, { weekday: 'short' })}</span>
+							<span class={['day-number', day.equals(today) && 'today']}>{day.day}</span>
+						</span>
+						<div class="all-day-events">
+							{#each allDay as [initData, event]}
 								<Cal.Event bind:eventEditId bind:eventEditCalId bind:eventInit {event} {initData} />
 							{/each}
-
-							{#if today.getTime() == day.getTime()}
-								<div class="now" style:top="{(now.getHours() * 60 + now.getMinutes()) / 14.4}%"></div>
-							{/if}
 						</div>
 					</div>
-				{/each}
-			</div>
-		{/if}
+
+					<div class="day-content">
+						{#each timed as [initData, event]}
+							<Cal.Event bind:eventEditId bind:eventEditCalId bind:eventInit {event} {initData} {day} />
+						{/each}
+
+						{#if day.equals(today)}
+							<div class="now" style:top="{(now.hour * 60 + now.minute) / 14.4}%"></div>
+						{/if}
+					</div>
+				</div>
+			{/each}
+		</div>
 	</div>
 </div>
 
@@ -322,13 +373,13 @@
 		const calendar = calendars.find(cal => cal.id == eventInit.calId);
 		if (!calendar) throw 'Invalid calendar';
 		if (!eventEditId) {
-			const event: Event = await fetchAPI('PUT', 'calendars/:id/events', { ...eventInit, sendEmails: false }, eventInit.calId);
+			const event: Event = await fetchAPI('PUT', 'calendars/:id/events', toEventInit(eventInit), eventInit.calId);
 			event.calendar = calendar;
 			events.push(event);
 			return;
 		}
 
-		const event: Event = await fetchAPI('PATCH', 'events/:id', { ...eventInit, sendEmails: false }, eventEditId);
+		const event: Event = await fetchAPI('PATCH', 'events/:id', toEventInit(eventInit), eventEditId);
 		event.calendar = calendar;
 		const existing = events.find(e => e.id == eventEditId);
 		if (!existing) console.warn('Could not find event to update');
@@ -340,22 +391,51 @@
 	<div class="event-times-container">
 		<label for="eventInit.start"><Icon i="clock" /></label>
 		<div class="event-times">
-			<input
-				type="datetime-local"
-				id="eventInit.start"
-				bind:value={eventInitStart}
-				onchange={e => (eventInit.start = new Date(e.currentTarget.value))}
-				required
-			/>
-			<input
-				type="datetime-local"
-				id="eventInit.end"
-				bind:value={eventInitEnd}
-				onchange={e => (eventInit.end = new Date(e.currentTarget.value))}
-				required
-			/>
+			{#if eventInit.isAllDay}
+				<input
+					type="date"
+					id="eventInit.start"
+					value={eventInit.start.toPlainDate().toString({ calendarName: 'never' })}
+					onchange={e =>
+						e.currentTarget.value && setStart(Temporal.PlainDate.from(e.currentTarget.value).toZonedDateTime(timeZone))}
+					required
+				/>
+				<input
+					type="date"
+					id="eventInit.end"
+					value={eventInit.end.subtract({ nanoseconds: 1 }).toPlainDate().toString({ calendarName: 'never' })}
+					min={eventInit.start.toPlainDate().toString({ calendarName: 'never' })}
+					onchange={e => e.currentTarget.value && setLastDay(Temporal.PlainDate.from(e.currentTarget.value))}
+					required
+				/>
+			{:else}
+				<input
+					type="datetime-local"
+					id="eventInit.start"
+					value={localText(eventInit.start)}
+					onchange={e =>
+						e.currentTarget.value && setStart(Temporal.PlainDateTime.from(e.currentTarget.value).toZonedDateTime(timeZone))}
+					required
+				/>
+				<input
+					type="datetime-local"
+					id="eventInit.end"
+					value={localText(eventInit.end)}
+					min={localText(eventInit.start)}
+					onchange={e => {
+						if (e.currentTarget.value)
+							eventInit.end = Temporal.PlainDateTime.from(e.currentTarget.value).toZonedDateTime(timeZone);
+					}}
+					required
+				/>
+			{/if}
 			<div class="event-time-options">
-				<input bind:checked={eventInit.isAllDay} id="eventInit.isAllDay:checkbox" type="checkbox" />
+				<input
+					checked={eventInit.isAllDay}
+					onchange={e => setAllDay(e.currentTarget.checked)}
+					id="eventInit.isAllDay:checkbox"
+					type="checkbox"
+				/>
 				<label for="eventInit.isAllDay:checkbox" class="checkbox">
 					{#if eventInit.isAllDay}<Icon i="check" --size="1.3em" />{/if}
 				</label>

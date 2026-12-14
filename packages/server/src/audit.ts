@@ -153,8 +153,8 @@ export function getEvents(filter: AuditFilter): SelectQueryBuilder<Schema, 'audi
 	if (filter.event) query = query.where('name', '=', filter.event);
 	if (filter.tags) query = query.where('tags', '@>', filter.tags);
 	if (filter.severity) query = query.where('severity', '<=', filter.severity);
-	if (filter.since) query = query.where('timestamp', '>=', filter.since);
-	if (filter.until) query = query.where('timestamp', '<=', filter.until);
+	if (filter.since) query = query.where('timestamp', '>=', new Date(filter.since.epochMilliseconds));
+	if (filter.until) query = query.where('timestamp', '<=', new Date(filter.until.epochMilliseconds));
 
 	return query;
 }

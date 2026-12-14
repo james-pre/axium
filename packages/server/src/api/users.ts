@@ -353,7 +353,7 @@ addRoute({
 
 		if (user.emailVerified) error(409, 'Email already verified');
 
-		const verification = await createVerification('email', userId, config.verifications.timeout);
+		const verification = await createVerification('email', userId);
 
 		return omit(verification, 'token', 'role');
 	},

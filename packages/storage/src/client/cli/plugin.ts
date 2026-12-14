@@ -53,7 +53,10 @@ cli.command('status')
 				return [null];
 			});
 			const { actions } = await computeDelta(sync, remote);
-			const last = styleText('dim', `(last synced ${sync.last_synced ? io.prettyDate(sync.last_synced) : 'never'})`);
+			const last = styleText(
+				'dim',
+				`(last synced ${sync.last_synced ? io.prettyDate(new Date(sync.last_synced.epochMilliseconds)) : 'never'})`
+			);
 
 			console.log(sync.local_path + ':', actions.length ? summarizeActions(actions) : styleText('blueBright', 'up to date'), last);
 			if (options.verbose) for (const action of actions) console.log('\t' + describeAction(action));
@@ -192,7 +195,7 @@ cli.command('config')
 		console.log('Rules:       ' + (sync.rules.length || 'none') + styleText('dim', ' (see `axc files rules`)'));
 		console.log('Trash:       ' + trash);
 		console.log('Frequency:   ' + frequencies[sync.frequency]);
-		console.log('Last synced: ' + formatDate(sync.last_synced));
+		console.log('Last synced: ' + formatDate(sync.last_synced && new Date(sync.last_synced.epochMilliseconds)));
 
 		if (!remote) return;
 

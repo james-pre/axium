@@ -1,5 +1,5 @@
 import { fetchAPI } from '@axium/client/requests';
-import type { AttendeeInit, Calendar, Event, EventData, EventFilter } from '../common.js';
+import type { AttendeeInit, Calendar, Event, EventData, EventFilter, EventInit } from '../common.js';
 
 export async function getEvents(calendars: Calendar[], filter: EventFilter): Promise<Event[]> {
 	const events: Event[] = [];
@@ -17,7 +17,18 @@ export async function getEvents(calendars: Calendar[], filter: EventFilter): Pro
 
 export interface EventInitFormData extends Record<Exclude<keyof EventData, 'attendees' | 'recurrenceExcludes'>, string> {}
 
-export interface EventInitProp extends EventData {
+export interface EventInitProp extends Omit<EventData, 'start' | 'end'> {
+	start: Temporal.ZonedDateTime;
+	end: Temporal.ZonedDateTime;
 	attendees: AttendeeInit[];
 	calendar?: Calendar;
+}
+
+export function toEventInit(prop: EventInitProp): EventInit {
+	return {
+		...prop,
+		start: new Date(prop.start.epochMilliseconds),
+		end: new Date(prop.end.epochMilliseconds),
+		sendEmails: false,
+	};
 }

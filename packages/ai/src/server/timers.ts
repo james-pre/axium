@@ -2,7 +2,7 @@ import * as jobs from '@axium/server/jobs';
 import { notify } from '@axium/server/notifications';
 import { error } from '@axium/server/requests';
 import { io as socketServer } from '@axium/server/socket';
-import { timeSpan } from 'utilium/format';
+import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import * as ai from '../common.js';
 import type * as tools from '../tools.js';
@@ -10,7 +10,7 @@ import type * as tools from '../tools.js';
 const TimerInput = z.object({
 	label: ai.TimerLabel.nullable(),
 	message: ai.TimerMessage.nullable(),
-	duration: z.int().positive(),
+	duration: zt.duration(),
 });
 type TimerInput = z.infer<typeof TimerInput>;
 
@@ -28,7 +28,7 @@ const timers = jobs.define('ai.timer', {
 });
 
 function toTimer(job: jobs.Job<TimerInput>): ai.Timer {
-	return { id: job.key!, ...job.input, created: job.createdAt, ends: job.runAt };
+	return { id: job.key!, ...TimerInput.parse(job.input), created: job.createdAt, ends: job.runAt };
 }
 
 export async function list(userId: string): Promise<ai.Timer[]> {
@@ -39,16 +39,17 @@ export async function list(userId: string): Promise<ai.Timer[]> {
 export async function start(userId: string, init: ai.TimerInit): Promise<ai.Timer> {
 	if ((await list(userId)).length >= maxTimers) error(409, `There are already ${maxTimers} timers running; cancel one first`);
 
-	const now = Date.now();
-	const ends = 'at' in init ? Temporal.Instant.from(init.at).epochMilliseconds : now + init.duration * 1000;
-	const duration = Math.round((ends - now) / 1000);
+	const now = Temporal.Now.zonedDateTimeISO('UTC');
+	const ends = 'at' in init ? Temporal.Instant.from(init.at) : now.add(init.duration).toInstant();
+	const duration = now.toInstant().until(ends, { largestUnit: 'hours', smallestUnit: 'seconds', roundingMode: 'halfExpand' });
 
-	if (duration <= 0) error(400, 'That time has already passed');
-	if (duration > ai.maxTimerDuration) error(400, `Timers can end at most ${timeSpan(ai.maxTimerDuration * 1000)} from now`);
+	if (duration.sign <= 0) error(400, 'That time has already passed');
+	if (Temporal.Duration.compare(duration, ai.maxTimerDuration) > 0)
+		error(400, `Timers can end at most ${ai.maxTimerDuration.toLocaleString('en', { style: 'long' })} from now`);
 
 	const id = crypto.randomUUID();
 	const input = { label: init.label ?? null, message: init.message ?? null, duration };
-	await timers.enqueue(input, { key: id, userId, at: new Date(ends) });
+	await timers.enqueue(input, { key: id, userId, at: new Date(ends.epochMilliseconds) });
 
 	const job = await timers.get(id);
 	if (!job) error(500, 'Could not start the timer');

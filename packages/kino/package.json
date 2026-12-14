@@ -82,7 +82,7 @@
 			"remux": "both",
 			"upload": {
 				"temp_dir": "/srv/axium/tmp",
-				"timeout": 15
+				"timeout": "PT15M"
 			},
 			"torrent": {
 				"enabled": false,

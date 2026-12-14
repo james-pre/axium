@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { withOrdinalSuffix, toByDay, weekDayOfMonth, weekdayInfo } from '@axium/calendar/common';
+	import { firstDayOfWeek, toByDay, weekDayOfMonth, weekdays, withOrdinalSuffix } from '@axium/calendar/common';
 	import type { EventInitProp } from '@axium/calendar/client';
 	import { text } from '@axium/client';
 	import { FormDialog } from '@axium/client/components';
@@ -16,9 +16,12 @@
 	let interval = $state(1),
 		freq = $state<'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'>('WEEKLY');
 
+	const weekdayInfo = weekdays(firstDayOfWeek());
+
+	/** Days of the week from 1 (Monday) to 7 (Sunday) */
 	let byWeekday = $state<SvelteSet<number>>(new SvelteSet());
 	$effect(() => {
-		byWeekday = new SvelteSet([eventInit.start.getDay()]);
+		byWeekday = new SvelteSet([eventInit.start.dayOfWeek]);
 	});
 
 	let monthlyMode = $state<'day' | 'weekday'>('day');
@@ -32,26 +35,24 @@
 
 		if (freq === 'WEEKLY') {
 			parts.push(
-				`BYDAY=${[...byWeekday]
-					.sort()
-					.map(i => weekdayInfo[i].rrule)
+				`BYDAY=${weekdayInfo
+					.filter(day => byWeekday.has(day.dayOfWeek))
+					.map(day => day.rrule)
 					.join(',')}`
 			);
 		} else if (freq === 'MONTHLY') {
 			if (monthlyMode === 'weekday') {
-				const nth = Math.ceil(eventInit.start.getDate() / 7);
+				const nth = Math.ceil(eventInit.start.day / 7);
 				parts.push(`BYDAY=${nth}${toByDay(eventInit.start)}`);
 			} else {
-				parts.push(`BYMONTHDAY=${eventInit.start.getDate()}`);
+				parts.push(`BYMONTHDAY=${eventInit.start.day}`);
 			}
 		} else if (freq === 'YEARLY') {
-			parts.push(`BYMONTH=${eventInit.start.getMonth() + 1};BYMONTHDAY=${eventInit.start.getDate()}`);
+			parts.push(`BYMONTH=${eventInit.start.month};BYMONTHDAY=${eventInit.start.day}`);
 		}
 
 		if (endType === 'on' && endDate) {
-			const d = new Date(endDate + 'T00:00:00');
-			const pad = (n: number) => String(n).padStart(2, '0');
-			parts.push(`UNTIL=${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T000000Z`);
+			parts.push(`UNTIL=${Temporal.PlainDate.from(endDate).toString({ calendarName: 'never' }).replaceAll('-', '')}T235959Z`);
 		} else if (endType === 'after') {
 			parts.push(`COUNT=${endCount}`);
 		}
@@ -85,16 +86,16 @@
 		<div class="on-section">
 			<span class="subtle">{text('RecurrenceDialog.on')}</span>
 			<div class="weekday-toggles">
-				{#each weekdayInfo as { narrow, short }, i}
+				{#each weekdayInfo as { narrow, short, dayOfWeek }}
 					<button
 						type="button"
-						class={['weekday', byWeekday.has(i) && 'active']}
+						class={['weekday', byWeekday.has(dayOfWeek) && 'active']}
 						onclick={() => {
-							if (!byWeekday.has(i)) byWeekday.add(i);
-							else if (byWeekday.size && i !== eventInit.start.getDay()) byWeekday.delete(i);
+							if (!byWeekday.has(dayOfWeek)) byWeekday.add(dayOfWeek);
+							else if (dayOfWeek !== eventInit.start.dayOfWeek) byWeekday.delete(dayOfWeek);
 						}}
 						aria-label={short}
-						aria-pressed={byWeekday.has(i)}
+						aria-pressed={byWeekday.has(dayOfWeek)}
 					>
 						{narrow}
 					</button>
@@ -107,7 +108,7 @@
 			<div class="monthly-options">
 				<label>
 					<input type="radio" bind:group={monthlyMode} value="day" />
-					{text('RecurrenceDialog.monthly.on_day', { day: withOrdinalSuffix(eventInit.start.getDate()) })}
+					{text('RecurrenceDialog.monthly.on_day', { day: withOrdinalSuffix(eventInit.start.day) })}
 				</label>
 				<label>
 					<input type="radio" bind:group={monthlyMode} value="weekday" />

@@ -25,7 +25,7 @@ export async function search(query: string, token?: string): Promise<ai.HubRepo[
 		id: result.id,
 		downloads: result.downloads ?? 0,
 		likes: result.likes ?? 0,
-		modified: result.lastModified ? new Date(result.lastModified) : undefined,
+		modified: result.lastModified ? Temporal.Instant.from(result.lastModified) : undefined,
 	}));
 }
 

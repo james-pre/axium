@@ -1,4 +1,4 @@
-import { EventFilter, getSpanFilter, type Calendar } from '@axium/calendar/common';
+import { EventFilter, firstDayOfWeek, getSpanFilter, type Calendar } from '@axium/calendar/common';
 import { fetchAPI } from '@axium/client/requests';
 import { currentSession } from '@axium/client/user';
 import type { Session, User } from '@axium/core';
@@ -14,7 +14,8 @@ export async function load({ parent, url }) {
 	session ||= await currentSession();
 	if (!session) redirect(307, '/login?after=/calendar');
 
-	const filter: EventFilter = getSpanFilter('week', new Date());
+	const firstDay = firstDayOfWeek();
+	const filter: EventFilter = getSpanFilter('week', Temporal.Now.zonedDateTimeISO(), firstDay);
 	try {
 		const parsed = EventFilter.partial().parse(Object.fromEntries(url.searchParams));
 		Object.assign(filter, parsed);
@@ -24,5 +25,5 @@ export async function load({ parent, url }) {
 
 	const calendars: WithRequired<Calendar, 'acl'>[] = await fetchAPI('GET', 'users/:id/calendars', {}, session.userId);
 
-	return { calendars, session, filter };
+	return { calendars, session, filter, firstDay };
 }

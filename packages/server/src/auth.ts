@@ -23,15 +23,14 @@ export interface SessionInternal extends Session {
 	token: string;
 }
 
-const day = 86_400_000;
 const in10minutes = () => new Date(Date.now() + 600000);
 
 /** When a non-elevated session created at `created` should expire if it is extended now */
 function sessionExpiry(created: Date): Date {
 	const { autoextend, max_age } = config.auth.sessions;
-	const idle = Date.now() + autoextend.max_idle * day;
+	const idle = Date.now() + autoextend.max_idle.total('milliseconds');
 	if (!max_age) return new Date(idle);
-	return new Date(Math.min(idle, created.getTime() + max_age * day));
+	return new Date(Math.min(idle, created.getTime() + max_age.total('milliseconds')));
 }
 
 export async function createSession(userId: string, name: string | null, elevated: boolean = false) {
@@ -85,7 +84,7 @@ export async function extendSession(request: Request, session: SessionInternal):
 	if (session.elevated || !autoextend.enabled) return;
 
 	const expires = sessionExpiry(session.created);
-	if (expires.getTime() - session.expires.getTime() < autoextend.interval * day) return;
+	if (expires.getTime() - session.expires.getTime() < autoextend.interval.total('milliseconds')) return;
 
 	await db.updateTable('sessions').set({ expires }).where('id', '=', session.id).execute();
 	session.expires = expires;
@@ -153,10 +152,11 @@ export async function createVerification(
 	this: Kysely<Schema> | void,
 	role: VerificationRole,
 	userId: string,
-	expires: number
+	expiresAfter: Temporal.DurationLike = config.verifications.timeout
 ): Promise<VerificationInternal> {
 	const token = randomBytes(64).toBase64({ alphabet: 'base64url', omitPadding: true });
-	const verification: VerificationInternal = { userId, token, expires: new Date(Date.now() + expires * 60_000), role };
+	const expires = new Date(Temporal.Now.instant().add(expiresAfter).epochMilliseconds);
+	const verification: VerificationInternal = { userId, token, expires, role };
 	await (this || db).insertInto('verifications').values(verification).executeTakeFirstOrThrow();
 	return verification;
 }

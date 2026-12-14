@@ -1,3 +1,4 @@
+import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import * as tools from '../tools.js';
 
@@ -31,7 +32,14 @@ tools.add({
 	approval: 'allow',
 	input: z.object({
 		command: z.string().min(1).max(100_000).describe('A bash script'),
-		timeout: z.int().min(1).max(3600).optional().describe('Seconds before the command is stopped; defaults to the most allowed'),
+		timeout: zt
+			.duration()
+			.gt({ seconds: 0 })
+			.max({ hours: 1 })
+			.optional()
+			.describe(
+				'How long the command may run before it is stopped, as an ISO 8601 duration, e.g. PT5M; defaults to the most allowed'
+			),
 	}),
 	async run({ command, timeout }, context) {
 		const result = await requireSandbox(context).run(command, { timeout, signal: context.signal });

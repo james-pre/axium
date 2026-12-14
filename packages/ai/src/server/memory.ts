@@ -196,7 +196,7 @@ async function update(userId: string, signal: AbortSignal): Promise<void> {
 const updates = jobs.define('ai.memory', {
 	concurrency: 1,
 	attempts: 3,
-	backoff: 30 * 60_000,
+	backoff: { minutes: 30 },
 	async run(_, { userId, signal }) {
 		if (!userId) return;
 
@@ -220,7 +220,7 @@ const updates = jobs.define('ai.memory', {
 
 /** Makes sure every user with updates turned on has one scheduled, and retries ones that failed */
 jobs.define('ai.memory.schedule', {
-	every: 3_600_000,
+	every: { hours: 1 },
 	async run() {
 		if (!updatesEnabled()) return;
 

@@ -118,7 +118,7 @@ export class UploadManager<Init extends UploadInit = UploadInit, Data = null | u
 			remove,
 		});
 
-		const timeout = setTimeout(() => remove(), this.config.timeout * 60_000);
+		const timeout = setTimeout(() => remove(), this.config.timeout.total('milliseconds'));
 
 		return tokenB64;
 	}

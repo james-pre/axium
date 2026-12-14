@@ -178,16 +178,40 @@ div.attendees {
 
 .day-header {
 	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: center;
+	gap: 0.25em;
+	user-select: none;
+	height: 5.9em;
+	flex-shrink: 0;
+	min-width: 0;
+}
+
+.day-label {
+	display: flex;
 	text-align: center;
 	align-items: center;
 	justify-content: center;
 	gap: 0.5em;
-	user-select: none;
-	height: 5.9em;
-	flex-shrink: 0;
 
 	@media (width < 700px) {
 		flex-direction: column;
+		gap: 0;
+	}
+}
+
+.all-day-events {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15em;
+	padding: 0 0.15em;
+	max-height: 2.4em;
+	overflow-y: auto;
+	scrollbar-width: none;
+
+	&:empty {
+		display: none;
 	}
 }
 

@@ -196,8 +196,7 @@ async function readLine(stream: Readable): Promise<string | undefined> {
 }
 
 interface ExecOptions extends Pick<vm.Options, 'stdin' | 'signal'>, Partial<Pick<vm.Options, 'network'>> {
-	/** In milliseconds */
-	timeout?: number;
+	timeout?: Temporal.DurationLike;
 	/** The most bytes kept from each of stdout and stderr, which defaults to what a command shows the model */
 	maxOutput?: number;
 }
@@ -214,7 +213,10 @@ function vmOptions(disk: string, command: string, options: ExecOptions): vm.Opti
 		env: activeImage.env,
 		network: options.network ?? 'none',
 		stdin: options.stdin,
-		timeout: Math.min(options.timeout ?? config.timeout * 1000, config.timeout * 1000),
+		timeout: Math.min(
+			Temporal.Duration.from(options.timeout ?? config.timeout).total('milliseconds'),
+			config.timeout.total('milliseconds')
+		),
 		signal: options.signal,
 	};
 }
@@ -272,7 +274,7 @@ export function forConversation(userId: string, conversationId: string, { tempor
 		network,
 		async run(command, { timeout, stdin, signal } = {}) {
 			const result = await exec(disk, temporary, command, {
-				timeout: timeout && timeout * 1000,
+				timeout,
 				stdin,
 				signal,
 				network,
@@ -303,7 +305,11 @@ cat -- ${quote(path)}`;
 			const entries = output.toString().split('\0').filter(Boolean);
 			const files = entries.slice(0, maxListed).map((entry): ai.SandboxFile => {
 				const [size, modified, ...path] = entry.split('\t');
-				return { path: path.join('\t'), size: Number(size), modified: new Date(Number(modified) * 1000) };
+				return {
+					path: path.join('\t'),
+					size: Number(size),
+					modified: Temporal.Instant.fromEpochMilliseconds(Math.round(Number(modified) * 1000)),
+				};
 			});
 			return { files, truncated: entries.length > maxListed };
 		},
@@ -428,7 +434,7 @@ export interface SandboxStats {
 	/** The container image the sandbox is built from */
 	reference: string;
 	/** When the configured image was built, if it has been */
-	built?: Date;
+	built?: Temporal.Instant;
 	images: {
 		count: number;
 		/** In bytes */
@@ -499,6 +505,6 @@ async function sweep(): Promise<void> {
 }
 
 jobs.define('ai.sandbox.sweep', {
-	every: 3_600_000,
+	every: { hours: 1 },
 	run: sweep,
 });

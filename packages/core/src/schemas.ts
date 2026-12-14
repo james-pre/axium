@@ -1,4 +1,7 @@
+import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
+
+z.config({ customError: zt.customError });
 
 /**
  * Can narrow using `.def.format`
@@ -24,6 +27,12 @@ export type ZodSpecificStringFormat =
 	| z.ZodE164
 	| z.ZodJWT
 	| z.ZodCustomStringFormat<'hostname' | 'hex' | `${z.util.HashAlgorithm}_${z.util.HashEncoding}`>;
+
+export type ZodTemporalSchema = zt.ZodTemporal<any, any> | zt.ZodDuration;
+
+export function zIsTemporal(schema: z.core.$ZodType): schema is ZodTemporalSchema {
+	return (schema._zod.def.type as string) == 'temporal';
+}
 
 export function zIsFormat<F extends string, S extends ZodSpecificStringFormat>(x: S, format: F): x is S & z.ZodStringFormat<F> {
 	return x.def.format === format;

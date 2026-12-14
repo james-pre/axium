@@ -52,6 +52,7 @@
 		"utilium": "^3.10.0"
 	},
 	"dependencies": {
+		"@james-pre/zod-temporal": "^1.1.0",
 		"blakejs": "^1.2.1",
 		"zod": "^4.0.5"
 	},
@@ -95,10 +96,10 @@
 				"user_items": 10000
 			},
 			"max_transfer_size": 100,
-			"trash_duration": 30,
+			"trash_duration": "P30D",
 			"upload": {
 				"temp_dir": "/srv/axium/tmp",
-				"timeout": 15
+				"timeout": "PT15M"
 			}
 		},
 		"access_controls": {

@@ -54,7 +54,7 @@ function safePath(path: string): string {
 
 const uploads = new UploadManager<UploadInit, Target>(() => ({
 	temp_dir: join(getConfig('@axium/ai').data_dir, 'sandbox', 'uploads'),
-	timeout: 10,
+	timeout: Temporal.Duration.from({ minutes: 10 }),
 }));
 
 uploads.addEndpoint('/raw/ai/attachments', async upload => {

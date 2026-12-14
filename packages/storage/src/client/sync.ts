@@ -1,5 +1,6 @@
 import { configDir } from '@axium/client/cli/config';
 import { fetchAPI } from '@axium/client/requests';
+import * as zt from '@james-pre/zod-temporal';
 import * as io from 'ioium/node';
 import mime from 'mime';
 import { spawnSync } from 'node:child_process';
@@ -49,7 +50,7 @@ export const Sync = z.preprocess(
 		name: z.string(),
 		item: z.uuid(),
 		local_path: z.string(),
-		last_synced: z.coerce.date().nullable(),
+		last_synced: zt.instant().nullable(),
 		remote_path: z.string(),
 		rules: SyncRule.array().default([]),
 		/** Whether local deletions go to the trash, defaulting to whether a trash exists */
@@ -763,11 +764,13 @@ export async function doSync(sync: Sync, options: SyncOptions): Promise<SyncStat
 
 	if (options.conflicts == 'ask' && (await resolveExistingConflicts(delta, options, stats))) await syncOnce(sync, options, stats);
 
-	if (!stats.failed.length) sync.last_synced = new Date();
+	if (!stats.failed.length) sync.last_synced = Temporal.Now.instant();
 
-	await updateSyncDevice(sync.item, { host: hostname(), localPath: sync.local_path, lastSynced: sync.last_synced }).catch(e =>
-		io.warn('Could not report sync status: ' + io.errorText(e))
-	);
+	await updateSyncDevice(sync.item, {
+		host: hostname(),
+		localPath: sync.local_path,
+		lastSynced: sync.last_synced && new Date(sync.last_synced.epochMilliseconds),
+	}).catch(e => io.warn('Could not report sync status: ' + io.errorText(e)));
 
 	const summary = [
 		stats.completed.length && summarizeActions(stats.completed),

@@ -29,8 +29,7 @@ export interface CommandResult {
 }
 
 export interface CommandOptions {
-	/** In seconds */
-	timeout?: number;
+	timeout?: Temporal.DurationLike;
 	/** Given to the command as its input */
 	stdin?: Uint8Array;
 	signal?: AbortSignal;

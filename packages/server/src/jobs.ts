@@ -28,10 +28,10 @@ export interface Definition<Input> {
 	concurrency?: number;
 	/** How many times a job is attempted before it fails */
 	attempts?: number;
-	/** Delay before the first retry in milliseconds, doubled for each later retry */
-	backoff?: number;
-	/** Keep a single job of this kind (keyed `every`) that runs repeatedly, waiting this many milliseconds between runs */
-	every?: number;
+	/** Delay before the first retry, doubled for each later retry */
+	backoff?: Temporal.DurationLike;
+	/** Keep a single job of this kind (keyed `every`) that runs repeatedly, waiting this long between runs */
+	every?: Temporal.DurationLike;
 	/** A returned date reschedules the job instead of removing it */
 	run(input: Input, context: Context): Date | void | Promise<Date | void>;
 	/** Called once a job has used all of its attempts */
@@ -70,8 +70,7 @@ const cancelChannel = 'axium_jobs_cancel';
 
 const definitions = new Map<string, Definition<any>>();
 
-/** In seconds */
-const leaseDuration = 60;
+const leaseDuration = Temporal.Duration.from({ minutes: 1 });
 
 /** In milliseconds */
 const heartbeatInterval = 20_000;
@@ -79,8 +78,7 @@ const heartbeatInterval = 20_000;
 /** Longest wait between checks for due jobs, in milliseconds */
 const longestWait = 60_000;
 
-/** In milliseconds */
-const defaultBackoff = 60_000;
+const defaultBackoff = Temporal.Duration.from({ minutes: 1 });
 
 const worker = `${hostname()}:${process.pid}:${randomUUID().slice(0, 8)}`;
 
@@ -96,8 +94,8 @@ let heartbeatTimer: NodeJS.Timeout | undefined;
 let polling: Promise<void> | null = null;
 let pollAgain = false;
 
-function after(milliseconds: number) {
-	return sql<Date>`now() + make_interval(secs => ${milliseconds / 1000})`;
+function after(duration: Temporal.DurationLike) {
+	return sql<Date>`now() + ${Temporal.Duration.from(duration).toString()}::interval`;
 }
 
 async function notify(payload: string, notificationChannel: string = channel): Promise<void> {
@@ -231,7 +229,7 @@ async function claim(kind: string, definition: Definition<any>): Promise<Job[]> 
 			.set(eb => ({
 				state: 'running',
 				lockedBy: worker,
-				lockedUntil: after(leaseDuration * 1000),
+				lockedUntil: after(leaseDuration),
 				attempts: eb('attempts', '+', 1),
 			}))
 			.where('id', 'in', query =>
@@ -293,7 +291,8 @@ async function runJob(job: Job, definition: Definition<any>, signal: AbortSignal
 		const lastError = io.errorText(error);
 
 		if (job.attempts < maxAttempts) {
-			const backoff = (definition.backoff ?? defaultBackoff) * 2 ** (job.attempts - 1);
+			const first = Temporal.Duration.from(definition.backoff ?? defaultBackoff).total('milliseconds');
+			const backoff = { milliseconds: first * 2 ** (job.attempts - 1) };
 			await owned.set({ state: 'queued', lastError, runAt: after(backoff), lockedBy: null, lockedUntil: null }).execute();
 			return;
 		}
@@ -331,7 +330,7 @@ async function heartbeat(): Promise<void> {
 
 	const renewed = await database
 		.updateTable('jobs')
-		.set({ lockedUntil: after(leaseDuration * 1000) })
+		.set({ lockedUntil: after(leaseDuration) })
 		.where('id', 'in', ids)
 		.where('lockedBy', '=', worker)
 		.where('state', '=', 'running')

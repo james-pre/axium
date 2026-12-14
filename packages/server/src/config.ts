@@ -4,11 +4,12 @@ import { Id as FeatureId } from '@axium/core/features';
 import { loadPlugin, trackPluginLoading, type PluginLoadOptions } from '@axium/core/node/plugins';
 import * as jpConfig from '@james-pre/config';
 import * as locales from '@james-pre/locales';
+import * as zt from '@james-pre/zod-temporal';
 import * as io from 'ioium/node';
 import { levelText } from 'logzen';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path/posix';
-import { deepAssign } from 'utilium';
+import { deepAssign, deepClone } from 'utilium';
 import * as z from 'zod';
 import * as cfg from './config_types.js';
 import { MxConfig } from './email.js';
@@ -63,13 +64,13 @@ const schema = z.looseObject({
 			/** Extends sessions as they are used, so a session only ends after going unused for `max_idle` */
 			autoextend: z.looseObject({
 				enabled: cfg.bool.default(true),
-				/** The least a session is extended by, in days, so frequent use does not update it on every request */
-				interval: z.coerce.number().positive().default(1),
-				/** How long a session lasts after it was created or last extended, in days */
-				max_idle: z.coerce.number().positive().default(30),
+				/** The least a session is extended by, so frequent use does not update it on every request */
+				interval: zt.duration().gt({ seconds: 0 }).prefault({ days: 1 }),
+				/** How long a session lasts after it was created or last extended */
+				max_idle: zt.duration().gt({ seconds: 0 }).prefault({ days: 30 }),
 			}),
-			/** The longest a session can last after it was created, in days */
-			max_age: z.coerce.number().positive().optional(),
+			/** The longest a session can last after it was created */
+			max_age: zt.duration().gt({ seconds: 0 }).optional(),
 		}),
 		secure_cookies: cfg.bool.default(true),
 		/** Whether only the `Authorization` header can be used to authenticate requests. */
@@ -130,8 +131,7 @@ const schema = z.looseObject({
 		max_length: 750,
 	}),
 	verifications: z.looseObject({
-		/** In minutes */
-		timeout: z.coerce.number().default(60),
+		timeout: zt.duration().gt({ seconds: 0 }).prefault({ hours: 1 }),
 	}),
 	web: z.looseObject({
 		disable_cache: cfg.bool.default(false),
@@ -168,7 +168,7 @@ async function loadPlugins(path: string, file: { plugins?: string[] }, options: 
 
 				try {
 					const data = io.readJSON(configPath, partialConfig);
-					serverConfig.parse(deepAssign(structuredClone(plugin.config), data, { replaceArrays: true }));
+					serverConfig.parse(deepAssign(deepClone(plugin.config), data, { replaceArrays: true }));
 					deepAssign(plugin.config, data, { replaceArrays: true });
 					io.debug(`Loaded config for plugin ${plugin.name} from ${configPath}`);
 				} catch (e: any) {
@@ -177,6 +177,10 @@ async function loadPlugins(path: string, file: { plugins?: string[] }, options: 
 			}
 			plugin._configPath = configPath;
 			secrets.apply(serverConfig, plugin.config, plugin.name);
+
+			const parsed = serverConfig.safeParse(plugin.config);
+			if (parsed.success) Object.assign(plugin.config, parsed.data);
+			else io.warn(`Invalid config for plugin ${plugin.name}: ${z.prettifyError(parsed.error)}`);
 			plugin.secrets = secrets.describe(serverConfig, plugin.name);
 		}
 

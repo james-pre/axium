@@ -108,7 +108,7 @@
 						<span class="subtle stats">
 							<span class="icon-text"><Icon i="download" --size="12px" />{result.downloads.toLocaleString()}</span>
 							<span class="icon-text"><Icon i="heart" --size="12px" />{result.likes.toLocaleString()}</span>
-							{#if result.modified}<span>{result.modified.toLocaleDateString()}</span>{/if}
+							{#if result.modified}<span>{result.modified.toLocaleString(undefined, { dateStyle: 'short' })}</span>{/if}
 						</span>
 					</button>
 				{/each}

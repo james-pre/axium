@@ -58,12 +58,13 @@
 		"@sveltejs/vite-plugin-svelte": "^7.0.0",
 		"kysely": "^0.29.0",
 		"svelte": "^5.36.0",
-		"utilium": "^3.6.2",
+		"utilium": "^3.16.0",
 		"zod": "^4.6.0"
 	},
 	"dependencies": {
-		"@james-pre/config": "^1.2.0",
+		"@james-pre/config": "^1.2.3",
 		"@james-pre/systemd": "^0.2.0",
+		"@james-pre/zod-temporal": "^1.1.0",
 		"@simplewebauthn/server": "^14.0.0",
 		"@types/pg": "^8.11.11",
 		"@types/semver": "^7.7.1",

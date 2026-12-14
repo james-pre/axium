@@ -3,7 +3,7 @@ import Cache from '@axium/client/cache';
 import { fetchAPI } from '@axium/client/requests';
 
 const approvalCache = new Cache<[string], ai.ApprovalInfo>(name => fetchAPI('GET', 'ai/approvals/:key', {}, name), {
-	ttl: 300_000,
+	ttl: { minutes: 5 },
 });
 
 /** How a tool or tool group is approved, by either's name */

@@ -7,7 +7,7 @@ import { debug, errorText, warn, writeJSON } from 'ioium/node';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path/posix';
-import { deepAssign, getByString, omit, setByString, type Add, type Tuple } from 'utilium';
+import { deepAssign, deepClone, getByString, omit, setByString, type Add, type Tuple } from 'utilium';
 import * as z from 'zod';
 import $pkg from '../../package.json' with { type: 'json' };
 import { audit, events, getEvents } from '../audit.js';
@@ -69,7 +69,7 @@ addRoute({
 				const info = omit(plugin, '_hooks', '_client');
 				const schema = serverConfigs.get(plugin.name);
 				if (!schema || !plugin.config) return info;
-				const config = structuredClone(plugin.config);
+				const config = deepClone(plugin.config);
 				secrets.strip(schema, config);
 				return { ...info, config };
 			})
@@ -116,7 +116,7 @@ addRoute({
 			plugin.secrets = secrets.describe(schema, name);
 
 			deepAssign(plugin.config, parsed, { replaceArrays: true });
-			const file = structuredClone(plugin.config);
+			const file = deepClone(plugin.config);
 			secrets.strip(schema, file);
 			mkdirSync(dirname(plugin._configPath), { recursive: true });
 			writeJSON(plugin._configPath, file);
@@ -159,7 +159,7 @@ addRoute({
 		try {
 			const user = await tx.insertInto('users').values({ name, username }).returningAll().executeTakeFirstOrThrow();
 
-			const verification = await createVerification.call(tx, 'login', user.id, config.verifications.timeout);
+			const verification = await createVerification.call(tx, 'login', user.id);
 
 			await tx.commit().execute();
 
@@ -176,7 +176,7 @@ addRoute({
 	async GET(req): AsyncResult<'GET', 'admin/config'> {
 		await assertAdmin(this, req);
 
-		const active = structuredClone(configManager.data);
+		const active = deepClone(configManager.data);
 		secrets.strip(configManager.schema, active);
 
 		return {

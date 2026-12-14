@@ -2,6 +2,7 @@ import { $API, AccessControl, appPreferences, serverConfigs } from '@axium/core'
 import type {} from '@axium/core/apps';
 import { UploadConfig, UploadInit, UploadName, UploadSize } from '@axium/core/uploads';
 import * as locales from '@james-pre/locales';
+import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import { SyncRule } from './rules.js';
 
@@ -228,8 +229,8 @@ export const StorageConfig = StoragePublicConfig.safeExtend({
 	data: z.string(),
 	/** Default limits */
 	limits: StorageLimits,
-	/** How many days files are kept in the trash */
-	trash_duration: z.number(),
+	/** How long files are kept in the trash */
+	trash_duration: zt.duration().gt({ seconds: 0 }),
 }).register(locales.zod, { prefix: 'storage.config' });
 
 declare module '@axium/core/plugins' {

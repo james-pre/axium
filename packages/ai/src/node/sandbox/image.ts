@@ -1,3 +1,4 @@
+import * as zt from '@james-pre/zod-temporal';
 import * as io from 'ioium';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -23,7 +24,7 @@ export const ImageInfo = z.object({
 	reference: z.string(),
 	setup: z.string(),
 	env: z.string().array(),
-	built: z.coerce.date(),
+	built: zt.instant(),
 });
 export interface ImageInfo extends z.infer<typeof ImageInfo> {}
 
@@ -346,7 +347,7 @@ export async function buildImage(options: BuildOptions): Promise<Image> {
 
 		await disk.repair(root);
 
-		const info: ImageInfo = { reference: options.reference, setup: options.setup, env, built: new Date() };
+		const info: ImageInfo = { reference: options.reference, setup: options.setup, env, built: Temporal.Now.instant() };
 		await writeFile(join(partial, 'image.json'), JSON.stringify(info, null, '\t'));
 		await rm(configPath);
 		if (existsSync(path)) await rename(path, `${path}.replaced-${Date.now()}`);

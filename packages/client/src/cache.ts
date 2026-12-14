@@ -1,28 +1,27 @@
+import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 
 export interface CacheOptions {
 	/** Maximum number of items the cache can hold */
 	itemLimit: number;
 
-	/** @todo replace with `Temporal.DurationLike` */
-	ttl: number;
+	/** How long items stay valid, or `null` to keep them until they are invalidated */
+	ttl: Temporal.DurationLike | null;
 }
 
-const defaultCacheOptions = {
+const defaultCacheOptions: CacheOptions = {
 	itemLimit: 10_000,
-	ttl: 3600_000,
+	ttl: { hours: 1 },
 };
 
 export const CacheData = z.record(
 	z.string(),
 	z.looseObject({
-		/** @todo replace with temporal instant */
-		$timestamp: z.coerce.date(),
+		$timestamp: zt.instant(),
 	})
 );
 
-/** @todo replace `$timestamp` with `Temporal.InstantLike` */
-export interface CacheData<V> extends Record<string, V & { $timestamp: number }> {}
+export interface CacheData<V> extends Record<string, V & { $timestamp: Temporal.Instant }> {}
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
 	return !!(value && typeof value == 'object' && 'then' in value && typeof value.then == 'function');
@@ -30,14 +29,14 @@ function isThenable(value: unknown): value is PromiseLike<unknown> {
 
 const kTimestamp = Symbol('kTimestamp');
 
-function withTimestamp<T>(value: T, timestamp: number = Date.now()): T & { [kTimestamp]: number } {
+function withTimestamp<T>(value: T, timestamp: Temporal.Instant = Temporal.Now.instant()): T & { [kTimestamp]: Temporal.Instant } {
 	Object.defineProperty(value, kTimestamp, {
 		value: timestamp,
 		enumerable: false,
 		configurable: false,
 		writable: false,
 	});
-	return value as T & { [kTimestamp]: number };
+	return value as T & { [kTimestamp]: Temporal.Instant };
 }
 
 /**
@@ -45,7 +44,7 @@ function withTimestamp<T>(value: T, timestamp: number = Date.now()): T & { [kTim
  * This is primarily intended for de-duplicating API requests
  */
 export class Cache<Keys extends string[], V extends object> {
-	protected items = new Map<string, V & { [kTimestamp]: number }>();
+	protected items = new Map<string, V & { [kTimestamp]: Temporal.Instant }>();
 	protected pending = new Map<string, Promise<V>>();
 	public readonly options: CacheOptions;
 
@@ -70,8 +69,10 @@ export class Cache<Keys extends string[], V extends object> {
 		return this.items.size;
 	}
 
-	protected valid(timestamp?: number) {
-		return !this.options.ttl || !timestamp || timestamp + this.options.ttl > Date.now();
+	protected valid(timestamp?: Temporal.Instant) {
+		if (!this.options.ttl || !timestamp) return true;
+		const age = Temporal.Now.instant().since(timestamp);
+		return Temporal.Duration.compare(age, this.options.ttl) < 0;
 	}
 
 	protected write(key: string, value: V | Promise<V>) {
@@ -117,17 +118,13 @@ export class Cache<Keys extends string[], V extends object> {
 		this.items.delete(this.key(keys));
 	}
 
-	public persist(
-		onWrite: (data: CacheData<V>) => void,
-		/** @todo replace `$timestamp` with `Temporal.InstantLike` */
-		existingContent?: Record<string, V & { $timestamp?: number }>
-	): void {
+	public persist(onWrite: (data: CacheData<V>) => void, existingContent?: Record<string, V & { $timestamp?: Temporal.Instant }>): void {
 		this.onWrite = onWrite;
 
 		if (!existingContent) return;
 
 		for (const [key, value] of Object.entries(existingContent)) {
-			const { $timestamp = Date.now() } = value;
+			const { $timestamp = Temporal.Now.instant() } = value;
 
 			if (!this.valid($timestamp)) continue;
 

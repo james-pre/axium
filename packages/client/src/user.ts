@@ -110,7 +110,7 @@ function _checkId(userId: string): void {
 	}
 }
 
-const userCache = new Cache<[string], UserPublic>((userId: string) => fetchAPI('GET', 'users/:id', {}, userId), { ttl: 86400_000 });
+const userCache = new Cache<[string], UserPublic>((userId: string) => fetchAPI('GET', 'users/:id', {}, userId), { ttl: { days: 1 } });
 
 export { userCache as apiUserCache };
 

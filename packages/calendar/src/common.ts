@@ -1,5 +1,6 @@
 import { $API, AccessControl, pickPermissions, type UserInternal } from '@axium/core';
 import type { WithRequired } from 'utilium';
+import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import $pkg from '../package.json' with { type: 'json' };
 import { Color } from '@axium/core/color';
@@ -14,59 +15,50 @@ export function withOrdinalSuffix(val: number): string {
 	return val + 'th';
 }
 
-export function toRRuleDate(date: Date) {
-	return new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes()));
+/** The date and time `rrule` works with, which keeps wall-clock time in UTC fields */
+export function toRRuleDate(date: Temporal.ZonedDateTime): Date {
+	return new Date(Date.UTC(date.year, date.month - 1, date.day, date.hour, date.minute));
 }
 
-export function fromRRuleDate(d: Date) {
-	return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+export function fromRRuleDate(date: Date, timeZone: string): Temporal.ZonedDateTime {
+	return Temporal.PlainDateTime.from({
+		year: date.getUTCFullYear(),
+		month: date.getUTCMonth() + 1,
+		day: date.getUTCDate(),
+		hour: date.getUTCHours(),
+		minute: date.getUTCMinutes(),
+	}).toZonedDateTime(timeZone);
 }
 
-export function dayOfYear(date: Date): number {
-	const yearStart = new Date(date.getFullYear(), 0, 1);
-	return Math.round((date.getTime() - yearStart.getTime()) / 86400000 + 1);
+/** The first day of the week in the runtime's locale, from 1 (Monday) to 7 (Sunday) */
+export function firstDayOfWeek(): number {
+	const locale = new Intl.Locale(new Intl.DateTimeFormat().resolvedOptions().locale) as Intl.Locale & { weekInfo?: Intl.WeekInfo };
+	const info = typeof locale.getWeekInfo == 'function' ? locale.getWeekInfo() : locale.weekInfo;
+	return info?.firstDay ?? 7;
 }
 
-/**
- *
- * @param date
- * @param baseOnWeeks Whether to use day-based (w1 = 1-7, w2 = 8-14), or week-based (Sat-Sun)
- * @returns
- */
-export function weekOfYear(date: Date, baseOnWeeks: boolean = false): number {
-	let day = dayOfYear(date);
-	if (baseOnWeeks) {
-		day += new Date(date.getFullYear(), 0, 1).getDay();
-	}
-	const week = Math.ceil(day / 7);
-	return week > 52 ? week % 52 : week;
+export function startOfWeek(date: Temporal.PlainDate, firstDay: number): Temporal.PlainDate {
+	return date.subtract({ days: (date.dayOfWeek - firstDay + 7) % 7 });
 }
 
-export function weekDaysFor(date: Date): Date[] {
-	const days = [];
-	for (let i = 0; i < 7; i++) {
-		days.push(new Date(date.getFullYear(), date.getMonth(), date.getDate() - date.getDay() + i, 0, 0, 0, 0));
-	}
-	return days;
+export function weekDaysFor(date: Temporal.PlainDate, firstDay: number): Temporal.PlainDate[] {
+	const start = startOfWeek(date, firstDay);
+	return Array.from({ length: 7 }, (_, i) => start.add({ days: i }));
 }
 
-export function longWeekDay(date: Date): string {
-	return date.toLocaleString('default', { weekday: 'long' });
+/** The ISO week number of the week starting on `weekStart`, which is the week of its Thursday */
+export function weekNumber(weekStart: Temporal.PlainDate): number {
+	const thursday = weekStart.add({ days: (4 - weekStart.dayOfWeek + 7) % 7 });
+	return thursday.weekOfYear ?? 0;
 }
 
-export function weekDayOfMonth(date: Date): string {
-	const weekOfMonth = Math.ceil(date.getDate() / 7);
+export function longWeekDay(date: Temporal.PlainDate | Temporal.ZonedDateTime): string {
+	return date.toLocaleString(undefined, { weekday: 'long' });
+}
+
+export function weekDayOfMonth(date: Temporal.PlainDate | Temporal.ZonedDateTime): string {
+	const weekOfMonth = Math.ceil(date.day / 7);
 	return `${withOrdinalSuffix(weekOfMonth)} ${longWeekDay(date)}`;
-}
-
-/**
- * Converts a date to the format expected by `<input type="datetime-local">`
- */
-export function dateToInputValue(date?: Date): string | null {
-	if (!date?.toISOString) return null;
-	const offset = date.getTimezoneOffset() * 60_000;
-	const localDate = new Date(date.getTime() - offset);
-	return localDate.toISOString().slice(0, -1);
 }
 
 /**
@@ -93,25 +85,30 @@ export const Attendee = AttendeeInit.extend({
 export interface Attendee extends z.infer<typeof Attendee> {}
 
 export const EventFilter = z.object({
-	start: z.coerce.date(),
-	end: z.coerce.date(),
+	start: zt.instant(),
+	end: zt.instant(),
 });
 export interface EventFilter extends z.infer<typeof EventFilter> {}
 
-export function getSpanFilter(span: 'week' | 'month', at: Date): EventFilter {
+/** The days from `start` up to but not including `end`, as instants in `timeZone` */
+export function dateRangeFilter(start: Temporal.PlainDate, end: Temporal.PlainDate, timeZone: string): EventFilter {
+	return {
+		start: start.toZonedDateTime(timeZone).toInstant(),
+		end: end.toZonedDateTime(timeZone).toInstant(),
+	};
+}
+
+export function getSpanFilter(span: 'week' | 'month', at: Temporal.ZonedDateTime, firstDay: number): EventFilter {
+	const date = at.toPlainDate();
 	switch (span) {
 		case 'week': {
-			const startDay = at.getDate() - at.getDay();
-			return {
-				start: new Date(at.getFullYear(), at.getMonth(), startDay),
-				end: new Date(at.getFullYear(), at.getMonth(), startDay + 7),
-			};
+			const start = startOfWeek(date, firstDay);
+			return dateRangeFilter(start, start.add({ weeks: 1 }), at.timeZoneId);
 		}
-		case 'month':
-			return {
-				start: new Date(at.getFullYear(), at.getMonth(), 1),
-				end: new Date(at.getFullYear(), at.getMonth() + 1, 0),
-			};
+		case 'month': {
+			const start = date.with({ day: 1 });
+			return dateRangeFilter(start, start.add({ months: 1 }), at.timeZoneId);
+		}
 	}
 }
 
@@ -147,13 +144,34 @@ export interface Event extends z.infer<typeof Event> {
 	calendar?: Calendar;
 }
 
-const format: Intl.DateTimeFormatOptions = {
-	hour: '2-digit',
-	minute: '2-digit',
-};
+/** An event with its times in a time zone */
+export interface ZonedEvent extends Omit<Event, 'start' | 'end'> {
+	start: Temporal.ZonedDateTime;
+	end: Temporal.ZonedDateTime;
+}
 
-export function formatEventTimes(event: Event): string {
-	return `${event.start.toLocaleTimeString('default', format)} - ${event.end.toLocaleTimeString('default', format)}`;
+export function toZonedEvent(event: Event, timeZone: string): ZonedEvent {
+	return {
+		...event,
+		start: event.start.toTemporalInstant().toZonedDateTimeISO(timeZone),
+		end: event.end.toTemporalInstant().toZonedDateTimeISO(timeZone),
+	};
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+
+export function formatEventTimes(event: Pick<ZonedEvent, 'start' | 'end'>): string {
+	return timeFormat.formatRange(event.start.epochMilliseconds, event.end.epochMilliseconds);
+}
+
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const dateTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+/** When an event happens, as a date range for all-day events and a date and time range otherwise */
+export function formatEventSpan(event: Pick<ZonedEvent, 'start' | 'end' | 'isAllDay'>): string {
+	if (!event.isAllDay) return dateTimeFormat.formatRange(event.start.epochMilliseconds, event.end.epochMilliseconds);
+	const lastDay = event.end.subtract({ nanoseconds: 1 }).toPlainDate().toZonedDateTime(event.start.timeZoneId);
+	return dateFormat.formatRange(event.start.epochMilliseconds, Math.max(lastDay.epochMilliseconds, event.start.epochMilliseconds));
 }
 
 export const CalendarInit = z.object({
@@ -232,37 +250,42 @@ declare module '@axium/core/api' {
 
 Object.assign($API, CalendarAPI);
 
-/**
- * Convert a `Date` to an iCalendar datetime
- */
-export function toDateTime(date: Date): string {
-	return date
-		.toISOString()
-		.replaceAll('-', '')
-		.replaceAll(':', '')
-		.replace(/\.\d+Z$/, 'Z');
+/** An iCalendar date and time in UTC */
+export function toDateTime(instant: Temporal.Instant): string {
+	return instant.toString({ smallestUnit: 'second' }).replaceAll('-', '').replaceAll(':', '');
 }
 
-export type ByDay = 'SU' | 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA';
+export type ByDay = 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU';
 
-/** e.g. `FR`, `SA` */
-export function toByDay(date: Date): ByDay {
-	return date.toLocaleString('en', { weekday: 'short' }).slice(0, 2).toUpperCase() as ByDay;
+const byDays: ByDay[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+export function toByDay(date: { dayOfWeek: number }): ByDay {
+	return byDays[date.dayOfWeek - 1];
 }
 
-// Generate weekday labels/names via Intl — Sunday-anchored (getDay() === 0)
-const sunday = new Date(2000, 0, 2); // a known Sunday
-export const weekdayInfo = Array.from({ length: 7 }, (_, i) => {
-	const d = new Date(sunday);
-	d.setDate(sunday.getDate() + i);
-	return {
-		narrow: d.toLocaleString('default', { weekday: 'narrow' }),
-		short: d.toLocaleString('default', { weekday: 'short' }),
-		rrule: toByDay(d),
-	};
-});
+export interface WeekdayInfo {
+	/** From 1 (Monday) to 7 (Sunday) */
+	dayOfWeek: number;
+	narrow: string;
+	short: string;
+	rrule: ByDay;
+}
 
-export function eventToICS(event: Event): string {
+/** The days of the week, starting with `firstDay` */
+export function weekdays(firstDay: number): WeekdayInfo[] {
+	const monday = Temporal.PlainDate.from('2024-01-01');
+	return Array.from({ length: 7 }, (_, i) => {
+		const date = monday.add({ days: (firstDay - 1 + i) % 7 });
+		return {
+			dayOfWeek: date.dayOfWeek,
+			narrow: date.toLocaleString(undefined, { weekday: 'narrow' }),
+			short: date.toLocaleString(undefined, { weekday: 'short' }),
+			rrule: toByDay(date),
+		};
+	});
+}
+
+export function eventToICS(event: ZonedEvent): string {
 	const lines: string[] = [
 		'BEGIN:VCALENDAR',
 		'VERSION:2.0',
@@ -270,9 +293,9 @@ export function eventToICS(event: Event): string {
 		'CALSCALE:GREGORIAN',
 		'BEGIN:VEVENT',
 		'UID:' + event.id,
-		'DTSTAMP:' + toDateTime(new Date()),
-		'DTSTART:' + toDateTime(event.start),
-		'DTEND:' + toDateTime(event.end),
+		'DTSTAMP:' + toDateTime(Temporal.Now.instant()),
+		'DTSTART:' + toDateTime(event.start.toInstant()),
+		'DTEND:' + toDateTime(event.end.toInstant()),
 		'SUMMARY:' + event.summary,
 	];
 

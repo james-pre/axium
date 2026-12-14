@@ -224,7 +224,7 @@ async function respond(init: TurnInit): Promise<void> {
 	const { store } = init;
 	const config = getConfig('@axium/ai');
 	const controller = new AbortController();
-	const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(config.timeout * 1000)]);
+	const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(config.timeout.total('milliseconds'))]);
 	const progress: loop.Progress = { messageId: init.pending.id, content: '', reasoning: '' };
 	active.set(store.conversationId, { controller, userId: store.userId, progress });
 

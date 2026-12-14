@@ -1,5 +1,6 @@
 import type { Preferences, UserInternal, VerificationRole } from '@axium/core';
 import { plugins } from '@axium/core/plugins';
+import * as zt from '@james-pre/zod-temporal';
 import type { CredentialDeviceType } from '@simplewebauthn/server';
 import * as io from 'ioium/node';
 import type * as kysely from 'kysely';
@@ -260,7 +261,7 @@ export interface Schema extends Omit<schema.Raw, 'users' | 'verifications' | 'pa
 
 const VersionMap = z.record(z.string(), z.int32().nonnegative());
 
-export const UpgradesInfoEntry = z.object({ timestamp: z.coerce.date(), from: VersionMap, to: VersionMap });
+export const UpgradesInfoEntry = z.object({ timestamp: zt.instant(), from: VersionMap, to: VersionMap });
 
 export interface UpgradesInfoEntry extends z.infer<typeof UpgradesInfoEntry> {}
 
@@ -376,7 +377,7 @@ export function initUpgrade(filter?: string[]): Upgrade | null {
 		for (const text of delta.display(aclDelta)) console.log(text);
 	}
 
-	info.upgrades.push({ timestamp: new Date(), from, to });
+	info.upgrades.push({ timestamp: Temporal.Now.instant(), from, to });
 
 	return empty ? null : { delta: delta.collapse(deltas), info };
 }
@@ -507,7 +508,7 @@ export async function removeExpired(): Promise<void> {
 		.execute();
 }
 
-jobs.define('axium.expired', { every: 3_600_000, run: removeExpired });
+jobs.define('axium.expired', { every: { hours: 1 }, run: removeExpired });
 
 export async function clean(opt: Partial<OpOptions>): Promise<void> {
 	connect();

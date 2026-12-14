@@ -1,68 +1,69 @@
 <script lang="ts">
-	import { weekOfYear, type EventFilter } from '@axium/calendar/common';
+	import { startOfWeek, weekNumber, weekdays } from '@axium/calendar/common';
 	import { Icon } from '@axium/client/components';
-	import { SvelteDate } from 'svelte/reactivity';
 
-	let { start = $bindable(), end = $bindable() }: Required<EventFilter> = $props();
+	let {
+		weekStart = $bindable(),
+		today,
+		firstDay,
+	}: {
+		/** The first day of the selected week */
+		weekStart: Temporal.PlainDate;
+		today: Temporal.PlainDate;
+		/** From 1 (Monday) to 7 (Sunday) */
+		firstDay: number;
+	} = $props();
 
-	const today = new Date();
-	today.setHours(0, 0, 0, 0);
+	let view = $derived(weekStart.toPlainYearMonth());
 
-	let view = new SvelteDate(start);
-	$effect(() => {
-		view.setTime(start.getTime());
+	const days = $derived(weekdays(firstDay));
+	const weekEnd = $derived(weekStart.add({ weeks: 1 }));
+	const todayWeek = $derived(startOfWeek(today, firstDay));
+
+	/** The first day of each week shown for `view`, which may start in the month before */
+	const weeks = $derived.by(() => {
+		const first = startOfWeek(view.toPlainDate({ day: 1 }), firstDay);
+		const last = view.toPlainDate({ day: view.daysInMonth });
+		const starts: Temporal.PlainDate[] = [];
+		for (let week = first; Temporal.PlainDate.compare(week, last) <= 0; week = week.add({ weeks: 1 })) starts.push(week);
+		return starts;
 	});
 
-	const firstOfMonth = $derived(new Date(view.getFullYear(), view.getMonth(), 1));
-	const firstWeekOfMonth = $derived(weekOfYear(firstOfMonth, true));
-	const lastOfMonth = $derived(new Date(view.getFullYear(), view.getMonth() + 1, 0));
-	const sameMonth = (d: Date) => view.getFullYear() == d.getFullYear() && view.getMonth() == d.getMonth();
+	function inSelectedWeek(date: Temporal.PlainDate): boolean {
+		return Temporal.PlainDate.compare(date, weekStart) >= 0 && Temporal.PlainDate.compare(date, weekEnd) < 0;
+	}
 </script>
 
 <div class="CalendarSelect">
 	<div class="bar">
-		<span class="label">{view.toLocaleString('default', { month: 'long', year: 'numeric' })}</span>
-		<button style:display="contents" onclick={() => view.setMonth(view.getMonth() - 1)}><Icon i="chevron-left" /></button>
-		<button style:display="contents" onclick={() => view.setMonth(view.getMonth() + 1)}><Icon i="chevron-right" /></button>
+		<span class="label">{view.toPlainDate({ day: 1 }).toLocaleString(undefined, { month: 'long', year: 'numeric' })}</span>
+		<button style:display="contents" onclick={() => (view = view.subtract({ months: 1 }))}><Icon i="chevron-left" /></button>
+		<button style:display="contents" onclick={() => (view = view.add({ months: 1 }))}><Icon i="chevron-right" /></button>
 	</div>
 
 	<div class="month-grid">
 		<div></div>
-		{#each ['S', 'M', 'T', 'W', 'T', 'F', 'S'] as day, i}
-			<div class={['d-of-w', sameMonth(today) && today.getDay() == i && 'current']}>{day}</div>
+		{#each days as { narrow, short, dayOfWeek }}
+			<div class={['d-of-w', today.dayOfWeek == dayOfWeek && 'current']} title={short}>{narrow}</div>
 		{/each}
 
-		<div class={['w-of-y', firstWeekOfMonth == weekOfYear(today, true) && 'current']}>{firstWeekOfMonth}</div>
-
-		{#each { length: firstOfMonth.getDay() }}
-			<div class="empty"></div>
-		{/each}
-		{#each { length: lastOfMonth.getDate() }, i}
-			{const day = $derived(i + 1),
-				year = $derived(view.getFullYear()),
-				month = $derived(view.getMonth()),
-				date = $derived(new Date(year, month, day)),
-				WofY = $derived(weekOfYear(date, true))}
-			{#if date.getDay() == 0 && WofY != firstWeekOfMonth}
-				<div class={['w-of-y', WofY == weekOfYear(today, true) && 'current']}>{WofY}</div>
-			{/if}
-			<div
-				class={[
-					'grid-day',
-					sameMonth(today) && day == today.getDate() && 'today',
-					sameMonth(start) && day >= start.getDate() && day < end.getDate() && 'selected',
-				]}
-				onclick={() => {
-					start.setFullYear(year);
-					start.setMonth(month);
-					start.setDate(day - date.getDay());
-					end.setFullYear(year);
-					end.setMonth(month);
-					end.setDate(day - date.getDay() + 7);
-				}}
-			>
-				{day}
-			</div>
+		{#each weeks as week (week.toString())}
+			<div class={['w-of-y', week.equals(todayWeek) && 'current']}>{weekNumber(week)}</div>
+			{#each { length: 7 }, i}
+				{const date = week.add({ days: i })}
+				<button
+					class={[
+						'reset',
+						'grid-day',
+						date.month != view.month && 'outside',
+						date.equals(today) && 'today',
+						inSelectedWeek(date) && 'selected',
+					]}
+					onclick={() => (weekStart = startOfWeek(date, firstDay))}
+				>
+					{date.day}
+				</button>
+			{/each}
 		{/each}
 	</div>
 </div>
@@ -85,10 +86,10 @@
 	.month-grid {
 		display: grid;
 		grid-template-columns: repeat(8, 1.5em);
-		grid-template-rows: repeat(7, 1.5em);
+		grid-auto-rows: 1.5em;
 		gap: 0.25em;
 
-		> div {
+		> * {
 			user-select: none;
 			padding: 0.25em;
 			width: 1.5em;
@@ -101,9 +102,14 @@
 
 		.grid-day {
 			border-radius: 0.25em;
+			cursor: pointer;
 
 			&:hover {
 				background-color: var(--bg-accent);
+			}
+
+			&.outside {
+				opacity: 0.5;
 			}
 
 			&.today {
@@ -132,10 +138,10 @@
 		.month-grid {
 			width: 100%;
 			grid-template-columns: repeat(8, minmax(0, 1fr));
-			grid-template-rows: repeat(7, minmax(0, 1fr));
+			grid-auto-rows: auto;
 		}
 
-		.month-grid > div {
+		.month-grid > * {
 			width: 100%;
 			aspect-ratio: 1;
 			height: auto;

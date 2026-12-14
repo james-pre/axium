@@ -278,7 +278,7 @@ axiumDB
 		}
 
 		for (const up of info.upgrades) {
-			console.log(styleText(['whiteBright', 'underline'], up.timestamp.toString()) + ':');
+			console.log(styleText(['whiteBright', 'underline'], up.timestamp.toLocaleString()) + ':');
 
 			for (const [name, from] of Object.entries(up.from)) {
 				console.log(name, styleText('dim', from.toString() + '->') + styleText('blueBright', up.to[name].toString()));

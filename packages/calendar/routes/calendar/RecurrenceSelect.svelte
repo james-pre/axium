@@ -11,9 +11,9 @@
 		none: '',
 		daily: 'FREQ=DAILY',
 		weekly: `FREQ=WEEKLY;BYDAY=${toByDay(eventInit.start)}`,
-		monthly_by_day: `FREQ=MONTHLY;BYDAY=${Math.ceil(eventInit.start.getDate() / 7) + toByDay(eventInit.start)}`,
-		monthly_by_weekday: `FREQ=MONTHLY;BYMONTHDAY=${eventInit.start.getDate()}`,
-		yearly: `FREQ=YEARLY;BYMONTH=${eventInit.start.getMonth()};BYMONTHDAY=${eventInit.start.getDate()}`,
+		monthly_by_day: `FREQ=MONTHLY;BYMONTHDAY=${eventInit.start.day}`,
+		monthly_by_weekday: `FREQ=MONTHLY;BYDAY=${Math.ceil(eventInit.start.day / 7) + toByDay(eventInit.start)}`,
+		yearly: `FREQ=YEARLY;BYMONTH=${eventInit.start.month};BYMONTHDAY=${eventInit.start.day}`,
 	});
 
 	const recurrenceKind = $derived(
@@ -44,11 +44,11 @@
 		{text('event_init.recurrence.monthly_on', { day: weekDayOfMonth(eventInit.start) })}
 	</option>
 	<option value="monthly_by_day">
-		{text('event_init.recurrence.monthly_on', { day: withOrdinalSuffix(eventInit.start.getDate()) })}
+		{text('event_init.recurrence.monthly_on', { day: withOrdinalSuffix(eventInit.start.day) })}
 	</option>
 	<option value="yearly">
 		{text('event_init.recurrence.yearly', {
-			date: eventInit.start.toLocaleDateString('default', { month: 'long', day: 'numeric' }),
+			date: eventInit.start.toLocaleString(undefined, { month: 'long', day: 'numeric' }),
 		})}
 	</option>
 	<option value="custom">

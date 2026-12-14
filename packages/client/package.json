@@ -61,6 +61,7 @@
 	"dependencies": {
 		"@james-pre/config": "^1.2.0",
 		"@james-pre/systemd": "^0.2.0",
+		"@james-pre/zod-temporal": "^1.1.0",
 		"@simplewebauthn/browser": "^14.0.0",
 		"commander": "^15.0.0",
 		"music-metadata": "^12.0.0",

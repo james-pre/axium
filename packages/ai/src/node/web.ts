@@ -308,7 +308,7 @@ timeout ${browserTimeout} chromium --headless --no-sandbox --disable-gpu --disab
 	--user-data-dir=${browserFolder}/profile --proxy-server="$https_proxy" \\
 	--virtual-time-budget=10000 --timeout=30000 --dump-dom ${quote(url)} > ${browserFolder}/page.html`;
 
-	const result = await sandbox.run(command, { timeout: browserTimeout + 15, signal });
+	const result = await sandbox.run(command, { timeout: { seconds: browserTimeout + 15 }, signal });
 	if (result.exitCode == missingBrowserExitCode) {
 		throw new Error('The sandbox has no browser. An administrator can add chromium to the sandbox setup script.');
 	}

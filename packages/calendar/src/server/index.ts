@@ -169,7 +169,7 @@ addRoute({
 			.where('calId', '=', id)
 			.where(eb =>
 				eb.or([
-					sql<boolean>`(${sql.ref('start')}, ${sql.ref('end')}) OVERLAPS (${sql.val(filter.start)}, ${sql.val(filter.end)})`,
+					sql<boolean>`(${sql.ref('start')}, ${sql.ref('end')}) OVERLAPS (${sql.val(new Date(filter.start.epochMilliseconds))}, ${sql.val(new Date(filter.end.epochMilliseconds))})`,
 					eb.and([eb('recurrence', 'is not', null), eb('recurrence', '!=', '')]), // @todo try to figure out a way to only select events we know recur during the filter
 				])
 			)

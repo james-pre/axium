@@ -215,7 +215,7 @@ export const deliveries = jobs.define('email.deliver', {
 	input: z.object({ emailId: z.uuid(), recipient: z.string() }),
 	concurrency: 4,
 	attempts: 8,
-	backoff: 600_000,
+	backoff: { minutes: 10 },
 	async run({ emailId, recipient }) {
 		const email = await database.selectFrom('emails').selectAll().where('id', '=', emailId).executeTakeFirst();
 		if (!email) return;

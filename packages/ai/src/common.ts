@@ -3,6 +3,7 @@ import { appPreferences } from '@axium/core/apps';
 import { addServerToClient, type ParseFunctions } from '@axium/core/socket';
 import { UploadInit } from '@axium/core/uploads';
 import * as locales from '@james-pre/locales';
+import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import * as memory from './memory.js';
 
@@ -74,8 +75,8 @@ export const SandboxConfig = z.object({
 	cpus: z.int().min(1).max(64),
 	/** Space for each sandbox's files, in MiB */
 	disk: z.int().min(64).max(1_048_576),
-	/** The longest a command may run, in seconds */
-	timeout: z.int().min(1).max(3600),
+	/** The longest a command may run */
+	timeout: zt.duration().gt({ seconds: 0 }).max({ hours: 1 }),
 	/** The most sandboxes running commands at once */
 	concurrency: z.int().min(1).max(64),
 	/** The largest piece of an attachment sent in one request, in MiB */
@@ -93,8 +94,8 @@ export const Config = z
 		llama: LlamaConfig,
 		/** Used for models without their own system prompt */
 		system_prompt: z.string().register(locales.zod, { multiline: true }),
-		/** Seconds a single response may take before it is stopped */
-		timeout: z.number().positive(),
+		/** How long a single response may take before it is stopped */
+		timeout: zt.duration().gt({ seconds: 0 }),
 		/** The most responses the model may give in one turn while using tools */
 		max_steps: z.int().positive(),
 		/** A SearXNG instance for the web search tool */
@@ -347,7 +348,7 @@ export const HubRepo = z.object({
 	id: HubRepoId,
 	downloads: z.int().nonnegative(),
 	likes: z.int().nonnegative(),
-	modified: z.coerce.date().optional(),
+	modified: zt.instant().optional(),
 });
 export interface HubRepo extends z.infer<typeof HubRepo> {}
 
@@ -602,19 +603,15 @@ export const TimerLabel = z.string().trim().min(1).max(100);
 
 export const TimerMessage = z.string().trim().min(1).max(200);
 
-/**
- * The longest timer, in seconds
- * @todo Temporal
- */
-export const maxTimerDuration = 7 * 86_400;
+/** The longest timer */
+export const maxTimerDuration = Temporal.Duration.from({ days: 7 });
 
 export const Timer = z.object({
 	id: z.uuid(),
 	label: TimerLabel.nullable(),
 	/** Shown when the timer ends */
 	message: TimerMessage.nullable(),
-	/** In seconds @todo Temporal */
-	duration: z.int().positive(),
+	duration: zt.duration(),
 	created: z.coerce.date(),
 	ends: z.coerce.date(),
 });
@@ -625,32 +622,13 @@ const TimerDetails = z.object({
 	message: TimerMessage.optional(),
 });
 
-/** Whether `value` is an ISO 8601 date and time with a UTC offset */
-function isInstant(value: string): boolean {
-	try {
-		Temporal.Instant.from(value);
-		return true;
-	} catch {
-		return false;
-	}
-}
-
-/**
- * An ISO 8601 date and time with a UTC offset, with or without seconds, e.g. `2026-11-16T15:30-06:00`
- * @see https://github.com/colinhacks/zod/pull/5961
- * @todo Remove once Zod has proper Temporal support built-in
- */
-export const Instant = z.string().max(100).refine(isInstant, 'Expected a date and time with a UTC offset');
-
 /** A timer that runs for a length of time, or one that ends at a time */
 export const TimerInit = z.union([
 	TimerDetails.extend({
-		/** In seconds @todo Temporal */
-		duration: z.int().positive().max(maxTimerDuration),
+		duration: zt.duration().gt({ seconds: 0 }).max(maxTimerDuration),
 	}),
 	TimerDetails.extend({
-		/** An ISO 8601 date and time with its UTC offset, e.g. `2026-11-16T15:30-06:00` */
-		at: Instant,
+		at: zt.instant(),
 	}),
 ]);
 export type TimerInit = z.infer<typeof TimerInit>;
@@ -801,7 +779,7 @@ export const SandboxFile = z.object({
 	path: z.string(),
 	/** In bytes */
 	size: z.int().nonnegative(),
-	modified: z.coerce.date(),
+	modified: zt.instant(),
 });
 export interface SandboxFile extends z.infer<typeof SandboxFile> {}
 

@@ -7,6 +7,17 @@
 	import { capitalize } from 'utilium';
 
 	const { data } = $props();
+
+	const timeZone = Temporal.Now.timeZoneId();
+
+	/** Text for a date and time input in this device's time zone */
+	function localText(instant?: Temporal.InstantLike): string | undefined {
+		if (!instant) return;
+		return Temporal.Instant.from(instant)
+			.toZonedDateTimeISO(timeZone)
+			.toPlainDateTime()
+			.toString({ smallestUnit: 'minute', calendarName: 'never' });
+	}
 </script>
 
 <svelte:head>
@@ -38,12 +49,12 @@
 
 	<div class="filter-field">
 		<span>{text('page.admin.audit.filter.since')}</span>
-		<input type="date" name="since" value={data.filter.since} />
+		<input type="datetime-local" name="since" value={localText(data.filter.since)} />
 	</div>
 
 	<div class="filter-field">
 		<span>{text('page.admin.audit.filter.until')}</span>
-		<input type="date" name="until" value={data.filter.until} />
+		<input type="datetime-local" name="until" value={localText(data.filter.until)} />
 	</div>
 
 	<div class="filter-field">
@@ -99,7 +110,13 @@
 							break;
 						case 'since':
 						case 'until':
-							params.set(key, new Date(value as string).toISOString());
+							params.set(
+								key,
+								Temporal.PlainDateTime.from(value as string)
+									.toZonedDateTime(timeZone)
+									.toInstant()
+									.toString()
+							);
 							break;
 						case 'tags':
 							for (const tag of value

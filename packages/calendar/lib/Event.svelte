@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { EventInitProp } from '@axium/calendar/client';
-	import type { Event } from '@axium/calendar/common';
-	import { eventToICS, formatEventTimes, toRRuleDate } from '@axium/calendar/common';
+	import type { ZonedEvent } from '@axium/calendar/common';
+	import { eventToICS, formatEventSpan, formatEventTimes, toRRuleDate } from '@axium/calendar/common';
 	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
 	import { Icon, Popover } from '@axium/client/components';
@@ -11,19 +11,30 @@
 
 	let {
 		event,
+		day,
 		eventEditId = $bindable(),
 		eventEditCalId = $bindable(),
 		eventInit = $bindable(),
 		initData = event,
 	}: {
-		event: Event;
+		event: ZonedEvent;
+		/** The day the event is drawn on, or nothing to show it in the all-day row */
+		day?: Temporal.PlainDate;
 		eventInit: EventInitProp;
 		eventEditId?: string;
 		eventEditCalId?: string;
-		initData?: Event;
+		initData?: ZonedEvent;
 	} = $props();
 
 	const id = $props.id();
+
+	/** Minutes after midnight on `day`, limited to that day */
+	function minuteOfDay(time: Temporal.ZonedDateTime, day: Temporal.PlainDate): number {
+		const date = time.toPlainDate();
+		if (Temporal.PlainDate.compare(date, day) < 0) return 0;
+		if (Temporal.PlainDate.compare(date, day) > 0) return 1440;
+		return time.hour * 60 + time.minute;
+	}
 
 	const recurrence = $derived(
 		!event.recurrence ? '' : rrulestr('RRULE:' + event.recurrence, { dtstart: toRRuleDate(event.start) }).toText()
@@ -32,12 +43,12 @@
 
 <Popover {id} onclick={e => e.stopPropagation()}>
 	{#snippet toggle()}
-		{const start = $derived(event.start.getHours() * 60 + event.start.getMinutes()),
-			end = $derived(event.end.getHours() * 60 + event.end.getMinutes())}
+		{const start = day ? minuteOfDay(event.start, day) : 0,
+			end = day ? minuteOfDay(event.end, day) : 0}
 		<div
-			class="Event"
-			style:top="{start / 14.4}%"
-			style:height="{(end - start) / 14.4}%"
+			class={['Event', !day && 'all-day']}
+			style:top={day && `${start / 14.4}%`}
+			style:height={day && `${Math.max(end - start, 15) / 14.4}%`}
 			style="--event-color:{decodeColor(
 				event.color || event.calendar!.color || encodeColor(colorHashHex(event.calendar!.name), true)
 			)}"
@@ -68,7 +79,7 @@
 			)}
 		>
 			<span>{event.summary}</span>
-			<span class="subtle">{formatEventTimes(event)}</span>
+			{#if day}<span class="subtle">{formatEventTimes(event)}</span>{/if}
 		</div>
 	{/snippet}
 
@@ -96,15 +107,7 @@
 
 	<div>
 		<Icon i="clock" />
-		<span>
-			{#if event.start.getDate() == event.end.getDate()}
-				{event.start.toLocaleDateString()}, {formatEventTimes(event)}
-			{:else if event.isAllDay}
-				{event.start.toLocaleDateString()} - {event.end.toLocaleDateString()}
-			{:else}
-				{event.start.toLocaleString()} - {event.end.toLocaleString()}
-			{/if}
-		</span>
+		<span>{formatEventSpan(event)}</span>
 	</div>
 
 	{#if event.recurrence}
@@ -164,6 +167,17 @@
 		justify-content: flex-start;
 		container-type: size;
 		overflow: hidden;
+
+		&.all-day {
+			position: static;
+			width: 100%;
+			container-type: normal;
+			padding: 0 0.25em;
+			border-radius: 0.25em;
+			font-size: 0.85em;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+		}
 
 		@container (height < 2.5em) {
 			.subtle {
