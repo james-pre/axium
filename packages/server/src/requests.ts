@@ -136,16 +136,17 @@ export interface CreateSessionOptions {
 	elevated?: boolean;
 	noCookie?: boolean;
 	clientUA?: string;
+	name?: string;
 }
 
 export async function createSessionData(
 	userId: string,
 	request: Request,
-	{ elevated = false, noCookie, clientUA }: CreateSessionOptions = {}
+	{ elevated = false, noCookie, clientUA, name }: CreateSessionOptions = {}
 ): Promise<Response> {
-	const name = await getPrettyUA(request, clientUA);
+	const sessionName = name || (await getPrettyUA(request, clientUA));
 
-	const { token, expires } = await createSession(userId, name, elevated);
+	const { token, expires } = await createSession(userId, sessionName, elevated);
 
 	const response = json({ userId, token: elevated ? '[[redacted:elevated]]' : token }, { status: 201 });
 

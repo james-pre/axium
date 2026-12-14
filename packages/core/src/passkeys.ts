@@ -117,6 +117,12 @@ export const PasskeyAuthResponse = z.object({
 	type: z.literal('public-key'),
 });
 
+export const PasskeyLogin = PasskeyAuthResponse.extend({
+	/** Names the session of a native client, which receives its token instead of a cookie */
+	client: z.string().max(200).optional(),
+});
+export interface PasskeyLogin extends z.infer<typeof PasskeyLogin> {}
+
 export const PasskeyChangeable = z.object({ name: z.string() }).partial();
 
 export const Passkey = z.object({

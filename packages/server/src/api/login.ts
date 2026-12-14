@@ -1,6 +1,6 @@
 /** Log in with a discoverable passkey, without knowing the user ahead of time. */
 import type { AsyncResult } from '@axium/core/api';
-import { PasskeyAuthOptions, PasskeyAuthResponse } from '@axium/core/passkeys';
+import { PasskeyAuthOptions, PasskeyLogin } from '@axium/core/passkeys';
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
 import { getPasskey, getUser } from '../auth.js';
 import config from '../config.js';
@@ -22,7 +22,7 @@ async function OPTIONS(): AsyncResult<'OPTIONS', 'login'> {
 }
 
 async function POST(request: Request) {
-	const response = await parseBody(request, PasskeyAuthResponse);
+	const { client, ...response } = await parseBody(request, PasskeyLogin);
 
 	const passkey = await getPasskey(response.id).catch(withError('Passkey does not exist', 404));
 
@@ -40,7 +40,7 @@ async function POST(request: Request) {
 
 	if (!verified) error(401, 'Verification failed');
 
-	return await createSessionData(passkey.userId, request);
+	return await createSessionData(passkey.userId, request, client ? { noCookie: true, name: client } : {});
 }
 
 addRoute({

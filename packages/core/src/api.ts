@@ -12,6 +12,7 @@ import {
 	PasskeyAuthResponse,
 	PasskeyChangeable,
 	PasskeyCreationOptions,
+	PasskeyLogin,
 	PasskeyRegistration,
 } from './passkeys.js';
 import { PluginInternal, PluginUpdate } from './plugins.js';
@@ -110,7 +111,7 @@ const _API = {
 	},
 	login: {
 		OPTIONS: PasskeyAuthOptions,
-		POST: [PasskeyAuthResponse, NewSessionResponse],
+		POST: [PasskeyLogin, NewSessionResponse],
 	},
 	register: {
 		PUT: [UserRegistrationInit, z.object({ userId: z.uuid(), options: PasskeyCreationOptions })],
