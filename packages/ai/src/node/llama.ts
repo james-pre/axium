@@ -219,7 +219,7 @@ function scheduleRestart(): void {
 }
 
 function launch(command: string, args: string[], env: Record<string, string>, fingerprint: string): void {
-	const key = randomBytes(24).toString('base64url');
+	const key = randomBytes(24).toBase64({ alphabet: 'base64url', omitPadding: true });
 	const log = openSync(join(directory(), 'llama-server.log'), 'w');
 
 	const started = Date.now();

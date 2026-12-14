@@ -11,7 +11,7 @@ const cli = program.command('email').helpGroup('Plugins:').description('CLI inte
 
 /** The DKIM TXT record for a private key */
 function dkimRecord(privatePEM: string): string {
-	const publicKey = createPublicKey(createPrivateKey(privatePEM)).export({ type: 'spki', format: 'der' }).toString('base64');
+	const publicKey = createPublicKey(createPrivateKey(privatePEM)).export({ type: 'spki', format: 'der' }).toBase64();
 	return `${config.email.dkim.selector}._domainkey.${hostname()}.\tIN\tTXT\t"v=DKIM1; k=rsa; p=${publicKey}"`;
 }
 

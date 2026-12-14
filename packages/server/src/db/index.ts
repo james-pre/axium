@@ -187,7 +187,7 @@ export const warnExists = io.someWarnings([/\w+ "[\w.]+" already exists/, 'alrea
 
 export async function init(opt: InitOptions): Promise<void> {
 	if (!config.db.password) {
-		const password = randomBytes(32).toString('base64');
+		const password = randomBytes(32).toBase64();
 		secrets.set('db.password', password);
 		configManager.set('db.password', password);
 		io.debug('Generated and stored the database password');
@@ -522,7 +522,7 @@ export async function clean(opt: Partial<OpOptions>): Promise<void> {
 }
 
 export function rotatePassword() {
-	const password = io.track('Generating new password', () => randomBytes(32).toString('base64'));
+	const password = io.track('Generating new password', () => randomBytes(32).toBase64());
 
 	io.track('Storing password', () => secrets.set('db.password', password));
 	configManager.set('db.password', password);

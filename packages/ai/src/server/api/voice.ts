@@ -82,7 +82,7 @@ async function speakerReference(model: string): Promise<SpeakerReference> {
 	const { mtimeMs: modified } = await stat(path);
 	if (cached?.path != path || cached.modified != modified) {
 		const audio = withSilence(await readFile(path), referencePadding);
-		cached = { path, modified, audio: Buffer.from(audio).toString('base64') };
+		cached = { path, modified, audio: audio.toBase64() };
 	}
 
 	return { audio: cached.audio, text: (configured ? speaker_reference_text : defaultVoiceText) ?? undefined };
