@@ -11,3 +11,4 @@ import './register.js';
 import './session.js';
 import './sync.js';
 import './users.js';
+import './well_known.js';
