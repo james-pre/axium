@@ -171,6 +171,18 @@ export async function useVerification(role: VerificationRole, userId: string, to
 	return await query.returningAll().executeTakeFirst();
 }
 
+/** The WebAuthn origin of an Android app signed by the certificate with a colon-separated hex SHA-256 fingerprint. */
+function apkKeyHashOrigin(fingerprint: string): string {
+	return (
+		'android:apk-key-hash:' + Uint8Array.fromHex(fingerprint.replaceAll(':', '')).toBase64({ alphabet: 'base64url', omitPadding: true })
+	);
+}
+
+/** Origins that WebAuthn responses are accepted from */
+export function webAuthnOrigins(): string[] {
+	return [config.origin, ...config.auth.android_apps.flatMap(app => app.fingerprints.map(apkKeyHashOrigin))];
+}
+
 export interface PasskeyInternal extends Passkey {
 	publicKey: Uint8Array<ArrayBuffer>;
 	counter: number;

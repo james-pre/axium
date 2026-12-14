@@ -6,7 +6,7 @@ import { generateRegistrationOptions, verifyRegistrationResponse } from '@simple
 import { randomUUID } from 'node:crypto';
 import { encodeUUID } from 'utilium';
 import { audit } from '../audit.js';
-import { createPasskey, getUser } from '../auth.js';
+import { createPasskey, getUser, webAuthnOrigins } from '../auth.js';
 import config from '../config.js';
 import { database as db } from '../db/index.js';
 import { createSessionData, error, parseBody, withError } from '../requests.js';
@@ -57,7 +57,7 @@ async function POST(request: Request) {
 	const { verified, registrationInfo } = await verifyRegistrationResponse({
 		response,
 		expectedChallenge,
-		expectedOrigin: config.origin,
+		expectedOrigin: webAuthnOrigins(),
 		requireUserVerification: false,
 	}).catch(() => error(400, 'Verification failed'));
 

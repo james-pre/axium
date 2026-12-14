@@ -50,6 +50,18 @@ const schema = z.looseObject({
 		notify: z.literal(audit_severity_levels).default('error'),
 	}),
 	auth: z.looseObject({
+		/** Android apps trusted to sign in with passkeys */
+		android_apps: z
+			.object({
+				package: z.string(),
+				/** SHA-256 signing certificate fingerprints, as colon-separated hex */
+				fingerprints: z
+					.string()
+					.regex(/^([\dA-Fa-f]{2}:){31}[\dA-Fa-f]{2}$/)
+					.array(),
+			})
+			.array()
+			.default([]),
 		/** In minutes */
 		passkey_probation: z.coerce.number().default(60),
 		/** Account recovery */

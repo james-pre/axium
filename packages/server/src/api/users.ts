@@ -16,6 +16,7 @@ import {
 	getUser,
 	requireSession,
 	useVerification,
+	webAuthnOrigins,
 } from '../auth.js';
 import { config } from '../config.js';
 import { database as db } from '../db/index.js';
@@ -193,7 +194,7 @@ addRoute({
 				response,
 				credential: passkey,
 				expectedChallenge,
-				expectedOrigin: config.origin,
+				expectedOrigin: webAuthnOrigins(),
 				expectedRPID: config.auth.rp_id,
 				requireUserVerification: userVerificationNeeded[type] == 'required',
 			})
@@ -276,7 +277,7 @@ addRoute({
 			.verifyRegistrationResponse({
 				response,
 				expectedChallenge,
-				expectedOrigin: config.origin,
+				expectedOrigin: webAuthnOrigins(),
 				requireUserVerification: false,
 			})
 			.catch(withError('Verification failed', 400));

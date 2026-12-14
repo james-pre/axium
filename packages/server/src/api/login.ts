@@ -2,7 +2,7 @@
 import type { AsyncResult } from '@axium/core/api';
 import { PasskeyAuthOptions, PasskeyLogin } from '@axium/core/passkeys';
 import { generateAuthenticationOptions, verifyAuthenticationResponse } from '@simplewebauthn/server';
-import { getPasskey, getUser } from '../auth.js';
+import { getPasskey, getUser, webAuthnOrigins } from '../auth.js';
 import config from '../config.js';
 import { createSessionData, error, parseBody, withError } from '../requests.js';
 import { addRoute } from '../routes.js';
@@ -33,7 +33,7 @@ async function POST(request: Request) {
 		response,
 		credential: passkey,
 		expectedChallenge: challenge => challenges.delete(challenge),
-		expectedOrigin: config.origin,
+		expectedOrigin: webAuthnOrigins(),
 		expectedRPID: config.auth.rp_id,
 		requireUserVerification: false,
 	}).catch(withError('Verification failed', 400));
