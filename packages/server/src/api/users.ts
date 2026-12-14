@@ -211,7 +211,11 @@ addRoute({
 				if ((Date.now() - passkey.createdAt.getTime()) / 60_000 < config.auth.passkey_probation)
 					error(403, 'You can not authorize sensitive actions with a newly created passkey');
 
-				return await createSessionData(userId, request, { elevated: true });
+				return await createSessionData(
+					userId,
+					request,
+					client ? { elevated: true, noCookie: true, name: client } : { elevated: true }
+				);
 		}
 	},
 });

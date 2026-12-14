@@ -148,7 +148,7 @@ export async function createSessionData(
 
 	const { token, expires } = await createSession(userId, sessionName, elevated);
 
-	const response = json({ userId, token: elevated ? '[[redacted:elevated]]' : token }, { status: 201 });
+	const response = json({ userId, token: elevated && !noCookie ? '[[redacted:elevated]]' : token }, { status: 201 });
 
 	if (!noCookie) response.headers.set('Set-Cookie', sessionCookie(token, expires, elevated));
 	return response;
