@@ -1,12 +1,13 @@
-import { getCurrentSession } from '@axium/client/user';
+import { currentSession } from '@axium/client/user';
 import type { PageLoadEvent } from './$types';
 import type { SessionAndUser } from '@axium/server/auth';
 import { fetchAPI } from '@axium/client/requests';
+import { redirect } from '@sveltejs/kit';
 
 export async function load({ parent, url }: Omit<PageLoadEvent, 'parent'> & { parent?(): Promise<{ session: SessionAndUser }> }) {
-	const { session = await getCurrentSession() } = (await parent?.()) ?? {};
+	const { session = await currentSession() } = (await parent?.()) ?? {};
 
-	if (!session) location.href = '/login?after=/login/client' + location.search;
+	if (!session) redirect(307, '/login?after=' + encodeURIComponent(url.pathname + url.search));
 
 	const port = parseInt(url.searchParams.get('port') ?? '!');
 	const localCallback = new URL('http://localhost');
