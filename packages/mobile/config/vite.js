@@ -1,0 +1,58 @@
+import { typescriptConfig } from '@nativescript/vite/typescript';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { mergeConfig } from 'vite';
+import { compilerOptions, preprocess } from './svelte.js';
+import { nativeTheme } from './theme.js';
+
+const coreRoot = dirname(fileURLToPath(import.meta.resolve('@nativescript/core/package.json')));
+
+/** Aliases that point every `@nativescript/core` import at the app's own copy. */
+function coreAliases() {
+	return [
+		{ find: /^@nativescript\/core\/(.+)\/index$/, replacement: `${coreRoot}/$1` },
+		{ find: /^@nativescript\/core$/, replacement: coreRoot },
+		{ find: /^@nativescript\/core\/(.*)$/, replacement: `${coreRoot}/$1` },
+	];
+}
+
+const intlShim = join(import.meta.dirname, '../src/intl.ts');
+
+/** Puts the `Intl` shim in the vendor chunk, whose modules use `Intl` as they load and run before the app's own chunk. */
+function axiumChunks(manualChunks) {
+	return (id, meta) => {
+		if (id.split('?')[0] == intlShim) return 'vendor';
+		return manualChunks(id, meta);
+	};
+}
+
+function isCoreAlias(alias) {
+	return alias.find instanceof RegExp && alias.find.source.startsWith('^@nativescript\\/core');
+}
+
+/**
+ * Builds the Vite configuration shared by every Axium NativeScript app.
+ * @param {import('vite').ConfigEnv} env
+ * @returns {import('vite').UserConfig}
+ */
+export function axiumViteConfig({ mode }) {
+	const config = mergeConfig(typescriptConfig({ mode }), {
+		plugins: [svelte({ configFile: false, compilerOptions, preprocess })],
+		resolve: {
+			conditions: ['svelte-custom-renderer', 'svelte'],
+			preserveSymlinks: false,
+		},
+	});
+
+	config.resolve.alias = [...coreAliases(), ...config.resolve.alias.filter(alias => !isCoreAlias(alias))];
+
+	const { postcss } = config.css;
+	config.css.postcss =
+		typeof postcss == 'object' ? { ...postcss, plugins: [...postcss.plugins, nativeTheme()] } : { plugins: [nativeTheme()] };
+
+	const { output } = config.build.rolldownOptions;
+	output.manualChunks = axiumChunks(output.manualChunks);
+
+	return config;
+}

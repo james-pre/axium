@@ -1,0 +1,45 @@
+{
+	"mobile": {
+		"app_name": "Axium",
+		"not_foreground": "The app is not in the foreground",
+		"account": {
+			"token_label": "Axium session",
+			"missing_authenticator": "Install Axium to sign in",
+			"sign_in_cancelled": "Sign-in was cancelled"
+		},
+		"gate": {
+			"signing_in": "Signing in with Axium",
+			"install_title": "Install Axium to sign in",
+			"install_description": "{app} uses the Axium account on this device. Install the Axium app and sign in there, then come back.",
+			"try_again": "Try again",
+			"sign_in_title": "Sign in with Axium",
+			"sign_in": "Sign in"
+		},
+		"login": {
+			"title": "Sign in to Axium",
+			"renewing": "The session for {account} has ended. Sign in again to keep using your Axium apps.",
+			"server_address": "Server address",
+			"server_hint": "example.com",
+			"server_missing": "Enter your server address",
+			"continue": "Continue",
+			"passkey": "Sign in with passkey",
+			"change_server": "Change server",
+			"debug_token_heading": "Debug: use a session token",
+			"debug_token_hint": "Session token",
+			"debug_use_token": "Use token"
+		},
+		"passkey": {
+			"none": "There is no passkey for this server on this device.",
+			"not_approved": "This passkey cannot be used. The server may be misconfigured.",
+			"failed": "Passkey sign-in failed.",
+			"not_passkey": "The credential provider returned something other than a passkey"
+		},
+		"home": {
+			"signed_in": "Signed in",
+			"apps": "Apps",
+			"no_apps": "No Axium apps are installed yet.",
+			"no_apps_hint": "Apps like Tasks use this account to sign in.",
+			"sign_out": "Sign out"
+		}
+	}
+}

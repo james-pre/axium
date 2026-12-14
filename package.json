@@ -24,14 +24,15 @@
 		"lint": "eslint packages/*/src",
 		"build:schemas": "(cd packages/server && npm run -s build:schemas)",
 		"build:locales": "locales-typegen packages/*",
-		"build": "tsc -b && locales-typegen packages/* && for dir in packages/*/; do case $(basename $dir) in core|client|rich-text) ;; *) (cd $dir && axium build);; esac; done",
+		"build": "tsc -b && locales-typegen packages/* && for dir in packages/*/; do case $(basename $dir) in core|client|rich-text|mobile) ;; *) (cd $dir && axium build);; esac; done",
 		"watch": "tsc -b -w",
 		"postinstall": "npm run --silent postinstall -w @axium/core",
 		"clean": "rm -rf packages/*/tsconfig.tsbuildinfo packages/*/dist packages/server/node_modules/{.vite,.vite-temp} packages/server/build",
 		"wc-source": "wc -l $(git ls-files | grep -v package-lock.json | grep -v packages/client/assets/icons | grep -v LICENSE.md) | sort -h"
 	},
 	"workspaces": [
-		"packages/*"
+		"packages/*",
+		"packages/*/mobile"
 	],
 	"keywords": [],
 	"type": "module",

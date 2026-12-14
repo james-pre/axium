@@ -1,0 +1,78 @@
+@import '@axium/client/theme.css';
+
+Page {
+	background-color: var(--bg-normal);
+	color: var(--fg-normal);
+}
+
+ActionBar {
+	background-color: var(--bg-menu);
+	color: var(--fg-normal);
+}
+
+Label {
+	font-size: 16;
+}
+
+.title {
+	font-size: 22;
+	font-weight: bold;
+	color: var(--fg-strong);
+}
+
+.heading {
+	font-size: 14;
+	font-weight: bold;
+	color: var(--fg-accent);
+	margin: 16 16 4 16;
+}
+
+.subtle {
+	opacity: 0.69;
+	font-size: 14;
+}
+
+.error {
+	color: var(--fg-error);
+}
+
+Button {
+	background-color: var(--bg-normal);
+	color: var(--fg-normal);
+	border-width: 1;
+	border-color: var(--border-accent-color);
+	border-radius: 8;
+	text-transform: none;
+	font-size: 16;
+	padding: 12 16;
+
+	&.secondary {
+		background-color: var(--bg-alt);
+	}
+
+	& .danger {
+		color: var(--fg-danger);
+		border-color: var(--border-error-color);
+	}
+}
+
+TextField {
+	color: var(--fg-normal);
+	placeholder-color: var(--fg-disabled);
+	font-size: 16;
+	padding: 12 8;
+}
+
+.card {
+	background-color: var(--bg-alt);
+	border-width: 1;
+	border-color: var(--border-alt-color);
+	border-radius: 12;
+	padding: 16;
+	margin: 8 16;
+}
+
+ListView {
+	separator-color: var(--bg-alt);
+	background-color: var(--bg-normal);
+}
