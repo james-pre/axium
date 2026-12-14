@@ -1,13 +1,11 @@
 import feature from '@axium/core/features';
 import { errorText } from 'ioium';
 import { themeStyles } from '../themes.js';
-import { extendCurrentSession, getCurrentSession } from '../user.js';
+import { getCurrentSession } from '../user.js';
 import { loadFeatures } from './features.js';
 import { loadLocale } from './locales.js';
 import * as push from './push.js';
 import * as pwa from './pwa.js';
-
-const day = 86400_000;
 
 export async function init() {
 	const session = await getCurrentSession().catch(() => null);
@@ -19,9 +17,6 @@ export async function init() {
 	if (session && feature('pwa')) void push.sync().catch(e => console.debug('Failed to sync push subscription:', errorText(e)));
 
 	await loadLocale().catch(() => {});
-
-	if (session && session.expires.getTime() < Date.now() + day)
-		void extendCurrentSession(session.userId).catch(() => console.debug('Failed to extend current session'));
 
 	if (feature('themes')) {
 		const theme = themeStyles[session?.user?.preferences?.theme || 'default'] || {};

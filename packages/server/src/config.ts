@@ -59,6 +59,18 @@ const schema = z.looseObject({
 			email: cfg.bool.default(true),
 		}),
 		rp_id: z.string().default('test.localhost'),
+		sessions: z.looseObject({
+			/** Extends sessions as they are used, so a session only ends after going unused for `max_idle` */
+			autoextend: z.looseObject({
+				enabled: cfg.bool.default(true),
+				/** The least a session is extended by, in days, so frequent use does not update it on every request */
+				interval: z.coerce.number().positive().default(1),
+				/** How long a session lasts after it was created or last extended, in days */
+				max_idle: z.coerce.number().positive().default(30),
+			}),
+			/** The longest a session can last after it was created, in days */
+			max_age: z.coerce.number().positive().optional(),
+		}),
 		secure_cookies: cfg.bool.default(true),
 		/** Whether only the `Authorization` header can be used to authenticate requests. */
 		header_only: cfg.bool.default(false),

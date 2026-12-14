@@ -6,6 +6,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { omit, type WithRequired } from 'utilium';
 import * as acl from './acl.js';
 import { audit } from './audit.js';
+import config from './config.js';
 import { database as db, userFromId, type Schema } from './db/index.js';
 import { error, getToken, withError } from './requests.js';
 
@@ -22,18 +23,27 @@ export interface SessionInternal extends Session {
 	token: string;
 }
 
-export const in30days = () => new Date(Date.now() + 2592000000);
+const day = 86_400_000;
 const in10minutes = () => new Date(Date.now() + 600000);
 
+/** When a non-elevated session created at `created` should expire if it is extended now */
+function sessionExpiry(created: Date): Date {
+	const { autoextend, max_age } = config.auth.sessions;
+	const idle = Date.now() + autoextend.max_idle * day;
+	if (!max_age) return new Date(idle);
+	return new Date(Math.min(idle, created.getTime() + max_age * day));
+}
+
 export async function createSession(userId: string, name: string | null, elevated: boolean = false) {
+	const created = new Date();
 	const session: SessionInternal = {
 		id: randomUUID(),
 		userId,
 		name,
 		token: randomBytes(64).toBase64({ alphabet: 'base64url', omitPadding: true }),
-		expires: elevated ? in10minutes() : in30days(),
+		expires: elevated ? in10minutes() : sessionExpiry(created),
 		elevated,
-		created: new Date(),
+		created,
 	};
 	await db.insertInto('sessions').values(session).execute();
 	await audit('new_session', userId, { id: session.id });
@@ -66,6 +76,22 @@ export async function getSession(sessionId: string): Promise<SessionInternal> {
 		.executeTakeFirstOrThrow();
 }
 
+/** Sessions extended while handling a request, whose cookies need to be refreshed */
+export const extendedSessions = new WeakMap<Request, SessionInternal>();
+
+/** Pushes back the expiry of a session that `request` is using. */
+export async function extendSession(request: Request, session: SessionInternal): Promise<void> {
+	const { autoextend } = config.auth.sessions;
+	if (session.elevated || !autoextend.enabled) return;
+
+	const expires = sessionExpiry(session.created);
+	if (expires.getTime() - session.expires.getTime() < autoextend.interval * day) return;
+
+	await db.updateTable('sessions').set({ expires }).where('id', '=', session.id).execute();
+	session.expires = expires;
+	extendedSessions.set(request, session);
+}
+
 /** Sessions of requests the server makes on a user's behalf, which have no token */
 const delegated = new WeakMap<Request, SessionAndUser>();
 
@@ -91,6 +117,8 @@ export async function requireSession(request: Request, sensitive: boolean = fals
 	const session = await getSessionAndUser(token).catch(withError('Invalid or expired session', 401));
 
 	if (session.user.isSuspended) error(403, 'User is suspended');
+
+	await extendSession(request, session);
 
 	return session;
 }

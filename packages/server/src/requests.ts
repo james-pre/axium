@@ -7,7 +7,7 @@ import { NoResultError } from 'kysely';
 import { pick } from 'utilium';
 import * as z from 'zod';
 import { audit } from './audit.js';
-import { createSession } from './auth.js';
+import { createSession, extendedSessions } from './auth.js';
 import { config } from './config.js';
 import type { ServerRoute } from './routes.js';
 
@@ -149,9 +149,12 @@ export async function createSessionData(
 
 	const response = json({ userId, token: elevated ? '[[redacted:elevated]]' : token }, { status: 201 });
 
-	if (noCookie) return response;
+	if (!noCookie) response.headers.set('Set-Cookie', sessionCookie(token, expires, elevated));
+	return response;
+}
 
-	const cookies = stringifySetCookie({
+export function sessionCookie(token: string, expires: Date, elevated: boolean): string {
+	return stringifySetCookie({
 		name: elevated ? 'elevated_token' : 'session_token',
 		value: token,
 		httpOnly: true,
@@ -160,9 +163,6 @@ export async function createSessionData(
 		secure: config.auth.secure_cookies,
 		sameSite: 'lax',
 	});
-
-	response.headers.set('Set-Cookie', cookies);
-	return response;
 }
 
 export function stripUser(user: UserInternal, includeProtected: boolean = false): User {
@@ -206,6 +206,11 @@ export async function handleAPIRequest(request: Request, params: Record<string, 
 	const result: void | object | Response = await route[method].call(route, request, params);
 	const response = result instanceof Response ? new Response(result.body, result) : json(result);
 	if (!response.headers.has('Cache-Control')) response.headers.set('Cache-Control', 'no-store');
+
+	const extended = extendedSessions.get(request);
+	if (extended && !response.headers.has('Set-Cookie') && !request.headers.has('Authorization'))
+		response.headers.set('Set-Cookie', sessionCookie(extended.token, extended.expires, false));
+
 	if (warnings.length) response.headers.set(warningsHeader, encodeWarnings(warnings));
 	return response;
 }

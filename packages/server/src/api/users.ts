@@ -14,15 +14,13 @@ import {
 	getPasskeysByUserId,
 	getSessions,
 	getUser,
-	in30days,
 	requireSession,
 	useVerification,
 } from '../auth.js';
 import { config } from '../config.js';
 import { database as db } from '../db/index.js';
-import { createSessionData, error, json, parseBody, stripUser, withError } from '../requests.js';
+import { createSessionData, error, parseBody, stripUser, withError } from '../requests.js';
 import { addRoute } from '../routes.js';
-import { stringifySetCookie } from 'cookie';
 
 interface UserAuth {
 	data: string;
@@ -148,7 +146,6 @@ const userVerificationNeeded = {
 	login: 'preferred',
 	action: 'required',
 	client_login: 'preferred',
-	extend_session: 'discouraged',
 } satisfies Record<UserAuthOptions['type'], 'required' | 'preferred' | 'discouraged'>;
 
 addRoute({
@@ -168,8 +165,6 @@ addRoute({
 		const passkeys = await getPasskeysByUserId(userId);
 
 		if (!passkeys) error(409, 'No passkeys exists for this user');
-
-		if (type == 'extend_session') await requireSession(request).catch(withError('Must have an existing session to extend', 404));
 
 		const options = await webauthn.generateAuthenticationOptions({
 			rpID: config.auth.rp_id,
@@ -216,32 +211,6 @@ addRoute({
 					error(403, 'You can not authorize sensitive actions with a newly created passkey');
 
 				return await createSessionData(userId, request, { elevated: true });
-			case 'extend_session': {
-				const session = await requireSession(request);
-
-				const expires = in30days();
-
-				await db
-					.updateTable('sessions')
-					.set({ expires })
-					.where('id', '=', session.id)
-					.execute()
-					.catch(withError('Failed to update session', 500));
-
-				const cookies = stringifySetCookie({
-					name: 'session_token',
-					value: session.token,
-					httpOnly: true,
-					path: '/',
-					expires,
-					secure: config.auth.secure_cookies,
-					sameSite: 'lax',
-				});
-
-				const response = json({ userId, token: session.token });
-				response.headers.set('Set-Cookie', cookies);
-				return response;
-			}
 		}
 	},
 });

@@ -2,7 +2,7 @@ import { SessionUpdate } from '@axium/core';
 import type { AsyncResult } from '@axium/core/api';
 import { omit } from 'utilium';
 import { audit } from '../audit.js';
-import { getSessionAndUser, setTimeZone, type SessionAndUser } from '../auth.js';
+import { extendSession, getSessionAndUser, setTimeZone, type SessionAndUser } from '../auth.js';
 import { database as db } from '../db/index.js';
 import { error, getToken, parseBody, stripUser, withError } from '../requests.js';
 import { addRoute } from '../routes.js';
@@ -11,7 +11,9 @@ async function currentSession(request: Request): Promise<SessionAndUser> {
 	const token = getToken(request);
 	if (!token) error(401, 'Missing token');
 
-	return await getSessionAndUser(token).catch(withError('Invalid session', 400));
+	const session = await getSessionAndUser(token).catch(withError('Invalid session', 400));
+	await extendSession(request, session);
+	return session;
 }
 
 function toResult(session: SessionAndUser) {

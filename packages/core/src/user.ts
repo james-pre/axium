@@ -92,7 +92,7 @@ export const UserRegistration = z.object({
 });
 
 export const UserAuthOptions = z.object({
-	type: z.literal(['login', 'action', 'client_login', 'extend_session']),
+	type: z.literal(['login', 'action', 'client_login']),
 	client: z.string().max(200).optional(),
 });
 
