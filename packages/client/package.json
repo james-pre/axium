@@ -35,6 +35,7 @@
 		".": "./dist/index.js",
 		"./web": "./dist/web/index.js",
 		"./*": "./dist/*.js",
+		"./theme.css": "./assets/theme.css",
 		"./components": "./lib/index.js",
 		"./components/*": "./lib/*.svelte",
 		"./toast": "./lib/toast.js",
