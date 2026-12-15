@@ -244,14 +244,14 @@
 	</div>
 {:else if schema.type == 'readonly'}
 	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.innerType} readonly />
-{:else if schema.type == 'default'}
+{:else if schema.type == 'default' || schema.type == 'prefault'}
 	<ZodInput
 		bind:rootValue
 		{...props}
 		{localeInfo}
 		label={labelText}
 		schema={schema.def.innerType}
-		defaultValue={schema.def.defaultValue}
+		defaultValue={schema.parse(undefined)}
 	/>
 {:else if schema.type == 'nullable' || schema.type == 'optional'}
 	<!-- defaults are handled differently -->

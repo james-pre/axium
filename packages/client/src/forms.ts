@@ -12,6 +12,7 @@ function inner(schema: ZodPref): ZodPref | undefined {
 	switch (schema.type) {
 		case 'readonly':
 		case 'default':
+		case 'prefault':
 		case 'nullable':
 		case 'optional':
 		case 'nonoptional':

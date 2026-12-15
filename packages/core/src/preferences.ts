@@ -4,7 +4,7 @@ import { TimeZoneChoice } from './time.js';
 import * as z from 'zod';
 
 /** @internal Used so we can narrow using `type` and get access to type-specific properties (e.g. `ZodNumber.minValue`) */
-export type ZodPref = Exclude<ZodSerializable, z.ZodPrefault>;
+export type ZodPref = ZodSerializable;
 
 const themes = ['default', 'light', 'forest', 'midnight', 'beach', 'cherry', 'volcano'] as const;
 
