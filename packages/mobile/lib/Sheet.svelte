@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { animationsEnabled } from '@axium/mobile/ui';
+	import { animationsEnabled, modalWindow } from '@axium/mobile/ui';
 	import { CoreTypes, Screen, type EventData, type View } from '@nativescript/core';
 	import type { Snippet } from 'svelte';
 
@@ -12,14 +12,10 @@
 		keyboard?: boolean;
 	} = $props();
 
-	interface ModalView extends View {
-		_dialogFragment?: { getDialog(): android.app.Dialog | null };
-	}
-
 	/** Turns the modal's dialog window into a full-width sheet at the bottom of the screen that slides away when closed. */
 	function setup(event: EventData): void {
-		const view = event.object as ModalView;
-		const window = view._dialogFragment?.getDialog()?.getWindow();
+		const view = event.object as View;
+		const window = modalWindow(view);
 		if (window) {
 			window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
 			window.setGravity(android.view.Gravity.BOTTOM);

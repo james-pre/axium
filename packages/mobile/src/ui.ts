@@ -1,6 +1,6 @@
 import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
-import { Utils } from '@nativescript/core';
+import { Utils, type View } from '@nativescript/core';
 import Confirm from '../lib/Confirm.svelte';
 import Menu from '../lib/Menu.svelte';
 import Prompt from '../lib/Prompt.svelte';
@@ -56,6 +56,15 @@ export async function confirmAction(message: string, confirmText: string): Promi
 		fullscreen: false,
 	});
 	return !!confirmed;
+}
+
+interface ModalView extends View {
+	_dialogFragment?: { getDialog(): android.app.Dialog | null };
+}
+
+/** The window of the dialog that shows a modal page, given the page's root view */
+export function modalWindow(view: View): android.view.Window | undefined {
+	return (view as ModalView)._dialogFragment?.getDialog()?.getWindow() ?? undefined;
 }
 
 /** Whether the user has system animations turned on */

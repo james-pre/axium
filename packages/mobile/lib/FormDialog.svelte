@@ -3,6 +3,7 @@
 	import * as locales from '@james-pre/locales';
 	import { text } from '@james-pre/locales';
 	import { closeModal } from '@nativescript-community/svelte-native';
+	import Dialog from './Dialog.svelte';
 	import ZodForm from './ZodForm.svelte';
 
 	const {
@@ -32,7 +33,7 @@
 	}
 </script>
 
-<stackLayout class="FormDialog dialog" verticalAlignment="top">
+<Dialog>
 	<label class="title" text={title} textWrap={true} />
 	<ZodForm bind:rootValue={value} {schema} {localeInfo} updateValue={() => (error = null)} />
 	{#if error}
@@ -42,7 +43,7 @@
 		<button col="1" class="secondary" text={text('generic.cancel')} ontap={() => closeModal(undefined)} />
 		<button col="2" text={submitText} ontap={submit} />
 	</gridLayout>
-</stackLayout>
+</Dialog>
 
 <style>
 	.title {
