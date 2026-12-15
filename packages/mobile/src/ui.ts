@@ -26,7 +26,10 @@ export async function attempt(action: () => unknown): Promise<void> {
 	}
 }
 
-export type PromptOptions = Pick<svelteNative.JSX.IntrinsicElements['textField'], 'keyboardType' | 'autocapitalizationType' | 'autocorrect'>;
+export type PromptOptions = Pick<
+	svelteNative.JSX.IntrinsicElements['textField'],
+	'keyboardType' | 'autocapitalizationType' | 'autocorrect'
+>;
 
 /** Asks the user for text in a sheet, resolving with `null` if they cancel. */
 export async function promptText(
