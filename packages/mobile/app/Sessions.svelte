@@ -10,7 +10,7 @@
 
 	const { userId, current, initial, onended }: { userId: string; current: string; initial: Session[]; onended(): void } = $props();
 
-	let sessions = $state.raw(initial);
+	let sessions = $derived(initial);
 
 	function sessionName(session: Session): string {
 		return session.name || `${session.id.slice(0, 4)}...${session.id.slice(-4)}`;

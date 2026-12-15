@@ -38,6 +38,7 @@
 		loaded = $state.raw<Loaded | null>(null),
 		error = $state<string | null>(null),
 		offline = $state(false),
+		refreshing = $state(false),
 		pictureVersion = $state(0);
 
 	async function load(): Promise<void> {
@@ -72,6 +73,12 @@
 
 	void load();
 
+	async function refresh(): Promise<void> {
+		refreshing = true;
+		await load();
+		refreshing = false;
+	}
+
 	async function update(changes: Partial<User>, message?: string): Promise<void> {
 		user = await fetchAPI('PATCH', 'users/:id', changes, user!.id);
 		await syncAccount(user);
@@ -79,12 +86,15 @@
 	}
 
 	async function editName(): Promise<void> {
-		const name = await promptText(text('page.account.edit_name'), user!.name);
+		const name = await promptText(text('page.account.edit_name'), user!.name, undefined, { autocapitalizationType: 'words' });
 		if (name && name != user!.name) await update({ name });
 	}
 
 	async function editUsername(): Promise<void> {
-		const username = await promptText(text('page.account.edit_username'), user!.username);
+		const username = await promptText(text('page.account.edit_username'), user!.username, undefined, {
+			autocapitalizationType: 'none',
+			autocorrect: false,
+		});
 		if (username && username != user!.username) await update({ username }, text('page.account.toast_username_updated'));
 	}
 
@@ -147,63 +157,65 @@
 {:else if !user}
 	<activityIndicator busy={true} marginTop={48} />
 {:else}
-	<scrollView>
-		<stackLayout class="account">
-			{#if offline}
-				<gridLayout columns="auto, *" class="offline" ontap={load}>
-					<Icon col="0" icon={cloudSlash} size={20} class="subtle" verticalAlignment="middle" />
-					<label col="1" class="subtle" text={text('mobile.account.offline')} textWrap={true} />
-				</gridLayout>
-			{/if}
-
-			<stackLayout class="profile" ontap={() => !offline && attempt(changePicture)}>
-				<UserPicture {user} size={96} version={pictureVersion} horizontalAlignment="center" />
-				<label class="title greeting" text={text('page.account.greeting', { name: user.name })} textWrap={true} />
-			</stackLayout>
-
-			<label class="heading" text={text('page.account.personal_info')} />
-			<stackLayout class="card">
-				{@render item(text('generic.user_display_name'), user.name, pen, offline ? null : editName)}
-				{@render item(text('generic.username'), user.username, pen, offline ? null : editUsername)}
-				{@render item(text('page.account.user_id'), user.id, copy, copyId)}
-			</stackLayout>
-
-			<label class="heading" text={text('page.account.preferences')} />
-			<stackLayout class="card">
-				<ZodForm
-					bind:rootValue={user.preferences}
-					schema={Preferences}
-					sort
-					readonly={offline}
-					updateValue={(preferences: Preferences) => attempt(() => update({ preferences }))}
-				/>
-			</stackLayout>
-
-			<label class="heading" text={text('mobile.push.heading')} />
-			<Notifications />
-
-			{#if loaded}
-				<label class="heading" text={text('page.account.passkeys.title')} />
-				<Passkeys userId={user.id} initial={loaded.passkeys} />
-
-				{#if loaded.auth.recovery.enabled && (loaded.auth.recovery.email || user.email)}
-					<label class="heading" text={text('generic.recovery')} />
-					<Recovery bind:user recovery={loaded.auth.recovery} />
+	<pullToRefresh {refreshing} onrefresh={refresh}>
+		<scrollView>
+			<stackLayout class="account">
+				{#if offline}
+					<gridLayout columns="auto, *" class="offline" ontap={load}>
+						<Icon col="0" icon={cloudSlash} size={20} class="subtle" verticalAlignment="middle" />
+						<label col="1" class="subtle" text={text('mobile.account.offline')} textWrap={true} />
+					</gridLayout>
 				{/if}
 
-				<label class="heading" text={text('page.account.sessions')} />
-				<Sessions userId={user.id} current={loaded.session.id} initial={loaded.sessions} {onended} />
-			{/if}
+				<stackLayout class="profile" ontap={() => !offline && attempt(changePicture)}>
+					<UserPicture {user} size={96} version={pictureVersion} horizontalAlignment="center" />
+					<label class="title greeting" text={text('page.account.greeting', { name: user.name })} textWrap={true} />
+				</stackLayout>
 
-			<label class="heading" text={text('mobile.home.apps')} />
-			<Apps />
+				<label class="heading" text={text('page.account.personal_info')} />
+				<stackLayout class="card">
+					{@render item(text('generic.user_display_name'), user.name, pen, offline ? null : editName)}
+					{@render item(text('generic.username'), user.username, pen, offline ? null : editUsername)}
+					{@render item(text('page.account.user_id'), user.id, copy, copyId)}
+				</stackLayout>
 
-			<button class="danger" text={text('mobile.home.sign_out')} ontap={() => attempt(onSignOut)} />
-			{#if loaded}
-				<button class="danger" text={text('page.account.delete_account')} ontap={() => attempt(deleteAccount)} />
-			{/if}
-		</stackLayout>
-	</scrollView>
+				<label class="heading" text={text('page.account.preferences')} />
+				<stackLayout class="card">
+					<ZodForm
+						bind:rootValue={user.preferences}
+						schema={Preferences}
+						sort
+						readonly={offline}
+						updateValue={(preferences: Preferences) => attempt(() => update({ preferences }))}
+					/>
+				</stackLayout>
+
+				<label class="heading" text={text('mobile.push.heading')} />
+				<Notifications />
+
+				{#if loaded}
+					<label class="heading" text={text('page.account.passkeys.title')} />
+					<Passkeys userId={user.id} initial={loaded.passkeys} />
+
+					{#if loaded.auth.recovery.enabled && (loaded.auth.recovery.email || user.email)}
+						<label class="heading" text={text('generic.recovery')} />
+						<Recovery bind:user recovery={loaded.auth.recovery} />
+					{/if}
+
+					<label class="heading" text={text('page.account.sessions')} />
+					<Sessions userId={user.id} current={loaded.session.id} initial={loaded.sessions} {onended} />
+				{/if}
+
+				<label class="heading" text={text('mobile.home.apps')} />
+				<Apps />
+
+				<button class="danger" text={text('mobile.home.sign_out')} ontap={() => attempt(onSignOut)} />
+				{#if loaded}
+					<button class="danger" text={text('page.account.delete_account')} ontap={() => attempt(deleteAccount)} />
+				{/if}
+			</stackLayout>
+		</scrollView>
+	</pullToRefresh>
 {/if}
 
 <style>

@@ -15,7 +15,7 @@
 	}
 
 	async function edit(): Promise<void> {
-		const email = await promptText(text('page.account.edit_email'), user.email ?? '');
+		const email = await promptText(text('page.account.edit_email'), user.email ?? '', undefined, { keyboardType: 'email', autocapitalizationType: 'none', autocorrect: false });
 		if (email && email != user.email) await setEmail(email.trim());
 	}
 

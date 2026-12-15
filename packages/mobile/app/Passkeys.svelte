@@ -15,7 +15,7 @@
 
 	const { userId, initial }: { userId: string; initial: Passkey[] } = $props();
 
-	let passkeys = $state.raw(initial);
+	let passkeys = $derived(initial);
 
 	function replace(updated: Passkey): void {
 		passkeys = passkeys.map(passkey => (passkey.id == updated.id ? updated : passkey));
