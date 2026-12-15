@@ -4,7 +4,7 @@ export default {
 	id: 'app.axium',
 	main: 'app/app.ts',
 	appPath: 'app',
-	appResourcesPath: 'App_Resources',
+	appResourcesPath: 'native',
 	bundler: 'vite',
 	bundlerConfigPath: 'vite.config.ts',
 	cli: {
