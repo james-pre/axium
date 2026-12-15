@@ -81,7 +81,11 @@ export async function deliver(
 }
 
 function serialize(message: Pick<Selectable<Schema['push_messages']>, 'id' | 'registrationId' | 'data'>): PushMessage {
-	return { id: message.id, registrationId: message.registrationId, data: message.data.toBase64({ alphabet: 'base64url', omitPadding: true }) };
+	return {
+		id: message.id,
+		registrationId: message.registrationId,
+		data: message.data.toBase64({ alphabet: 'base64url', omitPadding: true }),
+	};
 }
 
 function line(value: object): Uint8Array {

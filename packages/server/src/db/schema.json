@@ -237,7 +237,52 @@
 				"jobs_kind_state": { "on": "jobs", "columns": ["kind", "state", "runAt"] },
 				"jobs_userId": { "on": "jobs", "columns": ["userId"] }
 			}
+		},
+		{
+			"delta": true,
+			"add_tables": {
+				"push_registrations": {
+					"columns": {
+						"id": { "type": "text", "required": true, "primary": true },
+						"sessionId": { "type": "uuid", "required": true, "references": "sessions.id", "onDelete": "cascade" },
+						"application": { "type": "text", "required": true },
+						"createdAt": { "type": "timestamptz", "required": true, "default": "now()" }
+					}
+				},
+				"push_messages": {
+					"columns": {
+						"id": { "type": "uuid", "required": true, "primary": true, "default": "gen_random_uuid()" },
+						"registrationId": {
+							"type": "text",
+							"required": true,
+							"references": "push_registrations.id",
+							"onDelete": "cascade"
+						},
+						"data": { "type": "bytea", "required": true },
+						"topic": { "type": "text" },
+						"expires": { "type": "timestamptz", "required": true },
+						"createdAt": { "type": "timestamptz", "required": true, "default": "now()" }
+					},
+					"constraints": {
+						"unique_push_topic": { "type": "unique", "on": ["registrationId", "topic"] }
+					}
+				}
+			},
+			"add_indexes": {
+				"push_registrations_sessionId": { "on": "push_registrations", "columns": ["sessionId"] },
+				"push_messages_registrationId": { "on": "push_messages", "columns": ["registrationId"] }
+			}
 		}
 	],
-	"wipe": ["users", "verifications", "passkeys", "sessions", "audit_log", "push_subscriptions", "jobs"]
+	"wipe": [
+		"users",
+		"verifications",
+		"passkeys",
+		"sessions",
+		"audit_log",
+		"push_subscriptions",
+		"jobs",
+		"push_registrations",
+		"push_messages"
+	]
 }
