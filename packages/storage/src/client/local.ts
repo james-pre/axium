@@ -1,16 +1,17 @@
 import * as sync from '@axium/client/cli/sync';
+import { schemas } from '@axium/client/sync';
 import * as io from 'ioium/node';
 import { ENOENT, ENOTDIR } from 'node:constants';
 import { parse, resolve } from 'node:path';
 import { StorageItemMetadata } from '../common.js';
 
-declare module '@axium/client/cli/sync' {
+declare module '@axium/client/sync' {
 	interface $Objects {
 		storage: StorageItemMetadata;
 	}
 }
 
-sync.schemas.set('storage', StorageItemMetadata);
+schemas.set('storage', StorageItemMetadata);
 
 export let remotePWD = '/';
 
