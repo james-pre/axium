@@ -172,6 +172,13 @@ function withDefaults(options: DateTimeFormatOptions, required: 'any' | 'date' |
 	return result;
 }
 
+/** The locale's `hc` extension, or else the 12 or 24-hour time the user chose in Android's settings */
+function defaultHourCycle(locale: ULocale): keyof typeof hourCycleSymbols {
+	const localeHourCycle = locale.getUnicodeLocaleType('hc');
+	if (localeHourCycle && localeHourCycle in hourCycleSymbols) return localeHourCycle as keyof typeof hourCycleSymbols;
+	return android.text.format.DateFormat.is24HourFormat(com.tns.NativeScriptApplication.getInstance()) ? 'h23' : 'h12';
+}
+
 function hourSymbol(options: DateTimeFormatOptions): string {
 	if (options.hourCycle)
 		return hourCycleSymbols[option(options, 'hourCycle', Object.keys(hourCycleSymbols) as (keyof typeof hourCycleSymbols)[])!];
@@ -284,9 +291,7 @@ class DateTimeFormat {
 		this.#calendar = option(options, 'calendar', calendars) ?? 'gregory';
 		this.#timeZone = resolveTimeZone(options.timeZone);
 
-		const localeHourCycle = this.#locale.getUnicodeLocaleType('hc');
-		if (options.hourCycle === undefined && options.hour12 === undefined && localeHourCycle && localeHourCycle in hourCycleSymbols)
-			options.hourCycle = localeHourCycle as keyof typeof hourCycleSymbols;
+		if (options.hourCycle === undefined && options.hour12 === undefined) options.hourCycle = defaultHourCycle(this.#locale);
 
 		this.#options = withDefaults(options, required, defaults);
 		this.#format = createIcuFormat(
