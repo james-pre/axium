@@ -26,7 +26,10 @@
 			window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
 			window.getDecorView().setPadding(0, 0, 0, 0);
 			window.setWindowAnimations(android.R.style.Animation_InputMethod);
-			if (keyboard) window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+			if (keyboard) {
+				const { SOFT_INPUT_ADJUST_RESIZE, SOFT_INPUT_STATE_ALWAYS_VISIBLE } = android.view.WindowManager.LayoutParams;
+				window.setSoftInputMode(SOFT_INPUT_STATE_ALWAYS_VISIBLE | SOFT_INPUT_ADJUST_RESIZE);
+			}
 		}
 
 		if (!animationsEnabled()) return;
