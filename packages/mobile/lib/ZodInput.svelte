@@ -56,20 +56,19 @@
 
 	let value = $state<any>(getByString(rootValue, path));
 
+	const textOf = (current: unknown): string => (current === undefined || current === null ? '' : String(current));
+
+	let draft = $state(textOf(value));
+
 	let lastRoot = rootValue;
 	$effect(() => {
 		if (rootValue === lastRoot) return;
 		lastRoot = rootValue;
 		value = getByString(rootValue, path);
+		draft = textOf(value);
 	});
 
 	let error = $state<string | null>(null);
-
-	/** Text being edited in a text field, committed when the field loses focus */
-	let draft = $state('');
-	$effect(() => {
-		draft = value === undefined || value === null ? '' : String(value);
-	});
 
 	const field: Field = { schema, path, optional, empty, defaultValue };
 
@@ -84,12 +83,14 @@
 		onchange();
 	}
 
-	function commitDraft(): void {
-		if (draft === '') return set('');
-		if (schema.type == 'number') return set(Number(draft));
-		if (schema.type != 'bigint') return set(draft);
+	function changeText(text: string): void {
+		draft = text;
+		if (text === textOf(value)) return;
+		if (text === '') return set('');
+		if (schema.type == 'number') return set(Number(text));
+		if (schema.type != 'bigint') return set(text);
 		try {
-			set(BigInt(draft));
+			set(BigInt(text));
 		} catch (thrown) {
 			error = errorMessage(thrown);
 		}
@@ -238,11 +239,11 @@
 	<stackLayout class="ZodInput">
 		{@render fieldLabel()}
 		<textView
-			bind:text={draft}
+			text={draft}
 			hint={placeholder ?? ''}
 			editable={!readonly}
 			maxLength={schema.maxLength ?? undefined}
-			onblur={commitDraft}
+			ontextChange={event => changeText(event.value)}
 			class={error ? 'invalid' : ''}
 		/>
 		{@render fieldError()}
@@ -251,15 +252,14 @@
 	<stackLayout class="ZodInput">
 		{@render fieldLabel()}
 		<textField
-			bind:text={draft}
+			text={draft}
 			hint={placeholder ?? (defaultValue !== undefined ? String(defaultValue) : '')}
 			keyboardType={keyboard}
 			autocapitalizationType={keyboard ? 'none' : undefined}
 			editable={!readonly}
 			maxLength={schema.type == 'string' ? (schema.maxLength ?? undefined) : undefined}
 			returnKeyType="done"
-			onblur={commitDraft}
-			onreturnPress={commitDraft}
+			ontextChange={event => changeText(event.value)}
 			class={error ? 'invalid' : ''}
 		/>
 		{@render fieldError()}
@@ -358,8 +358,7 @@
 						text={parts[i]}
 						editable={!readonly}
 						minWidth={80}
-						onblur={event => setTemplatePart(schema.def.parts, i, event.object.text)}
-						onreturnPress={event => setTemplatePart(schema.def.parts, i, event.object.text)}
+						ontextChange={event => setTemplatePart(schema.def.parts, i, event.value)}
 						marginRight={4}
 					/>
 				{/if}
