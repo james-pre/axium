@@ -44,14 +44,15 @@ export function connect(opts?: ConnectOptions): Promise<Socket> {
 	if (token) extraHeaders.Authorization = 'Bearer ' + token;
 	if (userAgent) extraHeaders['User-Agent'] = userAgent;
 
-	socket = socketIO(origin, { ...opts, extraHeaders });
-	for (const [event, listener] of listeners) socket.on(event, listener);
+	const current: Socket = socketIO(origin, { ...opts, extraHeaders });
+	socket = current;
+	for (const [event, listener] of listeners) current.on(event, listener);
 
 	const { promise, resolve, reject } = Promise.withResolvers<Socket>();
 
-	socket.on('connect', () => {
-		io.debug('socket: Connected as ' + socket!.id);
-		resolve(socket!);
+	current.on('connect', () => {
+		io.debug('socket: Connected as ' + current.id);
+		resolve(current);
 		for (const listener of connectListeners) {
 			try {
 				listener();
@@ -61,10 +62,16 @@ export function connect(opts?: ConnectOptions): Promise<Socket> {
 		}
 	});
 
-	socket.on('connect_error', err => {
-		if (!socket!.active) socket = null;
+	current.on('connect_error', err => {
+		if (!current.active && socket == current) socket = null;
 		reject(err);
 	});
 
 	return promise;
+}
+
+/** Closes the connection to the server, so the next `connect` opens a new one. */
+export function disconnect(): void {
+	socket?.disconnect();
+	socket = null;
 }

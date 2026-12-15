@@ -1,4 +1,3 @@
-import type { SyncDiff } from '@axium/core';
 import { Session, SyncState, User } from '@axium/core';
 import * as io from 'ioium/node';
 import { existsSync, mkdirSync, statSync, unlinkSync } from 'node:fs';
@@ -7,8 +6,8 @@ import { dirname, join, resolve } from 'node:path/posix';
 import * as z from 'zod';
 import type Cache from '../cache.js';
 import { CacheData } from '../cache.js';
-import { fetchAPI, NetworkError } from '../requests.js';
-import { applyDiff, onSync } from '../sync.js';
+import { NetworkError } from '../requests.js';
+import { applyToState, isCurrent, onSync, pull } from '../sync.js';
 import { apiUserCache, getCurrentSession } from '../user.js';
 
 export const dir = join(process.env.XDG_CACHE_HOME || join(homedir(), '.cache'), 'axium');
@@ -106,33 +105,16 @@ export const meta = useAt({
 	isValid: meta => meta.fetched + _dayMs > Date.now(),
 });
 
-function applySyncDiff(state: SyncState, diff: SyncDiff): SyncState {
-	applyDiff(state.objects, diff);
-	if (diff.index > state.index) state.index = diff.index;
-	return state;
-}
-
 export const sync = useAt({
 	path: 'sync.json',
 	schema: SyncState,
-	async update(state) {
-		if (!state) return await fetchAPI('GET', 'sync/init');
-
-		const diff = await fetchAPI('GET', 'sync', { since: state.index });
-
-		if (diff.index < state.index) return await fetchAPI('GET', 'sync/init');
-
-		return applySyncDiff(state, diff);
-	},
-	async isValid({ index }) {
-		const md = await fetchAPI('GET', 'sync/metadata');
-		return md.index == index;
-	},
+	update: state => pull(state),
+	isValid: isCurrent,
 });
 
 onSync(diff => {
 	if (!sync.data) return;
-	applySyncDiff(sync.data, diff);
+	applyToState(sync.data, diff);
 	sync.save();
 });
 
