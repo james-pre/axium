@@ -12,6 +12,7 @@ import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import * as z from 'zod';
 import type schema from '../db.json';
 import { TaskInit, TaskListInit, TaskListUpdate, type Task } from './common.js';
+import * as reminders from './reminders.js';
 
 declare module '@axium/server/database' {
 	export interface Schema extends FromSchemaFile<typeof schema> {}
@@ -84,15 +85,16 @@ addRoute({
 
 		const { fromACL } = await authRequestForItem(request, 'task_lists', listId, { edit: true });
 
-		return Object.assign(
-			await database
-				.insertInto('tasks')
-				.values({ summary: '', ...init, listId })
-				.returningAll()
-				.executeTakeFirstOrThrow()
-				.catch(withError('Could not update task list')),
-			{ isShared: fromACL }
-		);
+		const task = await database
+			.insertInto('tasks')
+			.values({ summary: '', ...init, listId })
+			.returningAll()
+			.executeTakeFirstOrThrow()
+			.catch(withError('Could not update task list'));
+
+		await reminders.update(task);
+
+		return Object.assign(task, { isShared: fromACL });
 	},
 	async PATCH(request, { id }): AsyncResult<'PATCH', 'task_lists/:id'> {
 		const init = await parseBody(request, TaskListInit);
@@ -116,14 +118,17 @@ addRoute({
 		await authRequestForItem(request, 'task_lists', id, { edit: true });
 
 		switch (body.action) {
-			case 'mark_all_pending':
-				await database
+			case 'mark_all_pending': {
+				const tasks = await database
 					.updateTable('tasks')
 					.set('completed', false)
 					.where('listId', '=', id)
-					.executeTakeFirstOrThrow()
+					.returningAll()
+					.execute()
 					.catch(withError('Could not update task list'));
+				for (const task of tasks) await reminders.update(task);
 				break;
+			}
 			case 'delete_completed':
 				await database
 					.deleteFrom('tasks')
@@ -166,13 +171,17 @@ addRoute({
 
 		await authRequestForItem(request, 'task_lists', task.listId, { edit: true });
 
-		return await database
+		const updated = await database
 			.updateTable('tasks')
 			.set(init)
 			.where('id', '=', id)
 			.returningAll()
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not update task'));
+
+		await reminders.update(updated);
+
+		return updated;
 	},
 	async DELETE(request, { id }): AsyncResult<'DELETE', 'tasks/:id'> {
 		const task = await database
@@ -184,11 +193,15 @@ addRoute({
 
 		await authRequestForItem(request, 'task_lists', task.listId, { manage: true });
 
-		return await database
+		const deleted = await database
 			.deleteFrom('tasks')
 			.where('id', '=', id)
 			.returningAll()
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not delete task'));
+
+		await reminders.cancel(id);
+
+		return deleted;
 	},
 });

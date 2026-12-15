@@ -27,11 +27,31 @@
 		"toast_list_deleted": "Task list deleted",
 		"toast_delete_completed": "Removed completed tasks",
 		"preferences": {
-			"show_completed_subtasks": "Show completed subtasks"
+			"show_completed_subtasks": "Show completed subtasks",
+			"reminders": "Remind me when tasks are due",
+			"reminder_time": "Reminder time for tasks due on a day",
+			"shared_reminders": "Remind me of tasks in shared lists"
 		},
 		"show_completed_subtasks": {
 			"inline": "Inline with pending",
 			"mirror": "In completed section"
+		},
+		"due": {
+			"today": "Today",
+			"tomorrow": "Tomorrow",
+			"yesterday": "Yesterday",
+			"set": "Set due date",
+			"clear": "Remove due date",
+			"date": "Date",
+			"time": "Time",
+			"all_day": "All day",
+			"overdue": "Overdue",
+			"time_hint": "(optional)"
+		},
+		"reminder": {
+			"due_now": "Due now",
+			"due_today": "Due today",
+			"in_list": "In {list}"
 		}
 	},
 	"permission": {

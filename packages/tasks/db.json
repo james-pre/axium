@@ -102,6 +102,19 @@
 				}
 			},
 			"scripts": [{ "when": "before", "path": "db-scripts/add_task_list_sync_event.sql" }]
+		},
+		{
+			"delta": true,
+			"alter_tables": {
+				"tasks": {
+					"add_columns": {
+						"dueAllDay": { "type": "boolean", "required": true, "default": true }
+					}
+				}
+			},
+			"add_indexes": {
+				"tasks_due": { "on": "tasks", "columns": ["due"] }
+			}
 		}
 	],
 	"wipe": ["task_lists", "tasks"]

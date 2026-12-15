@@ -46,6 +46,7 @@
 		"utilium": "^3.0.0"
 	},
 	"dependencies": {
+		"@james-pre/zod-temporal": "^1.1.0",
 		"zod": "^4.0.5"
 	},
 	"axium": {

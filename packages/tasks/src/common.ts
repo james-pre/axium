@@ -1,5 +1,8 @@
 import { $API, AccessControl, appPreferences } from '@axium/core';
+import type { PushNotification } from '@axium/core/notifications';
+import * as zt from '@james-pre/zod-temporal';
 import * as locales from '@james-pre/locales';
+import { text } from '@james-pre/locales';
 import * as z from 'zod';
 
 export const TaskInit = z.object({
@@ -8,13 +11,17 @@ export const TaskInit = z.object({
 	listId: z.uuid(),
 	parentId: z.uuid().nullish(),
 	completed: z.boolean().optional(),
+	/** When the task is due; all-day due dates are midnight UTC on that day */
 	due: z.coerce.date().nullish(),
+	/** Whether the task is due on a day rather than at a time */
+	dueAllDay: z.boolean().optional(),
 });
 export type TaskInit = z.infer<typeof TaskInit>;
 
 export const Task = TaskInit.extend({
 	id: z.uuid(),
 	created: z.coerce.date(),
+	dueAllDay: z.boolean(),
 });
 
 export interface Task extends z.infer<typeof Task> {}
@@ -89,8 +96,15 @@ export const TasksPreferences = z
 			.literal(['inline', 'mirror'])
 			.default('inline')
 			.register(locales.zod, { prefix: 'tasks.show_completed_subtasks' }),
+		/** Whether to get push notifications when tasks are due */
+		reminders: z.boolean().default(true),
+		/** When to be reminded of tasks due on a day, in the home time zone */
+		reminder_time: zt.plainTime().prefault('09:00'),
+		/** Whether to also be reminded of tasks in lists shared with you */
+		shared_reminders: z.boolean().default(false),
 	})
 	.register(locales.zod, { prefix: 'tasks.preferences' });
+export interface TasksPreferences extends z.infer<typeof TasksPreferences> {}
 
 appPreferences.set('tasks', TasksPreferences);
 
@@ -126,3 +140,86 @@ declare module '@axium/core/api' {
 }
 
 Object.assign($API, TasksAPI);
+
+/** The due date stored for a task due on `date` */
+export function allDayDue(date: Temporal.PlainDate): Date {
+	return new Date(date.toZonedDateTime('UTC').epochMilliseconds);
+}
+
+/** The day a task is due, in `timeZone` for tasks due at a time */
+export function dueDate(task: Pick<Task, 'due' | 'dueAllDay'>, timeZone: string): Temporal.PlainDate | null {
+	if (!task.due) return null;
+	return task.due
+		.toTemporalInstant()
+		.toZonedDateTimeISO(task.dueAllDay ? 'UTC' : timeZone)
+		.toPlainDate();
+}
+
+export function isOverdue(task: Pick<Task, 'due' | 'dueAllDay' | 'completed'>, timeZone: string): boolean {
+	if (!task.due || task.completed) return false;
+	if (!task.dueAllDay) return task.due.getTime() < Date.now();
+	return Temporal.PlainDate.compare(dueDate(task, timeZone)!, Temporal.Now.plainDateISO(timeZone)) < 0;
+}
+
+/** When a task is due, relative to today where that is shorter, e.g. "Today", "Tomorrow, 3:00 PM" or "Mon, Dec 21" */
+export function formatDue(task: Pick<Task, 'due' | 'dueAllDay'>, timeZone: string): string {
+	const date = dueDate(task, timeZone);
+	if (!date) return '';
+
+	const today = Temporal.Now.plainDateISO(timeZone);
+	const days = today.until(date, { largestUnit: 'days' }).days;
+	const day =
+		days == 0
+			? text('tasks.due.today')
+			: days == 1
+				? text('tasks.due.tomorrow')
+				: days == -1
+					? text('tasks.due.yesterday')
+					: date.toLocaleString(undefined, {
+							weekday: 'short',
+							month: 'short',
+							day: 'numeric',
+							year: date.year == today.year ? undefined : 'numeric',
+						});
+
+	if (task.dueAllDay) return day;
+	const time = task
+		.due!.toTemporalInstant()
+		.toZonedDateTimeISO(timeZone)
+		.toLocaleString(undefined, { hour: 'numeric', minute: '2-digit' });
+	return `${day}, ${time}`;
+}
+
+/** When to remind someone of a task: when it is due, or at their reminder time on the day an all-day task is due */
+export function reminderTime(
+	task: Pick<Task, 'due' | 'dueAllDay'>,
+	preferences: Pick<TasksPreferences, 'reminder_time'>,
+	timeZone: string
+): Temporal.Instant | null {
+	if (!task.due) return null;
+	if (!task.dueAllDay) return task.due.toTemporalInstant();
+	return dueDate(task, timeZone)!.toZonedDateTime({ timeZone, plainTime: preferences.reminder_time }).toInstant();
+}
+
+/** Reminders for the same task replace each other */
+export function reminderTag(taskId: string): string {
+	return 'tasks.reminder:' + taskId;
+}
+
+export interface ReminderTask extends Pick<Task, 'id' | 'listId' | 'summary' | 'dueAllDay'> {
+	due: Date;
+}
+
+/** The notification reminding someone of a task, sent at `time` */
+export function reminderNotification(task: ReminderTask, listName: string, time: Temporal.Instant, timeZone: string): PushNotification {
+	return {
+		title: task.summary || text('tasks.mobile.untitled'),
+		body: [
+			task.dueAllDay ? formatDue(task, timeZone) : text('tasks.reminder.due_now'),
+			text('tasks.reminder.in_list', { list: listName }),
+		].join('\n'),
+		url: '/tasks/' + task.listId,
+		tag: reminderTag(task.id),
+		timestamp: time.epochMilliseconds,
+	};
+}

@@ -3,10 +3,19 @@
 	import { page } from '$app/state';
 	import { fetchAPI, preferences, text } from '@axium/client';
 	import { contextMenu, type ContextMenuItem } from '@axium/client/attachments';
-	import { AccessControlDialog, Icon, Popover } from '@axium/client/components';
+	import { AccessControlDialog, FormDialog, Icon, Popover } from '@axium/client/components';
 	import { copy } from '@axium/client/web';
 	import { toastStatus } from '@axium/client/toast';
-	import { buildTaskTree, type Task, type TaskList, type TaskTreeNode } from '@axium/tasks/common';
+	import {
+		allDayDue,
+		buildTaskTree,
+		dueDate,
+		formatDue,
+		isOverdue,
+		type Task,
+		type TaskList,
+		type TaskTreeNode,
+	} from '@axium/tasks/common';
 	import type { WithRequired } from 'utilium';
 	import { download } from 'utilium/dom';
 
@@ -41,8 +50,44 @@
 		return `[${task.completed ? 'x' : ' '}] ${task.summary}` + children;
 	}
 
+	const timeZone = Temporal.Now.timeZoneId();
+
+	let dueDialog = $state<HTMLDialogElement>(),
+		dueTask = $state<Task>();
+
+	function editDue(task: Task) {
+		dueTask = task;
+		dueDialog!.showModal();
+	}
+
+	async function setDue(task: Task, due: Date | null, dueAllDay: boolean) {
+		task.due = due;
+		task.dueAllDay = dueAllDay;
+		await fetchAPI('PATCH', 'tasks/:id', { due, dueAllDay }, task.id);
+	}
+
+	/** The due date dialog's values for a task */
+	function dueFields(task?: Task): { date: string; time: string } {
+		if (!task?.due) return { date: '', time: '' };
+		const date = dueDate(task, timeZone)!.toString();
+		if (task.dueAllDay) return { date, time: '' };
+		const time = task.due.toTemporalInstant().toZonedDateTimeISO(timeZone).toPlainTime().toString({ smallestUnit: 'minute' });
+		return { date, time };
+	}
+
+	async function submitDue(data: Record<string, FormDataEntryValue>) {
+		if (!dueTask) return;
+		const date = Temporal.PlainDate.from(String(data.date));
+		const time = String(data.time ?? '');
+		if (!time) return await setDue(dueTask, allDayDue(date), true);
+		const at = date.toZonedDateTime({ timeZone, plainTime: Temporal.PlainTime.from(time) });
+		await setDue(dueTask, new Date(at.epochMilliseconds), false);
+	}
+
 	function taskActions(task: Task): WithRequired<ContextMenuItem, 'i'>[] {
 		const actions: WithRequired<ContextMenuItem, 'i'>[] = [
+			{ i: 'regular/calendar', text: text('tasks.due.set'), action: () => editDue(task) },
+			...(task.due ? [{ i: 'regular/calendar-xmark', text: text('tasks.due.clear'), action: () => setDue(task, null, true) }] : []),
 			{
 				i: 'arrow-turn-down-right',
 				text: text('tasks.add_subtask'),
@@ -117,6 +162,14 @@
 				task.summary = e.currentTarget.value.replaceAll('\n', ' ');
 				fetchAPI('PATCH', 'tasks/:id', { summary: task.summary }, task.id);
 			}}></textarea>
+		{#if task.due}
+			<button class={['due', isOverdue(task, timeZone) && 'overdue']} onclick={() => editDue(task)}>
+				<Icon i="regular/calendar" --size="0.9em" />
+				<span>{formatDue(task, timeZone)}</span>
+			</button>
+		{:else}
+			<span></span>
+		{/if}
 		<Popover showToggle="hover">
 			{#each actions as item}
 				<div class="menu-item" onclick={item.action}>
@@ -281,7 +334,34 @@
 	{/if}
 </div>
 
+<FormDialog bind:dialog={dueDialog} submit={submitDue} submitText={text('tasks.due.set')}>
+	{const fields = dueFields(dueTask)}
+	<div>
+		<label for="due-date">{text('tasks.due.date')}</label>
+		<input id="due-date" name="date" type="date" value={fields.date} required />
+	</div>
+	<div>
+		<label for="due-time">{text('tasks.due.time')} <span class="subtle">{text('tasks.due.time_hint')}</span></label>
+		<input id="due-time" name="time" type="time" value={fields.time} />
+	</div>
+</FormDialog>
+
 <style>
+	.due {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		padding: 0.1em 0.6em;
+		border-radius: 1em;
+		font-size: 0.85em;
+		white-space: nowrap;
+
+		&.overdue {
+			color: var(--fg-error);
+			border-color: currentColor;
+		}
+	}
+
 	.editable-text {
 		background: none;
 		border: none;
@@ -289,7 +369,7 @@
 
 	.task {
 		display: grid;
-		grid-template-columns: 1.25em 1fr 2em;
+		grid-template-columns: 1.25em 1fr auto 2em;
 		align-items: center;
 		gap: 0.5em;
 
