@@ -92,7 +92,7 @@ export async function fetchAPI<const E extends Endpoint, const M extends keyof $
 	if (method == 'GET' && typeof data == 'object' && data != null && Object.keys(data).length) {
 		const search = new URLSearchParams();
 		for (const [key, value] of Object.entries(data)) {
-			search.set(key, JSON.stringify(value));
+			if (value !== undefined) search.set(key, JSON.stringify(value));
 		}
 		url += '?' + search.toString();
 	}
