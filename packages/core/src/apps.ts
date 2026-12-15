@@ -1,11 +1,24 @@
 import type { ConstMap } from 'utilium';
 import * as z from 'zod';
 
+export const AndroidApp = z.object({
+	package: z.string(),
+	/** SHA-256 signing certificate fingerprints, as colon-separated hex */
+	fingerprints: z
+		.string()
+		.regex(/^([\dA-Fa-f]{2}:){31}[\dA-Fa-f]{2}$/)
+		.array(),
+});
+
+export interface AndroidApp extends z.infer<typeof AndroidApp> {}
+
 export const App = z.object({
 	id: z.string(),
 	name: z.string().optional(),
 	image: z.string().optional(),
 	icon: z.string().optional(),
+	/** The app's official Android app, which servers trust to sign in with passkeys */
+	android: AndroidApp.optional(),
 });
 
 export interface App extends z.infer<typeof App> {}
