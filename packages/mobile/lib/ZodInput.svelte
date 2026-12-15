@@ -265,14 +265,12 @@
 		{@render fieldError()}
 	</stackLayout>
 {:else if schema.type == 'boolean'}
-	<gridLayout rows="auto" columns="*, auto" class="ZodInput">
-		<gridLayout rows="auto" columns="auto, auto" col="0" verticalAlignment="middle">
-			<label col="0" text={labelText} textWrap={true} />
-			{#if localeInfo?.experimental}
-				<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
-			{/if}
-		</gridLayout>
-		<switch col="1" checked={!!value} isEnabled={!readonly} oncheckedChange={event => event.value != !!value && set(event.value)} />
+	<gridLayout rows="auto" columns="*, auto, auto" class="ZodInput">
+		<label col="0" text={labelText} textWrap={true} verticalAlignment="middle" />
+		{#if localeInfo?.experimental}
+			<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
+		{/if}
+		<switch col="2" checked={!!value} isEnabled={!readonly} oncheckedChange={event => event.value != !!value && set(event.value)} />
 	</gridLayout>
 {:else if schema.type == 'date'}
 	<stackLayout class="ZodInput">
