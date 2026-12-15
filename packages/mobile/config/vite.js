@@ -18,12 +18,12 @@ function coreAliases() {
 	];
 }
 
-const intlShim = join(import.meta.dirname, '../src/intl.ts');
+const shims = ['console.ts', 'intl.ts'].map(file => join(import.meta.dirname, '../src', file));
 
-/** Puts the `Intl` shim in the vendor chunk, whose modules use `Intl` as they load and run before the app's own chunk. */
+/** Puts the shims in the vendor chunk, whose modules use `console` and `Intl` as they load and run before the app's own chunk. */
 function axiumChunks(manualChunks) {
 	return (id, meta) => {
-		if (id.split('?')[0] == intlShim) return 'vendor';
+		if (shims.includes(id.split('?')[0])) return 'vendor';
 		return manualChunks(id, meta);
 	};
 }
