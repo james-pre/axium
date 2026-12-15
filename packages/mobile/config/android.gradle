@@ -1,8 +1,12 @@
-// Sets the app's version name and code from the version in its package.json
+// Shared Android build settings for Axium apps, including the version from the app's package.json
 import groovy.json.JsonSlurper
 
 def version = new JsonSlurper().parse(new File("$USER_PROJECT_ROOT/package.json")).version
 def (major, minor, patch) = version.tokenize('-+')[0].tokenize('.').collect { it as int }
+
+dependencies {
+	implementation 'com.google.android.material:material:1.14.0'
+}
 
 android {
 	defaultConfig {

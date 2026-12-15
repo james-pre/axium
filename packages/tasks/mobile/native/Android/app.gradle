@@ -14,4 +14,4 @@ android {
 	}
 }
 
-apply from: "$USER_PROJECT_ROOT/node_modules/@axium/mobile/config/version.gradle"
+apply from: "$USER_PROJECT_ROOT/node_modules/@axium/mobile/config/android.gradle"

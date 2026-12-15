@@ -19,4 +19,4 @@ android {
 	}
 }
 
-apply from: "$USER_PROJECT_ROOT/config/version.gradle"
+apply from: "$USER_PROJECT_ROOT/config/android.gradle"
