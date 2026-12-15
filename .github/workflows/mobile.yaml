@@ -49,6 +49,9 @@ jobs:
             - name: Build (TypeScript)
               run: npx tsc -b
 
+            - name: Generate locale types
+              run: npm run build:locales
+
             - name: Decode signing key
               run: echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
               env:
