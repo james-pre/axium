@@ -4,7 +4,7 @@ import { AccessControl, AccessControlUpdate, AccessTarget } from './access.js';
 import { AuditEvent, AuditFilter, Severity } from './audit.js';
 import { AuthInfo, NewSessionResponse, Session, SessionUpdate, Verification, VerificationInternal } from './auth.js';
 import { Feature, Values as FeatureValues } from './features.js';
-import { PushSubscriptionInit } from './notifications.js';
+import { PushRegistration, PushRegistrationInit, PushSubscriptionInit } from './notifications.js';
 import { PackageVersionInfo } from './packages.js';
 import {
 	Passkey,
@@ -114,6 +114,16 @@ const _API = {
 	'session/push': {
 		PUT: [PushSubscriptionInit, z.object({})],
 		DELETE: [PushSubscriptionInit.pick({ endpoint: true }), z.object({})],
+	},
+	'session/push/registrations': {
+		GET: PushRegistration.array(),
+		PUT: [PushRegistrationInit, PushRegistration],
+	},
+	'session/push/registrations/:id': {
+		DELETE: PushRegistration,
+	},
+	'session/push/messages': {
+		DELETE: [z.object({ ids: z.uuid().array().max(1000) }), z.object({})],
 	},
 	push: {
 		GET: z.object({ publicKey: z.base64url().nullable() }),

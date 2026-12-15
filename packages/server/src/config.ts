@@ -130,6 +130,10 @@ const schema = z.looseObject({
 		key_file: z.string().default(resolve(systemDir, 'push_key.pem')),
 		/** Contact for push services, as a `mailto:` or `https:` URL. Defaults to the origin. */
 		subject: z.string().optional(),
+		/** How often idle relay streams send a keepalive */
+		keepalive: zt.duration().gt({ seconds: 0 }).prefault({ minutes: 5 }),
+		/** The longest this server keeps relayed messages that have not been delivered */
+		max_ttl: zt.duration().gt({ seconds: 0 }).prefault({ days: 7 }),
 	}),
 	request_size_limit: z.coerce.number().min(0).optional().default(0),
 	/** Where new secrets are stored. Defaults to `systemd` when the system was booted with systemd, otherwise `file`. Overridden by `AXIUM_SECRET_STORE`. */

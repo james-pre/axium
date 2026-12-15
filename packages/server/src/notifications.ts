@@ -4,6 +4,7 @@ import type { Selectable } from 'kysely';
 import {
 	createCipheriv,
 	createECDH,
+	createHash,
 	createPrivateKey,
 	createPublicKey,
 	generateKeyPairSync,
@@ -16,6 +17,7 @@ import {
 import { readFileSync, writeFileSync } from 'node:fs';
 import config from './config.js';
 import { database, type Schema } from './db/index.js';
+import * as relay from './relay.js';
 import { encodeUTF8 } from 'utilium';
 
 const base64url = { alphabet: 'base64url', omitPadding: true } as const;
@@ -119,7 +121,17 @@ export function encrypt(
 /** How long push services keep undelivered notifications, in seconds */
 const ttl = 86400;
 
-async function send(subscription: Selectable<Schema['push_subscriptions']>, payload: Uint8Array, key: VapidKey): Promise<void> {
+/** A Web Push topic (RFC 8030), so undelivered notifications with the same tag replace each other */
+function topicOf(tag: string): string {
+	return createHash('sha256').update(tag).digest().subarray(0, 24).toBase64(base64url);
+}
+
+async function send(
+	subscription: Selectable<Schema['push_subscriptions']>,
+	payload: Uint8Array,
+	key: VapidKey,
+	topic: string | undefined
+): Promise<void> {
 	const sender = createECDH('prime256v1');
 	sender.generateKeys();
 
@@ -131,6 +143,13 @@ async function send(subscription: Selectable<Schema['push_subscriptions']>, payl
 		randomBytes(16)
 	);
 
+	const registrationId = relay.registrationOf(subscription.endpoint);
+	if (registrationId) {
+		const message = await relay.deliver(registrationId, body, { ttl, topic });
+		if (!message) await database.deleteFrom('push_subscriptions').where('endpoint', '=', subscription.endpoint).execute();
+		return;
+	}
+
 	const response = await fetch(subscription.endpoint, {
 		method: 'POST',
 		headers: {
@@ -138,6 +157,7 @@ async function send(subscription: Selectable<Schema['push_subscriptions']>, payl
 			'Content-Encoding': 'aes128gcm',
 			'Content-Type': 'application/octet-stream',
 			TTL: ttl.toString(),
+			...(topic && { Topic: topic }),
 		},
 		body,
 	});
@@ -161,6 +181,7 @@ export async function notify(userIds: string | string[], notification: PushNotif
 	if (!key || !userIds.length) return;
 
 	const payload = encodeUTF8(JSON.stringify(notification));
+	const topic = notification.tag && topicOf(notification.tag);
 	if (payload.length > recordSize - overhead) {
 		io.warn(`Push notification is too large (${payload.length} bytes): ${notification.title}`);
 		return;
@@ -177,7 +198,7 @@ export async function notify(userIds: string | string[], notification: PushNotif
 
 		await Promise.all(
 			subscriptions.map(subscription =>
-				send(subscription, payload, key).catch(e =>
+				send(subscription, payload, key, topic).catch(e =>
 					io.warn('Push notification to', new URL(subscription.endpoint).host, 'failed:', io.errorText(e))
 				)
 			)

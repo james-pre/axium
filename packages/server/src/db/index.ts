@@ -506,6 +506,10 @@ export async function removeExpired(): Promise<void> {
 		.deleteFrom('verifications')
 		.where('verifications.expires', '<', sql<Date>`now()`)
 		.execute();
+	await database
+		.deleteFrom('push_messages')
+		.where('push_messages.expires', '<', sql<Date>`now()`)
+		.execute();
 }
 
 jobs.define('axium.expired', { every: { hours: 1 }, run: removeExpired });
@@ -513,7 +517,7 @@ jobs.define('axium.expired', { every: { hours: 1 }, run: removeExpired });
 export async function clean(opt: Partial<OpOptions>): Promise<void> {
 	connect();
 
-	await io.track('Removing expired sessions and verifications', removeExpired());
+	await io.track('Removing expired sessions, verifications, and push messages', removeExpired());
 
 	for (const plugin of plugins.values()) {
 		if (!plugin._hooks?.clean) continue;
