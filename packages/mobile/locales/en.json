@@ -1,6 +1,5 @@
 {
 	"mobile": {
-		"app_name": "Axium",
 		"not_foreground": "The app is not in the foreground",
 		"account": {
 			"token_label": "Axium session",

@@ -2,6 +2,7 @@ import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
 import { Dialogs, Utils } from '@nativescript/core';
 import Menu from '../lib/Menu.svelte';
+import Prompt from '../lib/Prompt.svelte';
 import type { IconData } from './icons';
 import { SignInCancelledError } from './account';
 
@@ -25,14 +26,22 @@ export async function attempt(action: () => unknown): Promise<void> {
 	}
 }
 
-/** Asks the user for text, resolving with `null` if they cancel. */
+export type PromptOptions = Pick<svelteNative.JSX.IntrinsicElements['textField'], 'keyboardType' | 'autocapitalizationType' | 'autocorrect'>;
+
+/** Asks the user for text in a sheet, resolving with `null` if they cancel. */
 export async function promptText(
 	title: string,
-	defaultText: string = '',
-	okButtonText: string = text('generic.change')
+	initial: string = '',
+	submitText: string = text('generic.change'),
+	options: PromptOptions = {}
 ): Promise<string | null> {
-	const result = await Dialogs.prompt({ title, defaultText, okButtonText, cancelButtonText: text('generic.cancel') });
-	return result.result ? result.text : null;
+	const result = await showModal<string | null, object>({
+		page: Prompt,
+		props: { title, initial, submitText, options },
+		fullscreen: false,
+		animated: false,
+	});
+	return result ?? null;
 }
 
 /** Asks the user to confirm an action labelled `okButtonText`. */
@@ -92,8 +101,13 @@ function currentActivity(): android.app.Activity {
 	return activity;
 }
 
-function epochMilliseconds(date: Temporal.PlainDate): number {
-	return date.toZonedDateTime({ timeZone: Temporal.Now.timeZoneId() }).epochMilliseconds;
+function fragmentManager(): androidx.fragment.app.FragmentManager {
+	return (currentActivity() as androidx.fragment.app.FragmentActivity).getSupportFragmentManager();
+}
+
+/** Midnight UTC of `date` as epoch milliseconds, which is how the Material date picker represents days. */
+function utcMilliseconds(date: Temporal.PlainDate): number {
+	return date.toZonedDateTime('UTC').epochMilliseconds;
 }
 
 export interface DateBounds {
@@ -101,61 +115,86 @@ export interface DateBounds {
 	maximum?: Temporal.PlainDate | null;
 }
 
-/** Lets the user pick a day with the system date picker, resolving with `null` if they cancel. */
+function calendarConstraints(initial: Temporal.PlainDate, bounds: DateBounds) {
+	const { CalendarConstraints, CompositeDateValidator, DateValidatorPointBackward, DateValidatorPointForward } =
+		com.google.android.material.datepicker;
+
+	const builder = new CalendarConstraints.Builder().setOpenAt(utcMilliseconds(initial));
+	const validators = new java.util.ArrayList<com.google.android.material.datepicker.DateValidator>();
+
+	if (bounds.minimum) {
+		builder.setStart(utcMilliseconds(bounds.minimum));
+		validators.add(DateValidatorPointForward.from(utcMilliseconds(bounds.minimum)));
+	}
+
+	if (bounds.maximum) {
+		builder.setEnd(utcMilliseconds(bounds.maximum));
+		validators.add(DateValidatorPointBackward.before(utcMilliseconds(bounds.maximum)));
+	}
+
+	return builder.setValidator(CompositeDateValidator.allOf(validators)).build();
+}
+
+/** Lets the user pick a day with the Material date picker, resolving with `null` if they cancel. */
 export async function pickDate(
 	initial: Temporal.PlainDate = Temporal.Now.plainDateISO(),
 	bounds: DateBounds = {}
 ): Promise<Temporal.PlainDate | null> {
+	const { MaterialDatePicker, MaterialPickerOnPositiveButtonClickListener } = com.google.android.material.datepicker;
 	const { promise, resolve } = Promise.withResolvers<Temporal.PlainDate | null>();
-	const dialog = new android.app.DatePickerDialog(
-		currentActivity() as android.content.Context,
-		new android.app.DatePickerDialog.OnDateSetListener({
-			onDateSet(view, year, month, day) {
-				resolve(Temporal.PlainDate.from({ year, month: month + 1, day }));
+
+	const picker = MaterialDatePicker.Builder.datePicker()
+		.setSelection(java.lang.Long.valueOf(utcMilliseconds(initial)))
+		.setCalendarConstraints(calendarConstraints(initial, bounds))
+		.build();
+
+	picker.addOnPositiveButtonClickListener(
+		new MaterialPickerOnPositiveButtonClickListener<java.lang.Long>({
+			onPositiveButtonClick(selection) {
+				resolve(Temporal.Instant.fromEpochMilliseconds(Number(selection)).toZonedDateTimeISO('UTC').toPlainDate());
 			},
-		}),
-		initial.year,
-		initial.month - 1,
-		initial.day
+		})
 	);
-	if (bounds.minimum) dialog.getDatePicker().setMinDate(epochMilliseconds(bounds.minimum));
-	if (bounds.maximum) dialog.getDatePicker().setMaxDate(epochMilliseconds(bounds.maximum));
-	dialog.setOnCancelListener(
-		new android.content.DialogInterface.OnCancelListener({
-			onCancel() {
+	picker.addOnDismissListener(
+		new android.content.DialogInterface.OnDismissListener({
+			onDismiss() {
 				resolve(null);
 			},
 		})
 	);
-	dialog.show();
+	picker.show(fragmentManager(), null);
 	return await promise;
 }
 
-/** Lets the user pick a time of day with the system time picker, resolving with `null` if they cancel. */
+/** Lets the user pick a time of day with the Material clock picker, resolving with `null` if they cancel. */
 export async function pickTime(
 	initial: Temporal.PlainTime = Temporal.Now.plainTimeISO().round('minute')
 ): Promise<Temporal.PlainTime | null> {
+	const { MaterialTimePicker, TimeFormat } = com.google.android.material.timepicker;
 	const { promise, resolve } = Promise.withResolvers<Temporal.PlainTime | null>();
-	const activity = currentActivity();
-	const dialog = new android.app.TimePickerDialog(
-		activity as android.content.Context,
-		new android.app.TimePickerDialog.OnTimeSetListener({
-			onTimeSet(view, hour, minute) {
-				resolve(Temporal.PlainTime.from({ hour, minute }));
+	const is24Hour = android.text.format.DateFormat.is24HourFormat(currentActivity() as android.content.Context);
+
+	const picker = new MaterialTimePicker.Builder()
+		.setTimeFormat(is24Hour ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H)
+		.setHour(initial.hour)
+		.setMinute(initial.minute)
+		.build();
+
+	picker.addOnPositiveButtonClickListener(
+		new android.view.View.OnClickListener({
+			onClick() {
+				resolve(Temporal.PlainTime.from({ hour: picker.getHour(), minute: picker.getMinute() }));
 			},
-		}),
-		initial.hour,
-		initial.minute,
-		android.text.format.DateFormat.is24HourFormat(activity as android.content.Context)
+		})
 	);
-	dialog.setOnCancelListener(
-		new android.content.DialogInterface.OnCancelListener({
-			onCancel() {
+	picker.addOnDismissListener(
+		new android.content.DialogInterface.OnDismissListener({
+			onDismiss() {
 				resolve(null);
 			},
 		})
 	);
-	dialog.show();
+	picker.show(fragmentManager(), null);
 	return await promise;
 }
 

@@ -1,0 +1,84 @@
+declare namespace androidx.fragment.app {
+	class FragmentManager {}
+
+	class FragmentActivity extends android.app.Activity {
+		getSupportFragmentManager(): FragmentManager;
+	}
+
+	class DialogFragment {
+		show(manager: FragmentManager, tag: string | null): void;
+	}
+}
+
+declare namespace com.google.android.material.datepicker {
+	class MaterialPickerOnPositiveButtonClickListener<S> {
+		constructor(implementation: { onPositiveButtonClick(selection: S): void });
+	}
+
+	class MaterialDatePicker<S> extends androidx.fragment.app.DialogFragment {
+		static INPUT_MODE_CALENDAR: number;
+		static Builder: typeof MaterialDatePickerBuilder;
+		addOnPositiveButtonClickListener(listener: MaterialPickerOnPositiveButtonClickListener<S>): boolean;
+		addOnDismissListener(listener: android.content.DialogInterface.OnDismissListener): boolean;
+	}
+
+	class MaterialDatePickerBuilder<S> {
+		static datePicker(): MaterialDatePickerBuilder<java.lang.Long>;
+		setSelection(selection: S): this;
+		setTitleText(title: string): this;
+		setCalendarConstraints(constraints: CalendarConstraints): this;
+		setInputMode(mode: number): this;
+		build(): MaterialDatePicker<S>;
+	}
+
+	interface DateValidator {}
+
+	class CalendarConstraints {
+		static Builder: typeof CalendarConstraintsBuilder;
+	}
+
+	class CalendarConstraintsBuilder {
+		setStart(month: number): this;
+		setEnd(month: number): this;
+		setOpenAt(month: number): this;
+		setValidator(validator: DateValidator): this;
+		build(): CalendarConstraints;
+	}
+
+	class DateValidatorPointForward implements DateValidator {
+		static from(point: number): DateValidatorPointForward;
+	}
+
+	class DateValidatorPointBackward implements DateValidator {
+		static before(point: number): DateValidatorPointBackward;
+	}
+
+	class CompositeDateValidator implements DateValidator {
+		static allOf(validators: java.util.List<DateValidator>): DateValidator;
+	}
+}
+
+declare namespace com.google.android.material.timepicker {
+	class TimeFormat {
+		static CLOCK_12H: number;
+		static CLOCK_24H: number;
+	}
+
+	class MaterialTimePicker extends androidx.fragment.app.DialogFragment {
+		static INPUT_MODE_CLOCK: number;
+		static Builder: typeof MaterialTimePickerBuilder;
+		getHour(): number;
+		getMinute(): number;
+		addOnPositiveButtonClickListener(listener: android.view.View.OnClickListener): boolean;
+		addOnDismissListener(listener: android.content.DialogInterface.OnDismissListener): boolean;
+	}
+
+	class MaterialTimePickerBuilder {
+		setTimeFormat(format: number): this;
+		setHour(hour: number): this;
+		setMinute(minute: number): this;
+		setTitleText(title: string): this;
+		setInputMode(mode: number): this;
+		build(): MaterialTimePicker;
+	}
+}
