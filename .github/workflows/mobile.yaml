@@ -63,6 +63,8 @@ jobs:
                   --key-store-alias "$ANDROID_KEY_ALIAS"
                   --key-store-alias-password "$ANDROID_KEY_PASSWORD"
               env:
+                  # The CLI's environment check requires the emulator, which builds don't use and runners don't have
+                  NS_SKIP_ENV_CHECK: true
                   ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
                   ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
                   ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
