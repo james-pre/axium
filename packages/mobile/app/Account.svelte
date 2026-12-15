@@ -11,6 +11,7 @@
 	import trash from '@axium/mobile/icons/trash';
 	import upload from '@axium/mobile/icons/upload';
 	import type { IconData } from '@axium/mobile/icons';
+	import { removePicture, uploadPicture } from '@axium/mobile/pictures';
 	import ZodForm from '@axium/mobile/components/ZodForm';
 	import { attempt, confirmAction, errorMessage, promptText, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -20,7 +21,6 @@
 	import Passkeys from './Passkeys.svelte';
 	import { withElevation } from './passkey';
 	import { pickPhoto } from './photo';
-	import { removePicture, uploadPicture } from './pictures';
 	import Recovery from './Recovery.svelte';
 	import { rememberedSession, rememberSession, removeAccount, signOut, syncAccount } from './session';
 	import Sessions from './Sessions.svelte';

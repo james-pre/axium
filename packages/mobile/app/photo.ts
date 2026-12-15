@@ -1,10 +1,6 @@
 import { AndroidApplication, Application, Utils, type AndroidActivityResultEventData } from '@nativescript/core';
+import type { Photo } from '@axium/mobile/pictures';
 import { text } from '@james-pre/locales';
-
-export interface Photo {
-	data: Uint8Array;
-	type: string;
-}
 
 const requestCode = 0x0a41;
 
