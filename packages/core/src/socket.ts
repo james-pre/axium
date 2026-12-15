@@ -1,5 +1,5 @@
 import * as z from 'zod';
-import { SyncDiff } from './api.js';
+import { SyncDiff, SyncTypes } from './api.js';
 import type { InferFromTuple } from './schemas.js';
 
 /** Used to avoid having `z.function` + `z.void` */
@@ -83,6 +83,13 @@ export type InferEvent<T> =
 export type InferEvents<T> = {
 	[K in keyof T & string as T[K] extends EventSchemaLike | z.ZodTuple ? K : never]: InferEvent<T[K]>;
 };
+
+/** What a client sends when connecting, as the `auth` option of the Socket.IO client */
+export const SocketAuth = z.object({
+	/** Only send changes to synced objects of these types */
+	syncTypes: SyncTypes,
+});
+export interface SocketAuth extends z.infer<typeof SocketAuth> {}
 
 // server -> client //
 

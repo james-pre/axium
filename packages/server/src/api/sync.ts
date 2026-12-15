@@ -1,5 +1,5 @@
 import type { AsyncResult } from '@axium/core';
-import { SyncOptions } from '@axium/core';
+import { SyncInitOptions, SyncOptions } from '@axium/core';
 import { requireSession } from '../auth.js';
 import { parseSearch } from '../requests.js';
 import { addRoute } from '../routes.js';
@@ -23,9 +23,11 @@ addRoute({
 addRoute({
 	path: '/api/sync/init',
 	async GET(req): AsyncResult<'GET', 'sync/init'> {
+		const { types } = parseSearch(req, SyncInitOptions);
+
 		const session = await requireSession(req);
 
-		const [objects, index] = await Promise.all([sync.getInit(session.user), sync.getCurrentIndex()]);
+		const [objects, index] = await Promise.all([sync.getInit(session.user, types), sync.getCurrentIndex()]);
 
 		return { objects, index };
 	},

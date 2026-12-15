@@ -1,10 +1,19 @@
 import type { SyncDiff, SyncDiffObject } from '@axium/core';
+import { SyncState } from '@axium/core';
 import * as io from 'ioium';
-import type { ZodObject, ZodUUID } from 'zod';
-import { addListener } from './socket.js';
+import * as z from 'zod';
+import { fetchAPI } from './requests.js';
+import { addListener, onConnect } from './socket.js';
+
+/** Synced object types by name, which plugins add to with declaration merging */
+export interface $Objects {}
+
+export type ObjectType = keyof $Objects extends never ? string : keyof $Objects;
+
+export type SyncedObject<T extends ObjectType> = (T extends keyof $Objects ? $Objects[T] : SyncDiffObject) & { id: string };
 
 /** Schemas used to parse synced objects, by object type */
-export const schemas = new Map<string, ZodObject<{ id: ZodUUID }>>();
+export const schemas = new Map<string, z.ZodObject<{ id: z.ZodUUID }>>();
 
 /** Parse a synced object using the schema for its type. Objects without a schema are passed through. */
 export function parseObject<T extends SyncDiffObject>(object: SyncDiffObject): T {
@@ -91,3 +100,208 @@ addListener('sync', diff => {
 		}
 	}
 });
+
+/** The synced objects of a type, parsed using the schema for it. Invalid objects are left out. */
+export function objectsOf<T extends ObjectType>(objects: SyncDiffObject[], type: T): SyncedObject<T>[] {
+	const parsed: SyncedObject<T>[] = [];
+
+	for (const object of objects) {
+		if (object.$type != type) continue;
+		try {
+			parsed.push(parseObject(object));
+		} catch (e) {
+			io.warn(`Ignoring invalid synced ${type} object ${object.id}: ${io.errorText(e)}`);
+		}
+	}
+
+	return parsed;
+}
+
+/** Applies a diff to some sync state, advancing its index. */
+export function applyToState(state: SyncState, diff: SyncDiff): void {
+	applyDiff(state.objects, diff);
+	if (diff.index > state.index) state.index = diff.index;
+}
+
+/**
+ * Brings some sync state up to date with the server, updating it in place.
+ * Without state, or when the server is behind it, this starts over with every object.
+ * @param types Only sync objects of these types
+ */
+export async function pull(state?: SyncState, types?: string[]): Promise<SyncState> {
+	if (!state) return await fetchAPI('GET', 'sync/init', { types });
+
+	const diff = await fetchAPI('GET', 'sync', { since: state.index, types });
+
+	if (diff.index < state.index) return await fetchAPI('GET', 'sync/init', { types });
+
+	applyToState(state, diff);
+	return state;
+}
+
+/** Whether some sync state has every change the server has. */
+export async function isCurrent(state: SyncState): Promise<boolean> {
+	const { index } = await fetchAPI('GET', 'sync/metadata');
+	return index == state.index;
+}
+
+/** Where a {@link SyncStore} keeps its state between runs */
+export interface SyncStorage {
+	read(): string | null | undefined;
+	write(data: string): void;
+}
+
+export interface SyncStoreOptions {
+	/** Only sync objects of these types */
+	types?: string[];
+	storage?: SyncStorage;
+}
+
+const StoredSync = SyncState.extend({ types: z.string().array().optional() });
+
+function sameTypes(a?: string[], b?: string[]): boolean {
+	return a?.toSorted().join() === b?.toSorted().join();
+}
+
+/**
+ * Synced objects that are kept up to date with the server and saved to storage, so they are available offline.
+ * Changes pushed during a pull are applied after it, so older copies never replace newer ones.
+ */
+export class SyncStore {
+	protected state?: SyncState;
+	protected pulling?: Promise<SyncState>;
+	/** Changes pushed by the server during a pull */
+	protected deferred: SyncDiff[] = [];
+	protected listeners = new Set<() => void>();
+
+	public constructor(public readonly options: SyncStoreOptions = {}) {
+		this.load();
+	}
+
+	/** Whether there are objects, from storage or the server */
+	public get ready(): boolean {
+		return !!this.state;
+	}
+
+	/** Loads the state saved in storage, ignoring it if it was synced with different types. */
+	public load(): void {
+		const data = this.options.storage?.read();
+		if (!data) return;
+
+		try {
+			const { types, ...state } = StoredSync.parse(JSON.parse(data));
+			if (sameTypes(types, this.options.types)) this.state = state;
+		} catch (e) {
+			io.warn('Ignoring invalid stored sync state:', io.errorText(e));
+		}
+	}
+
+	protected save(): void {
+		if (!this.state || !this.options.storage) return;
+
+		try {
+			this.options.storage.write(JSON.stringify({ ...this.state, types: this.options.types }));
+		} catch (e) {
+			io.error('Could not save sync state:', io.errorText(e));
+		}
+	}
+
+	protected changed(): void {
+		this.save();
+
+		for (const listener of this.listeners) {
+			try {
+				listener();
+			} catch (e) {
+				io.error('Sync store listener failed:', io.errorText(e));
+			}
+		}
+	}
+
+	/**
+	 * Runs a listener whenever the objects change.
+	 * @returns a function that removes the listener
+	 */
+	public onChange(listener: () => void): () => void {
+		this.listeners.add(listener);
+		return () => this.listeners.delete(listener);
+	}
+
+	public get<T extends ObjectType>(type: T): SyncedObject<T>[] {
+		return this.state ? objectsOf(this.state.objects, type) : [];
+	}
+
+	/** Whether an object is of a type this store syncs, since servers without type filtering send every type */
+	protected wanted = (object: SyncDiffObject): boolean => !this.options.types || this.options.types.includes(object.$type);
+
+	/** Applies a pushed diff without notifying listeners, returning whether anything was applied. */
+	protected merge(diff: SyncDiff): boolean {
+		if (!this.state || diff.index <= this.state.index) return false;
+		applyToState(this.state, { ...diff, created: diff.created.filter(this.wanted), updated: diff.updated.filter(this.wanted) });
+		return true;
+	}
+
+	/** Applies changes pushed by the server. */
+	public apply(diff: SyncDiff): void {
+		if (this.pulling) {
+			this.deferred.push(diff);
+			return;
+		}
+
+		if (this.merge(diff)) this.changed();
+	}
+
+	/** Brings the objects up to date with the server, joining a pull that is already running. */
+	public async pull(): Promise<void> {
+		if (this.pulling) {
+			await this.pulling;
+			return;
+		}
+
+		let changed = false;
+		this.pulling = pull(this.state, this.options.types);
+
+		try {
+			const state = await this.pulling;
+			state.objects = state.objects.filter(this.wanted);
+			this.state = state;
+			changed = true;
+		} finally {
+			this.pulling = undefined;
+			for (const diff of this.deferred.splice(0)) changed = this.merge(diff) || changed;
+			if (changed) this.changed();
+		}
+	}
+
+	/**
+	 * Keeps objects changed through the API until the server's copies arrive.
+	 * The index stays the same, so the next pull still gets the server's copies.
+	 */
+	public put<T extends ObjectType>(type: T, ...objects: SyncedObject<T>[]): void {
+		if (!this.state) return;
+		const updated = objects.map(object => ({ ...object, $type: type }));
+		applyDiff(this.state.objects, { created: [], updated, deleted: [], index: this.state.index });
+		this.changed();
+	}
+
+	/** Removes objects deleted through the API, like {@link put}. */
+	public remove(...ids: string[]): void {
+		if (!this.state) return;
+		applyDiff(this.state.objects, { created: [], updated: [], deleted: ids, index: this.state.index });
+		this.changed();
+	}
+
+	/**
+	 * Applies changes pushed over the socket, and pulls whenever it connects to catch up on what was missed.
+	 * @returns a function that stops watching
+	 */
+	public watch(): () => void {
+		const stopSync = onSync(diff => this.apply(diff));
+		const stopConnect = onConnect(() => void this.pull().catch(e => io.warn('Could not pull synced objects:', io.errorText(e))));
+
+		return () => {
+			stopSync();
+			stopConnect();
+		};
+	}
+}

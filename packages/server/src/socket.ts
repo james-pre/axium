@@ -1,6 +1,6 @@
 import type { ClientToServerEvents, InferEvents, ServerToClientEvents } from '@axium/core/socket';
 import * as z from 'zod';
-import { ClientToServer } from '@axium/core/socket';
+import { ClientToServer, SocketAuth } from '@axium/core/socket';
 import { parseCookie } from 'cookie';
 import type { Http2Server } from 'node:http2';
 import { Server, type ExtendedError, type Socket as PlainSocket } from 'socket.io';
@@ -21,6 +21,8 @@ export interface SocketData {
 	user: UserInternal;
 	/** The last sync index sent to this client. */
 	syncIndex: bigint;
+	/** The types of synced objects this client wants changes for, or all of them when unset */
+	syncTypes?: string[];
 }
 
 export interface Socket extends PlainSocket<ClientToServerEvents, ServerToClientEvents, ServerToServerEvents, SocketData> {}
@@ -86,7 +88,10 @@ async function authenticate(socket: Socket, next: (err?: ExtendedError) => void)
 
 	if (session.user.isSuspended) return next(new Error('User is suspended'));
 
-	socket.data = { session, user: session.user, syncIndex: await getCurrentIndex() };
+	const auth = SocketAuth.safeParse(socket.handshake.auth);
+	if (!auth.success) return next(new Error(z.prettifyError(auth.error)));
+
+	socket.data = { session, user: session.user, syncIndex: await getCurrentIndex(), syncTypes: auth.data.syncTypes };
 
 	// Local clients (the Axium client daemon/CLI) identify via their user agent; everything else is a browser.
 	const type = /axium[- ]client/i.test(socket.handshake.headers['user-agent'] || '') ? 'local' : 'web';

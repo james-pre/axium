@@ -46,10 +46,19 @@ export const AdminSummary = z.object({
 
 const SyncIndex = z.coerce.bigint().nonnegative();
 
+/** Only sync objects of these types */
+export const SyncTypes = z.string().array().min(1).optional();
+
 export const SyncOptions = z.object({
 	since: SyncIndex.default(0n),
+	types: SyncTypes,
 });
 export interface SyncOptions extends z.infer<typeof SyncOptions> {}
+
+export const SyncInitOptions = z.object({
+	types: SyncTypes,
+});
+export interface SyncInitOptions extends z.infer<typeof SyncInitOptions> {}
 
 export const SyncDiffObject = z.looseObject({ $type: z.string(), id: z.uuid() });
 export interface SyncDiffObject extends z.infer<typeof SyncDiffObject> {}
@@ -95,7 +104,7 @@ const _API = {
 		GET: z.object({ index: SyncIndex }),
 	},
 	'sync/init': {
-		GET: SyncState,
+		GET: [SyncInitOptions, SyncState],
 	},
 	session: {
 		GET: z.object({ ...Session.shape, user: User }),

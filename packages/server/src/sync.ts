@@ -11,6 +11,8 @@ import { io, type Socket } from './socket.js';
 export interface GetEventsOptions {
 	since?: bigint;
 	until?: bigint;
+	/** Only get events for objects of these types */
+	types?: string[];
 }
 
 export type Op = 'c' | 'u' | 'd';
@@ -67,6 +69,7 @@ export async function getEvents<T extends { id: string }>(
 		.$narrowType<{ op: Op; type: TargetName }>()
 		.$if(!!options.since, qb => qb.where('index', '>', options.since!))
 		.$if(!!options.until, qb => qb.where('index', '<=', options.until!))
+		.$if(!!options.types, qb => qb.where('type', 'in', options.types!))
 		.execute();
 
 	if (!allEvents.length) return [];
@@ -179,7 +182,8 @@ export async function broadcast(): Promise<void> {
 		const events = await getEvents(user, { since, until: index });
 
 		for (const socket of stale) {
-			const missed = events.filter(event => event.index > socket.data.syncIndex);
+			const { syncIndex, syncTypes } = socket.data;
+			const missed = events.filter(event => event.index > syncIndex && (!syncTypes || syncTypes.includes(event.type)));
 			socket.data.syncIndex = index;
 
 			if (!missed.length) continue;
@@ -215,10 +219,15 @@ export async function watch(): Promise<void> {
 	debug('sync: watching for changes');
 }
 
-export async function getInit<T extends { id: string }>(user: Pick<UserInternal, 'id' | 'roles' | 'tags'>): Promise<SyncDiffObject[]> {
+export async function getInit<T extends { id: string }>(
+	user: Pick<UserInternal, 'id' | 'roles' | 'tags'>,
+	types?: string[]
+): Promise<SyncDiffObject[]> {
 	const objects: SyncDiffObject[] = [];
 
 	for (const [target, cfg] of targets) {
+		if (types && !types.includes(target)) continue;
+
 		const items = await selectObject(target, user, cfg).$castTo<T>().execute();
 
 		for (const obj of items) objects.push(Object.assign(cfg.parse(obj), { $type: target }));
