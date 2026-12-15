@@ -68,6 +68,9 @@ export function axiumViteConfig({ mode }) {
 	config.css.postcss =
 		typeof postcss == 'object' ? { ...postcss, plugins: [...postcss.plugins, nativeTheme()] } : { plugins: [nativeTheme()] };
 
+	// Minifiers add `px` to unitless sizes, which NativeScript reads as physical pixels instead of device-independent ones
+	config.build.cssMinify = false;
+
 	const { output } = config.build.rolldownOptions;
 	output.manualChunks = axiumChunks(output.manualChunks);
 
