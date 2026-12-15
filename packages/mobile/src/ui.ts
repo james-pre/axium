@@ -169,19 +169,21 @@ export async function pickDate(
 	return await promise;
 }
 
-/** Lets the user pick a time of day with the Material clock picker, resolving with `null` if they cancel. */
-export async function pickTime(
-	initial: Temporal.PlainTime = Temporal.Now.plainTimeISO().round('minute')
-): Promise<Temporal.PlainTime | null> {
+/**
+ * Shows the Material clock picker, resolving with `null` if the user cancels.
+ * With `noTime`, its cancel button is labelled `noTime` and resolves with `'none'`.
+ */
+async function clockPicker(initial: Temporal.PlainTime, noTime?: string): Promise<Temporal.PlainTime | 'none' | null> {
 	const { MaterialTimePicker, TimeFormat } = com.google.android.material.timepicker;
-	const { promise, resolve } = Promise.withResolvers<Temporal.PlainTime | null>();
+	const { promise, resolve } = Promise.withResolvers<Temporal.PlainTime | 'none' | null>();
 	const is24Hour = android.text.format.DateFormat.is24HourFormat(currentActivity() as android.content.Context);
 
-	const picker = new MaterialTimePicker.Builder()
+	const builder = new MaterialTimePicker.Builder()
 		.setTimeFormat(is24Hour ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H)
 		.setHour(initial.hour)
-		.setMinute(initial.minute)
-		.build();
+		.setMinute(initial.minute);
+	if (noTime) builder.setNegativeButtonText(noTime);
+	const picker = builder.build();
 
 	picker.addOnPositiveButtonClickListener(
 		new android.view.View.OnClickListener({
@@ -190,6 +192,14 @@ export async function pickTime(
 			},
 		})
 	);
+	if (noTime)
+		picker.addOnNegativeButtonClickListener(
+			new android.view.View.OnClickListener({
+				onClick() {
+					resolve('none');
+				},
+			})
+		);
 	picker.addOnDismissListener(
 		new android.content.DialogInterface.OnDismissListener({
 			onDismiss() {
@@ -201,12 +211,42 @@ export async function pickTime(
 	return await promise;
 }
 
+function now(): Temporal.PlainTime {
+	return Temporal.Now.plainTimeISO().round('minute');
+}
+
+/** Lets the user pick a time of day with the Material clock picker, resolving with `null` if they cancel. */
+export async function pickTime(initial: Temporal.PlainTime = now()): Promise<Temporal.PlainTime | null> {
+	const time = await clockPicker(initial);
+	return time == 'none' ? null : time;
+}
+
 /** Lets the user pick a day and then a time, resolving with `null` if they cancel either. */
 export async function pickDateTime(initial?: Temporal.PlainDateTime, bounds: DateBounds = {}): Promise<Temporal.PlainDateTime | null> {
 	const date = await pickDate(initial?.toPlainDate(), bounds);
 	if (!date) return null;
 	const time = await pickTime(initial?.toPlainTime());
 	return time && date.toPlainDateTime(time);
+}
+
+export interface DateAndTime {
+	date: Temporal.PlainDate;
+	time: Temporal.PlainTime | null;
+}
+
+/**
+ * Lets the user pick a day and then either a time or no time with a button labelled `noTime`.
+ * Resolves with `null` if they cancel either.
+ */
+export async function pickDateAndTime(
+	initial: { date?: Temporal.PlainDate | null; time?: Temporal.PlainTime | null },
+	noTime: string
+): Promise<DateAndTime | null> {
+	const date = await pickDate(initial.date ?? undefined);
+	if (!date) return null;
+	const time = await clockPicker(initial.time ?? now(), noTime);
+	if (!time) return null;
+	return { date, time: time == 'none' ? null : time };
 }
 
 /** Opens the system share sheet with `content` as plain text. */

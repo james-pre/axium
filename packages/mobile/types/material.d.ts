@@ -70,6 +70,7 @@ declare namespace com.google.android.material.timepicker {
 		getHour(): number;
 		getMinute(): number;
 		addOnPositiveButtonClickListener(listener: android.view.View.OnClickListener): boolean;
+		addOnNegativeButtonClickListener(listener: android.view.View.OnClickListener): boolean;
 		addOnDismissListener(listener: android.content.DialogInterface.OnDismissListener): boolean;
 	}
 
@@ -78,6 +79,7 @@ declare namespace com.google.android.material.timepicker {
 		setHour(hour: number): this;
 		setMinute(minute: number): this;
 		setTitleText(title: string): this;
+		setNegativeButtonText(text: string): this;
 		setInputMode(mode: number): this;
 		build(): MaterialTimePicker;
 	}
