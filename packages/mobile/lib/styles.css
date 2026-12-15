@@ -3,6 +3,7 @@
 Page {
 	background-color: var(--bg-normal);
 	color: var(--fg-normal);
+	status-bar-style: light;
 }
 
 ActionBar {
