@@ -57,6 +57,12 @@ Button.danger {
 	border-color: var(--border-error-color);
 }
 
+Switch {
+	color: var(--fg-normal);
+	background-color: var(--fg-strong);
+	off-background-color: var(--bg-accent);
+}
+
 TextField,
 TextView {
 	color: var(--fg-normal);
