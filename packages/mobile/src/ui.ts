@@ -218,7 +218,7 @@ function now(): Temporal.PlainTime {
 /** Lets the user pick a time of day with the Material clock picker, resolving with `null` if they cancel. */
 export async function pickTime(initial: Temporal.PlainTime = now()): Promise<Temporal.PlainTime | null> {
 	const time = await clockPicker(initial);
-	return time == 'none' ? null : time;
+	return time instanceof Temporal.PlainTime ? time : null;
 }
 
 /** Lets the user pick a day and then a time, resolving with `null` if they cancel either. */
@@ -246,7 +246,7 @@ export async function pickDateAndTime(
 	if (!date) return null;
 	const time = await clockPicker(initial.time ?? now(), noTime);
 	if (!time) return null;
-	return { date, time: time == 'none' ? null : time };
+	return { date, time: time instanceof Temporal.PlainTime ? time : null };
 }
 
 /** Opens the system share sheet with `content` as plain text. */
