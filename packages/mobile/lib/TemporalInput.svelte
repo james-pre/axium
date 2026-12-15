@@ -1,14 +1,8 @@
 <script lang="ts">
 	import type { ZodTemporalSchema } from '@axium/core';
-	import {
-		calendarUnits,
-		exactUnits,
-		splitDuration,
-		temporalKind,
-		timeZoneOptions,
-		unitName,
-		type DurationUnit,
-	} from '@axium/mobile/forms';
+	import * as forms from '@axium/client/forms';
+	import { durationUnits, monthNames, parseTemporal, temporalKind, timeText, type DurationUnit } from '@axium/client/forms';
+	import { timeZoneOptions, unitName } from '@axium/mobile/forms';
 	import calendar from '@axium/mobile/icons/regular/calendar';
 	import clock from '@axium/mobile/icons/regular/clock';
 	import xmark from '@axium/mobile/icons/xmark';
@@ -31,22 +25,8 @@
 	const { schema, value, readonly, optional, hint, onchange }: Props = $props();
 
 	const kind = $derived(temporalKind(schema));
-
-	function from(input: unknown): any {
-		if (input === null || input === undefined || input === '') return null;
-		try {
-			return schema._zod.def.class.from(input as any);
-		} catch {
-			return null;
-		}
-	}
-
-	const parsed = $derived(from(value));
+	const parsed = $derived(parseTemporal(schema, value));
 	const deviceZone = Temporal.Now.timeZoneId();
-
-	function minuteText(time: Temporal.PlainDateTime | Temporal.PlainTime): string {
-		return time.toString({ smallestUnit: time.second || time.millisecond ? 'second' : 'minute' });
-	}
 
 	function dateBounds(toDate: (limit: any) => Temporal.PlainDate) {
 		return {
@@ -66,10 +46,7 @@
 
 	/* Year and month */
 
-	const months = Array.from({ length: 12 }, (_, i) => ({
-		value: i + 1,
-		label: Temporal.PlainDate.from({ year: 2000, month: i + 1, day: 1 }).toLocaleString(undefined, { month: 'long' }),
-	}));
+	const months = monthNames().map((label, i) => ({ value: i + 1, label }));
 
 	let yearDraft = $state('');
 	$effect(() => {
@@ -83,11 +60,10 @@
 
 	/* Duration */
 
-	const split = $derived(kind == 'Duration' && parsed ? splitDuration(parsed) : null);
+	const split = $derived(kind == 'Duration' && parsed ? forms.splitDuration(parsed) : null);
 	let chosenUnit = $state<DurationUnit>();
 	const unit = $derived<DurationUnit>(chosenUnit ?? split?.unit ?? 'minutes');
-	const allowsCalendarUnits = $derived(!!(schema._zod.def as { relativeTo?: unknown }).relativeTo || !schema._zod.def.checks?.length);
-	const units = $derived<DurationUnit[]>(allowsCalendarUnits ? [...exactUnits, ...calendarUnits] : [...exactUnits]);
+	const units = $derived(durationUnits(schema));
 
 	let amountDraft = $state('');
 	$effect(() => {
@@ -95,13 +71,8 @@
 	});
 
 	function amountIn(durationUnit: DurationUnit): string {
-		if (!parsed || kind != 'Duration') return '';
-		if (split?.unit == durationUnit) return String(split.amount);
-		try {
-			return String(parsed.total({ unit: durationUnit }));
-		} catch {
-			return '';
-		}
+		if (kind != 'Duration') return '';
+		return String(forms.durationAmount(parsed, durationUnit) ?? '');
 	}
 
 	function emitDuration(amount: string, durationUnit: DurationUnit): void {
@@ -140,7 +111,7 @@
 			}
 			case 'PlainTime': {
 				const time = await pickTime(parsed ?? undefined);
-				if (time) onchange(minuteText(time));
+				if (time) onchange(timeText(time));
 				return;
 			}
 			case 'PlainDateTime': {
@@ -148,7 +119,7 @@
 					parsed ?? undefined,
 					dateBounds(limit => limit.toPlainDate())
 				);
-				if (dateTime) onchange(minuteText(dateTime));
+				if (dateTime) onchange(timeText(dateTime));
 				return;
 			}
 			case 'Instant': {

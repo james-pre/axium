@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { SecretInfo, ZodPref } from '@axium/core';
-	import { infoOf, isAvailable, isSection, secretsContext, unwrap, type SecretsGetter } from '@axium/mobile/forms';
+	import * as forms from '@axium/client/forms';
+	import { infoOf, secretsContext, type FormSchema, type SecretsGetter } from '@axium/client/forms';
 	import flask from '@axium/mobile/icons/regular/flask';
 	import * as locales from '@james-pre/locales';
-	import { text } from '@james-pre/locales';
 	import { getContext, setContext } from 'svelte';
 	import { getByString } from 'utilium';
 	import Icon from './Icon.svelte';
@@ -11,7 +11,7 @@
 
 	interface Props {
 		rootValue: any;
-		schema: Extract<ZodPref, { type: 'object' | 'record' }>;
+		schema: FormSchema;
 		/** May return a promise, which secret fields wait on to report errors */
 		updateValue(value: any): unknown;
 		/** Where the value is in `rootValue`, which renders the form as a section when set */
@@ -40,12 +40,7 @@
 	const parentSecrets = getContext<SecretsGetter | undefined>(secretsContext);
 	setContext<SecretsGetter>(secretsContext, () => secrets ?? parentSecrets?.());
 
-	/** A section's `enabled` field, which disables the rest of the section when false */
-	const toggle = $derived.by((): ZodPref | undefined => {
-		if (!path || schema.type != 'object') return;
-		const field: ZodPref | undefined = schema.shape.enabled;
-		if (field && unwrap(field).type == 'boolean') return field;
-	});
+	const toggle = $derived(forms.sectionToggle(schema, path));
 
 	function valueAt(root: any): Record<string, unknown> {
 		return { ...(path ? getByString<any, string>(root, path) : root) };
@@ -59,37 +54,10 @@
 		return updateValue(root);
 	}
 
-	/** Whether each sibling field named in `requires` has one of the values it lists */
-	function meets(requires: Record<string, readonly unknown[]>): boolean {
-		if (schema.type != 'object') return true;
-		return Object.entries(requires).every(([key, allowed]) => {
-			const field: ZodPref | undefined = schema.shape[key];
-			return !field || allowed.includes(field.safeParse(value[key]).data);
-		});
-	}
-
-	const entries = $derived.by((): [string, ZodPref][] => {
-		if (schema.type == 'record') return Object.keys(value).map(key => [key, schema.valueType as ZodPref]);
-
-		const visible = Object.entries<ZodPref>(schema.shape).filter(([key, child]) => !(toggle && key == 'enabled') && isAvailable(child));
-		if (sort) visible.sort(([a], [b]) => a.localeCompare(b));
-		return [...visible.filter(([, child]) => !isSection(child)), ...visible.filter(([, child]) => isSection(child))];
-	});
-
-	/** A field's translation metadata, where sections without their own prefix nest under this form's prefix */
-	function childInfo(key: string, child: ZodPref): locales.ZodInfo | undefined {
-		const info = infoOf(child);
-		if (schema.type == 'record' || !isSection(child) || info?.prefix || !localeInfo?.prefix) return info;
-		return { ...info, prefix: `${localeInfo.prefix}.${key}` };
-	}
-
-	/** Sections are titled by the `$title` key under their prefix, or by their key when it is missing */
-	function childLabel(key: string, child: ZodPref, info?: locales.ZodInfo): string | undefined {
-		if (schema.type == 'record') return key;
-		if (info?.key) return;
-		if (info?.prefix && isSection(child)) return text(`${info.prefix}.$title`, { $default: key });
-		return localeInfo?.prefix ? text(`${localeInfo.prefix}.${key}`, { $default: key }) : key;
-	}
+	const meets = (requires: Record<string, readonly unknown[]>) => forms.meetsRequirements(schema, value, requires);
+	const entries = $derived(forms.formEntries(schema, value, !!toggle, sort));
+	const childInfo = (key: string, child: ZodPref) => forms.childInfo(schema, localeInfo, key, child);
+	const childLabel = (key: string, child: ZodPref, info?: locales.ZodInfo) => forms.childLabel(schema, localeInfo, key, child, info);
 
 	const disabled = $derived(readonly || (!!toggle && !meets({ enabled: [true] })));
 </script>

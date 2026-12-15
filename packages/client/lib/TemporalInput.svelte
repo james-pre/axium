@@ -1,64 +1,12 @@
 <script lang="ts" module>
 	import { timeZones, type ZodTemporalSchema } from '@axium/core';
-
-	export type TemporalKind = 'Duration' | 'Instant' | 'PlainDate' | 'PlainDateTime' | 'PlainTime' | 'PlainYearMonth' | 'ZonedDateTime';
-
-	const exactUnits = ['seconds', 'minutes', 'hours', 'days'] as const;
-	const calendarUnits = ['weeks', 'months', 'years'] as const;
-	type DurationUnit = (typeof exactUnits)[number] | (typeof calendarUnits)[number];
+	import * as forms from '@axium/client/forms';
+	import { durationUnits, groupedTimeZones, monthNames, parseTemporal, temporalKind, timeText, type DurationUnit } from '@axium/client/forms';
 
 	/** The localized name of a duration unit, pluralized for `amount` */
 	function unitName(unit: DurationUnit, amount: number): string {
 		const format = new Intl.NumberFormat(undefined, { style: 'unit', unit: unit.slice(0, -1), unitDisplay: 'long' });
 		return format.formatToParts(amount).find(part => part.type == 'unit')?.value ?? unit;
-	}
-
-	/** A duration as a whole number of its largest exact unit, or as a single calendar field */
-	function splitDuration(duration: Temporal.Duration): { amount: number; unit: DurationUnit } | null {
-		const calendar = calendarUnits.filter(unit => duration[unit]);
-		if (calendar.length) {
-			if (calendar.length > 1 || exactUnits.some(unit => duration[unit]) || duration.milliseconds) return null;
-			return { amount: duration[calendar[0]], unit: calendar[0] };
-		}
-
-		for (const unit of exactUnits.toReversed()) {
-			const amount = duration.total(unit);
-			if (Number.isInteger(amount)) return { amount, unit };
-		}
-		return null;
-	}
-
-	interface TimeZoneGroup {
-		region: string;
-		zones: { id: string; label: string }[];
-	}
-
-	let timeZoneGroups: TimeZoneGroup[] | undefined;
-
-	/** Time zones grouped by region and labeled with their current UTC offset */
-	function groupedTimeZones(): TimeZoneGroup[] {
-		if (timeZoneGroups) return timeZoneGroups;
-
-		const groups = new Map<string, TimeZoneGroup['zones']>();
-		for (const id of timeZones) {
-			const [region, ...rest] = id.split('/');
-			const place = (rest.length ? rest.join(' / ') : region).replaceAll('_', ' ');
-			const offset = Temporal.Now.zonedDateTimeISO(id).offset;
-			const zones = groups.get(rest.length ? region : '') ?? [];
-			zones.push({ id, label: `${place} (UTC${offset})` });
-			groups.set(rest.length ? region : '', zones);
-		}
-
-		timeZoneGroups = Array.from(groups, ([region, zones]) => ({ region, zones }));
-		return timeZoneGroups;
-	}
-
-	/** Text for a date and time or time input, including seconds only when there are any */
-	function inputText(time: Temporal.PlainDateTime | Temporal.PlainTime): string {
-		const smallestUnit = time.second || time.millisecond ? 'second' : 'minute';
-		return time instanceof Temporal.PlainTime
-			? time.toString({ smallestUnit })
-			: time.toString({ smallestUnit, calendarName: 'never' });
 	}
 
 	function shortZoneName(timeZone: string): string {
@@ -81,18 +29,8 @@
 
 	let { id, schema, value, required, readonly, invalid, onchange }: Props = $props();
 
-	const kind = $derived(schema._zod.def.class.name as TemporalKind);
-
-	function from(input: unknown): any {
-		if (input === null || input === undefined || input === '') return null;
-		try {
-			return schema._zod.def.class.from(input as any);
-		} catch {
-			return null;
-		}
-	}
-
-	const parsed = $derived(from(value));
+	const kind = $derived(temporalKind(schema));
+	const parsed = $derived(parseTemporal(schema, value));
 	const deviceZone = Temporal.Now.timeZoneId();
 
 	function bound(which: 'minimum' | 'maximum', toText: (value: any) => string): string | undefined {
@@ -118,7 +56,7 @@
 	const zone = $derived(chosenZone ?? (parsed as Temporal.ZonedDateTime | null)?.timeZoneId ?? deviceZone);
 
 	function zonedText(zoned: Temporal.ZonedDateTime | null, timeZone: string): string {
-		return zoned ? inputText(zoned.withTimeZone(timeZone).toPlainDateTime()) : '';
+		return zoned ? timeText(zoned.withTimeZone(timeZone).toPlainDateTime()) : '';
 	}
 
 	function emitZoned(event: Event, local: string, timeZone: string) {
@@ -127,9 +65,7 @@
 
 	/* Year and month */
 
-	const months = Array.from({ length: 12 }, (_, i) =>
-		Temporal.PlainDate.from({ year: 2000, month: i + 1, day: 1 }).toLocaleString(undefined, { month: 'long' })
-	);
+	const months = monthNames();
 
 	function emitYearMonth(event: Event, year: string, month: string) {
 		emit(event, () => (year && month ? Temporal.PlainYearMonth.from({ year: Number(year), month: Number(month) }).toString() : null));
@@ -137,32 +73,13 @@
 
 	/* Duration */
 
-	const split = $derived(parsed ? splitDuration(parsed) : null);
+	const split = $derived(parsed ? forms.splitDuration(parsed) : null);
 	let chosenUnit = $state<DurationUnit>();
 	const unit = $derived<DurationUnit>(chosenUnit ?? split?.unit ?? 'minutes');
-	const allowsCalendarUnits = $derived(!!(schema._zod.def as { relativeTo?: unknown }).relativeTo || !schema._zod.def.checks?.length);
-	const units = $derived<DurationUnit[]>(allowsCalendarUnits ? [...exactUnits, ...calendarUnits] : [...exactUnits]);
+	const units = $derived(durationUnits(schema));
 
-	function amountIn(durationUnit: DurationUnit): number | '' {
-		if (!parsed) return '';
-		if (split?.unit == durationUnit) return split.amount;
-		try {
-			return parsed.total({ unit: durationUnit });
-		} catch {
-			return '';
-		}
-	}
-
-	function durationBound(which: 'minimum' | 'maximum', durationUnit: DurationUnit): number | undefined {
-		const limit: Temporal.Duration | null = schema[which];
-		if (!limit) return which == 'minimum' ? 0 : undefined;
-		try {
-			const total = limit.total({ unit: durationUnit });
-			return which == 'minimum' ? Math.ceil(total) : Math.floor(total);
-		} catch {
-			return undefined;
-		}
-	}
+	const amountIn = (durationUnit: DurationUnit) => forms.durationAmount(parsed, durationUnit) ?? '';
+	const durationBound = (which: 'minimum' | 'maximum', durationUnit: DurationUnit) => forms.durationBound(schema, which, durationUnit);
 
 	function emitDuration(event: Event, amount: string, durationUnit: DurationUnit) {
 		emit(event, () => (amount === '' ? null : Temporal.Duration.from({ [durationUnit]: Number(amount) }).toString()));
@@ -186,9 +103,9 @@
 			{id}
 			type="time"
 			step={parsed?.second ? 1 : 60}
-			value={parsed ? inputText(parsed) : ''}
-			min={bound('minimum', inputText)}
-			max={bound('maximum', inputText)}
+			value={parsed ? timeText(parsed) : ''}
+			min={bound('minimum', timeText)}
+			max={bound('maximum', timeText)}
 			{required}
 			{readonly}
 			onchange={e => emit(e, () => inputValue(e) || null)}
@@ -198,9 +115,9 @@
 			{id}
 			type="datetime-local"
 			step={parsed?.second ? 1 : 60}
-			value={parsed ? inputText(parsed) : ''}
-			min={bound('minimum', inputText)}
-			max={bound('maximum', inputText)}
+			value={parsed ? timeText(parsed) : ''}
+			min={bound('minimum', timeText)}
+			max={bound('maximum', timeText)}
 			{required}
 			{readonly}
 			onchange={e => emit(e, () => inputValue(e) || null)}

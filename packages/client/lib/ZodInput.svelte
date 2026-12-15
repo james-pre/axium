@@ -3,14 +3,15 @@
 	import { zIsTemporal, type ZodPref } from '@axium/core';
 	import feature from '@axium/core/features';
 	import * as locales from '@james-pre/locales';
+	import * as forms from '@axium/client/forms';
+	import { isSchemaPart, partText, secretsContext, splitTemplate, type Field, type SecretsGetter } from '@axium/client/forms';
 	import { getContext } from 'svelte';
 	import type { HTMLInputAttributes } from 'svelte/elements';
-	import { getByString, pick, setByString } from 'utilium';
-	import { prettifyError, type z } from 'zod';
+	import { getByString, pick } from 'utilium';
 	import Icon from './Icon.svelte';
 	import Secret from './Secret.svelte';
 	import TemporalInput from './TemporalInput.svelte';
-	import ZodForm, { secretsContext, type SecretsGetter } from './ZodForm.svelte';
+	import ZodForm from './ZodForm.svelte';
 	import ZodInput from './ZodInput.svelte';
 
 	interface Props {
@@ -68,107 +69,32 @@
 		return date.toTemporalInstant().toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDate().toString({ calendarName: 'never' });
 	}
 
-	/** Temporal values are compared as strings, since comparing them with `==` throws */
-	function equal(a: unknown, b: unknown): boolean {
-		if (!zIsTemporal(schema)) return a == b;
-		return a !== null && a !== undefined && b !== null && b !== undefined && String(a) == String(b);
-	}
+	const field: Field = { schema, path, optional, empty, defaultValue };
 
 	function onchange(e: Event) {
-		if (optional && (value === '' || value === null || value === undefined)) {
-			error = null;
-			if (getByString(rootValue, path) === empty) return;
-			if (empty === null) setByString(rootValue, path, null);
-			else removeValue();
-			updateValue(rootValue);
-			return;
-		}
-
-		let val;
-
-		try {
-			val = schema.parse(value);
-			error = null;
-		} catch (e: any) {
-			error = prettifyError(e);
-			return;
-		}
-
-		if (e instanceof KeyboardEvent && e.key !== 'Enter') return;
-
-		const oldValue = getByString(rootValue, path);
-		if (equal(val, oldValue)) return;
-
-		if (equal(defaultValue, val)) removeValue();
-		else setByString(rootValue, path, val);
-
-		updateValue(rootValue);
+		const result = forms.updateField(rootValue, field, value, !(e instanceof KeyboardEvent && e.key !== 'Enter'));
+		error = result.error;
+		if (result.changed) updateValue(rootValue);
 	}
 
-	function removeValue() {
-		const parts = path.split('.');
-		const prop = parts.pop()!;
-		delete getByString<Record<string, any>>(rootValue, parts.join('.'))![prop];
-	}
-
-	/** Sends a new secret, then drops it from `rootValue` so later updates don't send it again */
-	async function saveSecret(secret: string) {
-		const result = schema.safeParse(secret);
-		if (!result.success) throw prettifyError(result.error);
-
-		setByString(rootValue, path, result.data);
-		try {
-			await updateValue(rootValue);
-		} finally {
-			removeValue();
-		}
-	}
+	const saveSecret = (secret: string) => forms.saveSecret(rootValue, field, secret, updateValue);
 
 	const oninput = onchange;
-
-	function isSchemaPart(part: unknown): part is z.core.$ZodType {
-		return typeof part == 'object' && part !== null;
-	}
-
-	/** Splits a template literal into the values of its parts, using defaults when it does not match. */
-	function splitTemplate(parts: readonly unknown[], template: unknown): string[] {
-		const sources = parts.map((part, i) =>
-			isSchemaPart(part)
-				? `(?<part${i}>${part._zod.pattern?.source.replace(/^\^|\$$/g, '') ?? '.*'})`
-				: String(part).replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
-		);
-		const groups = typeof template == 'string' ? new RegExp('^' + sources.join('') + '$').exec(template)?.groups : undefined;
-
-		return parts.map((part, i) => {
-			if (!isSchemaPart(part)) return String(part);
-			return groups?.[`part${i}`] ?? (part._zod.def.type == 'literal' ? String([...(part._zod.values ?? [])][0]) : '');
-		});
-	}
 
 	function setTemplatePart(
 		parts: readonly unknown[],
 		index: number,
 		event: Event & { currentTarget: HTMLInputElement | HTMLSelectElement }
 	) {
-		const values = splitTemplate(parts, value);
-		values[index] = event.currentTarget.value;
-		value = values.join('');
+		value = forms.replaceTemplatePart(parts, value, index, event.currentTarget.value);
 		onchange(event);
 	}
 
-	function partText(part: z.core.$ZodType, literal: string): string {
-		const prefix = locales.zod.get(part)?.prefix;
-		return prefix ? text(`${prefix}.${literal}`, { $default: literal }) : literal;
-	}
-
 	/** Localize text for a given field in the current schema. */
-	function subText(name: string, replacements?: ReplacementOptions & Record<string, any>): string | undefined {
-		if (!localeInfo?.prefix) return replacements?.$default;
-		return text(`${localeInfo.prefix}.${name}`, replacements);
-	}
+	const subText = (name: string, replacements?: ReplacementOptions & Record<string, any>) => forms.fieldText(localeInfo, name, replacements);
 
-	const labelText = $derived(localeInfo?.key ? text(localeInfo.key) : label || path);
-	const placeholder = $derived(noLabel == 'placeholder' ? labelText : localeInfo?.placeholder ? text(localeInfo.placeholder) : undefined);
+	const labelText = $derived(forms.fieldLabel(localeInfo, label, path));
+	const placeholder = $derived(forms.fieldPlaceholder(localeInfo, labelText, noLabel));
 
 	/** Array element types that indicate the array should put elements on their own lines */
 	const largeArrayTypes = ['object', 'array', 'record', 'tuple', 'template_literal'];

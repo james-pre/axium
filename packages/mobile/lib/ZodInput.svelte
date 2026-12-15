@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { zIsTemporal, type ZodPref } from '@axium/core';
 	import feature from '@axium/core/features';
-	import { isSchemaPart, secretsContext, splitTemplate, type SecretsGetter } from '@axium/mobile/forms';
+	import * as forms from '@axium/client/forms';
+	import { isSchemaPart, partText, secretsContext, splitTemplate, type Field, type SecretsGetter } from '@axium/client/forms';
 	import fileLock from '@axium/mobile/icons/file-lock';
 	import lockKeyhole from '@axium/mobile/icons/lock-keyhole';
 	import plus from '@axium/mobile/icons/plus';
@@ -15,7 +16,6 @@
 	import { Dialogs, Utils } from '@nativescript/core';
 	import { getContext } from 'svelte';
 	import { getByString, setByString } from 'utilium';
-	import { prettifyError, type z } from 'zod';
 	import Icon from './Icon.svelte';
 	import Select from './Select.svelte';
 	import TemporalInput from './TemporalInput.svelte';
@@ -71,45 +71,12 @@
 		draft = value === undefined || value === null ? '' : String(value);
 	});
 
-	/** Temporal values are compared as strings, since comparing them with `==` throws */
-	function equal(a: unknown, b: unknown): boolean {
-		if (!zIsTemporal(schema)) return a == b;
-		return a !== null && a !== undefined && b !== null && b !== undefined && String(a) == String(b);
-	}
-
-	function removeValue(): void {
-		const parts = path.split('.');
-		const key = parts.pop()!;
-		const parent = parts.length ? getByString<any, string>(rootValue, parts.join('.')) : rootValue;
-		delete parent?.[key];
-	}
+	const field: Field = { schema, path, optional, empty, defaultValue };
 
 	function onchange(): void {
-		if (optional && (value === '' || value === null || value === undefined)) {
-			error = null;
-			if (getByString(rootValue, path) === empty) return;
-			if (empty === null) setByString(rootValue, path, null);
-			else removeValue();
-			updateValue(rootValue);
-			return;
-		}
-
-		let parsed;
-		try {
-			parsed = schema.parse(value);
-			error = null;
-		} catch (thrown: any) {
-			error = prettifyError(thrown);
-			return;
-		}
-
-		const oldValue = getByString(rootValue, path);
-		if (equal(parsed, oldValue)) return;
-
-		if (equal(defaultValue, parsed)) removeValue();
-		else setByString(rootValue, path, parsed);
-
-		updateValue(rootValue);
+		const result = forms.updateField(rootValue, field, value);
+		error = result.error;
+		if (result.changed) updateValue(rootValue);
 	}
 
 	function set(next: unknown): void {
@@ -128,19 +95,6 @@
 		}
 	}
 
-	/** Sends a new secret, then drops it from `rootValue` so later updates don't send it again */
-	async function saveSecret(secret: string): Promise<void> {
-		const result = schema.safeParse(secret);
-		if (!result.success) throw prettifyError(result.error);
-
-		setByString(rootValue, path, result.data);
-		try {
-			await updateValue(rootValue);
-		} finally {
-			removeValue();
-		}
-	}
-
 	async function editSecret(): Promise<void> {
 		const result = await Dialogs.prompt({
 			title: labelText,
@@ -150,7 +104,7 @@
 			cancelButtonText: text('generic.cancel'),
 		});
 		if (!result.result || !result.text) return;
-		await saveSecret(result.text);
+		await forms.saveSecret(rootValue, field, result.text, updateValue);
 		secretSaved = true;
 	}
 
@@ -159,21 +113,11 @@
 	const secretSource = $derived(secretSaved ? secretInfo.store : secretInfo.source);
 
 	function setTemplatePart(parts: readonly unknown[], index: number, part: string): void {
-		const values = splitTemplate(parts, value);
-		values[index] = part;
-		set(values.join(''));
-	}
-
-	function partText(part: z.core.$ZodType, literal: string): string {
-		const prefix = locales.zod.get(part)?.prefix;
-		return prefix ? text(`${prefix}.${literal}`, { $default: literal }) : literal;
+		set(forms.replaceTemplatePart(parts, value, index, part));
 	}
 
 	/** Localize text for a given field in the current schema. */
-	function subText(name: string, replacements?: ReplacementOptions & Record<string, any>): string {
-		if (!localeInfo?.prefix) return replacements?.$default ?? name;
-		return text(`${localeInfo.prefix}.${name}`, replacements);
-	}
+	const subText = (name: string, replacements?: ReplacementOptions & Record<string, any>) => forms.fieldText(localeInfo, name, replacements);
 
 	async function chooseDate(): Promise<void> {
 		const current = value instanceof Date ? value : null;
@@ -199,8 +143,8 @@
 		onchange();
 	}
 
-	const labelText = $derived(localeInfo?.key ? text(localeInfo.key) : label || path);
-	const placeholder = $derived(noLabel == 'placeholder' ? labelText : localeInfo?.placeholder ? text(localeInfo.placeholder) : undefined);
+	const labelText = $derived(forms.fieldLabel(localeInfo, label, path));
+	const placeholder = $derived(forms.fieldPlaceholder(localeInfo, labelText, noLabel));
 	const keyboard = $derived(
 		schema.type == 'number' || schema.type == 'bigint'
 			? schema.type == 'bigint' || schema.format?.includes('int')
