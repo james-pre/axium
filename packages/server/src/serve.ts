@@ -9,8 +9,8 @@ import { join } from 'node:path/posix';
 import { styleText } from 'node:util';
 import config from './config.js';
 import { convertFromResponse, convertToRequest } from './internal_requests.js';
-import { error, handleAPIRequest, handleResponseError, json } from './requests.js';
-import { resolveRoute, type MaybePromise } from './routes.js';
+import { error, handleAPIRequest, handleResponseError, json, parseParams } from './requests.js';
+import { resolveRoute, type MaybePromise, type ServerRoute } from './routes.js';
 
 async function handleRequestDefault(req: Request): Promise<Response> {
 	const url = new URL(req.url);
@@ -31,6 +31,7 @@ async function handleRequestDefault(req: Request): Promise<Response> {
 			error(405, `Method ${req.method} not allowed for ${route.path}`);
 		}
 		try {
+			parseParams(route, params!);
 			const result = await run(req, params!);
 			if (result instanceof Response) return result;
 			return json(result);
@@ -110,11 +111,13 @@ async function _getMultiBuildHandler(): Promise<(req: Http2ServerRequest, res: H
 }
 
 async function _runRoute(
+	route: ServerRoute,
 	run: (request: Request, params: Partial<Record<string, unknown>>) => MaybePromise<object | Response>,
 	request: Request,
 	params: Partial<Record<string, unknown>>
 ): Promise<Response> {
 	try {
+		parseParams(route, params);
 		const result = await run(request, params);
 		if (result instanceof Response) return result;
 		return json(result);
@@ -153,7 +156,7 @@ async function _getLinkedBuildHandler(
 				res.writeHead(405).end(`Method ${request.method} not allowed for ${route.path}`);
 				return;
 			}
-			void _runRoute(run, request, params).then(response => convertFromResponse(res, response));
+			void _runRoute(route, run, request, params).then(response => convertFromResponse(res, response));
 			return;
 		}
 

@@ -183,15 +183,8 @@ export function withError(text: string, code: number = 500) {
 	};
 }
 
-export async function handleAPIRequest(request: Request, params: Record<string, any>, route: ServerRoute): Promise<Response> {
-	const method = request.method as RequestMethod;
-
-	const warnings: string[] = [];
-	if (route.api && !request.headers.get('Accept')?.includes('application/json')) {
-		warnings.push('Only application/json is supported');
-		request.headers.set('Accept', 'application/json');
-	}
-
+/** Validate and transform route parameters in place */
+export function parseParams(route: ServerRoute, params: Record<string, any>): void {
 	for (const [key, type] of Object.entries(route.params || {})) {
 		if (!type) continue;
 
@@ -201,6 +194,18 @@ export async function handleAPIRequest(request: Request, params: Record<string, 
 			error(400, `Invalid parameter: ${e instanceof z.core.$ZodError ? z.prettifyError(e) : '<unknown error>'}`);
 		}
 	}
+}
+
+export async function handleAPIRequest(request: Request, params: Record<string, any>, route: ServerRoute): Promise<Response> {
+	const method = request.method as RequestMethod;
+
+	const warnings: string[] = [];
+	if (route.api && !request.headers.get('Accept')?.includes('application/json')) {
+		warnings.push('Only application/json is supported');
+		request.headers.set('Accept', 'application/json');
+	}
+
+	parseParams(route, params);
 
 	if (typeof route[method] != 'function') error(405, `Method ${method} not allowed for ${route.path}`);
 
