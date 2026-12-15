@@ -12,6 +12,7 @@
 	const {
 		task,
 		depth = 0,
+		mirror = false,
 		active = false,
 		isNew = false,
 		ontoggle,
@@ -21,6 +22,8 @@
 	}: {
 		task: Task;
 		depth?: number;
+		/** Whether the task is only shown for context, so its completion can't be toggled here */
+		mirror?: boolean;
 		/** Whether the task is being edited */
 		active?: boolean;
 		/** Whether the task was just created, so that closing its editor empty deletes it */
@@ -35,7 +38,12 @@
 </script>
 
 <gridLayout rows="auto" columns="auto, *" class={active ? 'TaskItem active' : 'TaskItem'} marginLeft={depth * 32} {onlongPress}>
-	<gridLayout col="0" class="check" verticalAlignment={active ? 'top' : 'middle'} ontap={ontoggle}>
+	<gridLayout
+		col="0"
+		class={mirror ? 'check mirror' : 'check'}
+		verticalAlignment={active ? 'top' : 'middle'}
+		ontap={mirror ? undefined : ontoggle}
+	>
 		<Icon icon={task.completed ? circleCheck : circle} size={22} class={task.completed ? 'accent' : ''} />
 	</gridLayout>
 	{#if active}
@@ -74,6 +82,10 @@
 
 	.check {
 		padding: 12;
+	}
+
+	.check.mirror {
+		opacity: 0.69;
 	}
 
 	.summary {

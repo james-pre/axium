@@ -27,7 +27,7 @@
 	import { Application, Utils, type AndroidActivityBackPressedEventData } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
 	import { askForNotifications, savedReminderContext, scheduleReminders } from './reminders';
-	import { exportTasks, taskRows, type CompletedSubtasks } from './rows';
+	import { exportTasks, rowKey, taskRows, type CompletedSubtasks } from './rows';
 	import {
 		addTask,
 		createList,
@@ -54,7 +54,7 @@
 		tasksPreferences = $state.raw<TasksPreferences | null>(saved?.preferences ?? null),
 		homeTimeZone = $state(saved?.timeZone ?? 'UTC'),
 		debug = $state(false),
-		editing = $state<{ id: string; isNew: boolean } | null>(null);
+		editing = $state<{ id: string; isNew: boolean; mirror: boolean } | null>(null);
 
 	const completedSubtasks = $derived<CompletedSubtasks>(tasksPreferences?.show_completed_subtasks ?? 'inline');
 
@@ -113,8 +113,8 @@
 		void attempt(() => updateTask(task, { completed: !task.completed }));
 	}
 
-	function edit(task: Task, isNew: boolean = false): void {
-		editing = { id: task.id, isNew };
+	function edit(task: Task, isNew: boolean = false, mirror: boolean = false): void {
+		editing = { id: task.id, isNew, mirror };
 	}
 
 	function closeEditorOnBack(event: AndroidActivityBackPressedEventData): void {
@@ -259,15 +259,17 @@
 		<pullToRefresh refreshing={loading} onrefresh={load}>
 			<scrollView>
 				<stackLayout class="rows">
-					{#each rows as row (row.type == 'task' ? row.task.id : 'completed')}
+					{#each rows as row (rowKey(row))}
 						{#if row.type == 'task'}
+							{const active = editing?.id == row.task.id && editing.mirror == row.mirror}
 							<TaskItem
 								task={row.task}
 								depth={row.depth}
-								active={editing?.id == row.task.id}
-								isNew={editing?.id == row.task.id && editing.isNew}
+								mirror={row.mirror}
+								{active}
+								isNew={active && editing!.isNew}
 								ontoggle={() => toggle(row.task)}
-								onselect={() => edit(row.task)}
+								onselect={() => edit(row.task, false, row.mirror)}
 								ondone={() => (editing = null)}
 								onlongPress={() => attempt(() => taskMenu(row.task))}
 							/>
