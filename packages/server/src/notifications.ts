@@ -50,7 +50,7 @@ function loadKey(): VapidKey | null {
 		const point = concat(Uint8Array.of(4), Uint8Array.fromBase64(x!, base64url), Uint8Array.fromBase64(y!, base64url));
 		vapidKey = { privateKey, publicKey: point.toBase64(base64url) };
 	} catch (e) {
-		io.debug('Push notifications are disabled:', io.errorText(e));
+		io.debug('Push notifications to browsers are disabled:', io.errorText(e));
 		vapidKey = null;
 	}
 
@@ -129,7 +129,7 @@ function topicOf(tag: string): string {
 async function send(
 	subscription: Selectable<Schema['push_subscriptions']>,
 	payload: Uint8Array,
-	key: VapidKey,
+	key: VapidKey | null,
 	topic: string | undefined
 ): Promise<void> {
 	const sender = createECDH('prime256v1');
@@ -149,6 +149,8 @@ async function send(
 		if (!message) await database.deleteFrom('push_subscriptions').where('endpoint', '=', subscription.endpoint).execute();
 		return;
 	}
+
+	if (!key) return;
 
 	const response = await fetch(subscription.endpoint, {
 		method: 'POST',
@@ -178,7 +180,7 @@ async function send(
 export async function notify(userIds: string | string[], notification: PushNotification): Promise<void> {
 	const key = loadKey();
 	userIds = [userIds].flat();
-	if (!key || !userIds.length) return;
+	if (!userIds.length) return;
 
 	const payload = encodeUTF8(JSON.stringify(notification));
 	const topic = notification.tag && topicOf(notification.tag);
