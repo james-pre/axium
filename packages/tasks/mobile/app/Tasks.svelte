@@ -261,7 +261,7 @@
 				<stackLayout class="rows">
 					{#each rows as row (rowKey(row))}
 						{#if row.type == 'task'}
-							{const active = editing?.id == row.task.id && editing.mirror == row.mirror}
+							{const active = $derived(editing?.id == row.task.id && editing.mirror == row.mirror)}
 							<TaskItem
 								task={row.task}
 								depth={row.depth}
