@@ -1,6 +1,6 @@
 {
 	"name": "@axium/tasks-mobile",
-	"version": "0.2.0",
+	"version": "0.2.1",
 	"private": true,
 	"author": "James Prevett <axium@jamespre.dev>",
 	"displayName": "Axium Tasks",
