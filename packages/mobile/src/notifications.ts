@@ -11,7 +11,7 @@ export const notificationAction = 'app.axium.NOTIFICATION';
 const shownKey = 'notifications.shown';
 
 /** How long to remember shown notifications, so the same one from push and a local alarm shows once */
-const shownRetention = Temporal.Duration.from({ days: 7 });
+const shownRetention = Temporal.Duration.from({ hours: 7 * 24 });
 
 function context(): android.content.Context {
 	return Utils.android.getApplicationContext();
