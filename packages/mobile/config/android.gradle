@@ -13,4 +13,15 @@ android {
 		versionName version
 		versionCode Math.max(1, major * 1000000 + minor * 1000 + patch)
 	}
+
+	def release = gradle.startParameter.taskNames.any { it.toLowerCase().contains('release') }
+	if (release) defaultConfig.ndk.abiFilters.clear()
+	splits {
+		abi {
+			enable release
+			reset()
+			include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+			universalApk false
+		}
+	}
 }
