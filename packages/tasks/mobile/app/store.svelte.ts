@@ -78,7 +78,7 @@ export async function updateTask(task: Task, changes: TaskChanges): Promise<void
 
 export async function addTask(listId: string, init: TaskChanges): Promise<Task> {
 	const task = await write(() => fetchAPI('PUT', 'task_lists/:id', init, listId));
-	saveList(listId, list => ({ ...list, tasks: [...list.tasks, task] }));
+	saveList(listId, list => ({ ...list, tasks: [...list.tasks.filter(other => other.id != task.id), task] }));
 	return task;
 }
 
