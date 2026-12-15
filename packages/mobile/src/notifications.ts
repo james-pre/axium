@@ -10,8 +10,8 @@ export const notificationAction = 'app.axium.NOTIFICATION';
 
 const shownKey = 'notifications.shown';
 
-/** How long to remember shown notifications, so the same one from push and a local alarm shows once, in milliseconds */
-const shownRetention = 7 * 24 * 3600_000;
+/** How long to remember shown notifications, so the same one from push and a local alarm shows once */
+const shownRetention = Temporal.Duration.from({ days: 7 });
 
 function context(): android.content.Context {
 	return Utils.android.getApplicationContext();
@@ -69,12 +69,16 @@ function markShown(notification: PushNotification): boolean {
 	const key = identity(notification);
 	if (!key) return false;
 
-	const now = Date.now();
-	const shown = JSON.parse(ApplicationSettings.getString(shownKey, '{}')) as Record<string, number>;
+	const shown = JSON.parse(ApplicationSettings.getString(shownKey, '{}')) as Record<string, string>;
 	if (key in shown) return true;
 
-	shown[key] = now;
-	for (const [other, time] of Object.entries(shown)) if (now - time > shownRetention) delete shown[other];
+	const now = Temporal.Now.instant();
+	shown[key] = now.toString();
+
+	const forgotten = now.subtract(shownRetention);
+	for (const [other, time] of Object.entries(shown)) {
+		if (Temporal.Instant.compare(Temporal.Instant.from(time), forgotten) < 0) delete shown[other];
+	}
 	ApplicationSettings.setString(shownKey, JSON.stringify(shown));
 	return false;
 }
