@@ -86,8 +86,9 @@
 
 	function taskActions(task: Task): WithRequired<ContextMenuItem, 'i'>[] {
 		const actions: WithRequired<ContextMenuItem, 'i'>[] = [
-			{ i: 'regular/calendar', text: text('tasks.due.set'), action: () => editDue(task) },
-			...(task.due ? [{ i: 'regular/calendar-xmark', text: text('tasks.due.clear'), action: () => setDue(task, null, true) }] : []),
+			task.due
+				? { i: 'regular/calendar-xmark', text: text('tasks.due.clear'), action: () => setDue(task, null, true) }
+				: { i: 'regular/calendar', text: text('tasks.due.set'), action: () => editDue(task) },
 			{
 				i: 'arrow-turn-down-right',
 				text: text('tasks.add_subtask'),
