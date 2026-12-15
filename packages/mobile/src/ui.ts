@@ -1,6 +1,7 @@
 import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
-import { Dialogs, Utils } from '@nativescript/core';
+import { Utils } from '@nativescript/core';
+import Confirm from '../lib/Confirm.svelte';
 import Menu from '../lib/Menu.svelte';
 import Prompt from '../lib/Prompt.svelte';
 import type { IconData } from './icons';
@@ -47,9 +48,14 @@ export async function promptText(
 	return result ?? null;
 }
 
-/** Asks the user to confirm an action labelled `okButtonText`. */
-export async function confirmAction(message: string, okButtonText: string): Promise<boolean> {
-	return !!(await Dialogs.confirm({ message, okButtonText, cancelButtonText: text('generic.cancel') }));
+/** Asks the user to confirm a destructive action labelled `confirmText`. */
+export async function confirmAction(message: string, confirmText: string): Promise<boolean> {
+	const confirmed = await showModal<boolean, object>({
+		page: Confirm,
+		props: { message, confirmText },
+		fullscreen: false,
+	});
+	return !!confirmed;
 }
 
 /** Whether the user has system animations turned on */
