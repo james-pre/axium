@@ -6,7 +6,7 @@ import { config } from './config.js';
 
 /* Credit to the SvelteKit team: https://github.com/sveltejs/kit/blob/8d1ba04825a540324bc003e85f36559a594aadc2/packages/kit/src/exports/node/index.js */
 function get_raw_body(req: Http2ServerRequest): ReadableStream | null {
-	if (!req.headers['content-type'] || req.method == 'GET' || req.method == 'HEAD') return null;
+	if (req.method == 'GET' || req.method == 'HEAD') return null;
 
 	const content_length = Number(req.headers['content-length']);
 
