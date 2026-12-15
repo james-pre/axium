@@ -88,7 +88,7 @@
 			<gridLayout rows="auto" columns="auto, auto" class="section-label">
 				<label col="0" text={label} textWrap={true} />
 				{#if localeInfo?.experimental}
-					<Icon col="1" icon={flask} size={14} marginLeft={6} verticalAlignment="center" />
+					<Icon col="1" icon={flask} size={14} marginLeft={6} verticalAlignment="middle" />
 				{/if}
 			</gridLayout>
 		{/if}

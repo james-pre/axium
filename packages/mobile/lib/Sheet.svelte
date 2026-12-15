@@ -31,7 +31,7 @@
 </script>
 
 <stackLayout class="Sheet" onloaded={setup}>
-	<stackLayout class="handle" />
+	<stackLayout class="handle" horizontalAlignment="center" />
 	{@render children()}
 </stackLayout>
 
@@ -50,7 +50,6 @@
 		height: 4;
 		border-radius: 2;
 		background-color: var(--fg-disabled);
-		horizontal-alignment: center;
 		margin-bottom: 8;
 		opacity: 0.5;
 	}

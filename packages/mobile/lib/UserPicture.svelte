@@ -53,6 +53,6 @@
 		color: white;
 		font-weight: bold;
 		text-align: center;
-		vertical-alignment: center;
+		vertical-align: middle;
 	}
 </style>

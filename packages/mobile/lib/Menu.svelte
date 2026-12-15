@@ -41,13 +41,13 @@
 							icon={entry.icon}
 							size={18}
 							class={entry.danger ? 'danger' : ''}
-							verticalAlignment="center"
+							verticalAlignment="middle"
 							marginRight={16}
 						/>
 					{/if}
-					<label col="1" text={entry.text} verticalAlignment="center" />
+					<label col="1" text={entry.text} verticalAlignment="middle" />
 					{#if entry.selected}
-						<Icon col="2" icon={check} size={16} class="accent" verticalAlignment="center" />
+						<Icon col="2" icon={check} size={16} class="accent" verticalAlignment="middle" />
 					{/if}
 				</gridLayout>
 			{/snippet}

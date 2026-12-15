@@ -21,6 +21,7 @@
 		"./styles.css": "./lib/styles.css",
 		"./svelte.config": "./config/svelte.js",
 		"./vite": "./config/vite.js",
+		"./tsconfig": "./config/tsconfig.json",
 		"./icons/*": {
 			"types": "./types/icon.d.ts"
 		},

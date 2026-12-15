@@ -51,5 +51,5 @@
 	ontap={() => isEnabled && open()}
 >
 	<label col="0" text={selected?.label ?? ''} marginRight={compact ? 8 : 0} />
-	<Icon col="1" icon={chevron} size={14} verticalAlignment="center" />
+	<Icon col="1" icon={chevron} size={14} verticalAlignment="middle" />
 </gridLayout>

@@ -163,7 +163,7 @@
 		<gridLayout rows="auto" columns="auto, auto" class="ZodInput-label">
 			<label col="0" class="subtle" text={labelText} textWrap={true} />
 			{#if localeInfo?.experimental}
-				<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="center" />
+				<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
 			{/if}
 		</gridLayout>
 	{/if}
@@ -202,9 +202,9 @@
 				col="0"
 				icon={(secretSource ?? secretInfo.store) == 'systemd' ? lockKeyhole : fileLock}
 				size={16}
-				verticalAlignment="center"
+				verticalAlignment="middle"
 			/>
-			<label row="0" col="1" class="secret-id" text={secretInfo.id} verticalAlignment="center" />
+			<label row="0" col="1" class="secret-id" text={secretInfo.id} verticalAlignment="middle" />
 			<button
 				row="0"
 				col="2"
@@ -265,10 +265,10 @@
 	</stackLayout>
 {:else if schema.type == 'boolean'}
 	<gridLayout rows="auto" columns="*, auto" class="ZodInput">
-		<gridLayout rows="auto" columns="auto, auto" col="0" verticalAlignment="center">
+		<gridLayout rows="auto" columns="auto, auto" col="0" verticalAlignment="middle">
 			<label col="0" text={labelText} textWrap={true} />
 			{#if localeInfo?.experimental}
-				<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="center" />
+				<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
 			{/if}
 		</gridLayout>
 		<switch col="1" checked={!!value} isEnabled={!readonly} oncheckedChange={event => event.value != !!value && set(event.value)} />
@@ -283,12 +283,12 @@
 			opacity={readonly ? 0.5 : 1}
 			ontap={() => !readonly && attempt(chooseDate)}
 		>
-			<Icon col="0" icon={calendar} size={16} marginRight={12} verticalAlignment="center" />
+			<Icon col="0" icon={calendar} size={16} marginRight={12} verticalAlignment="middle" />
 			<label
 				col="1"
 				text={value instanceof Date ? value.toLocaleDateString() : (placeholder ?? '')}
 				class={value instanceof Date ? '' : 'subtle'}
-				verticalAlignment="center"
+				verticalAlignment="middle"
 			/>
 			{#if value instanceof Date && optional && !readonly}
 				<stackLayout col="2" ontap={() => set(undefined)} paddingLeft={12}>
@@ -338,9 +338,9 @@
 		<wrapLayout class="ZodInput-template">
 			{#each schema.def.parts as part, i}
 				{#if !isSchemaPart(part)}
-					<label text={String(part)} verticalAlignment="center" marginRight={4} />
+					<label text={String(part)} verticalAlignment="middle" marginRight={4} />
 				{:else if part._zod.def.type == 'literal' && part._zod.values?.size == 1}
-					<label text={partText(part, parts[i])} verticalAlignment="center" marginRight={4} />
+					<label text={partText(part, parts[i])} verticalAlignment="middle" marginRight={4} />
 				{:else if part._zod.def.type == 'literal'}
 					<Select
 						title={labelText}
@@ -416,7 +416,7 @@
 			{/each}
 			{#if !readonly}
 				<gridLayout rows="auto" columns="auto, auto" class="element-add" ontap={addElement}>
-					<Icon col="0" icon={plus} size={16} verticalAlignment="center" />
+					<Icon col="0" icon={plus} size={16} verticalAlignment="middle" />
 					{#if noLabel == 'placeholder'}
 						<label col="1" text={labelText} marginLeft={8} />
 					{/if}
@@ -497,7 +497,7 @@
 
 	.element-action {
 		padding: 12;
-		vertical-alignment: center;
+		vertical-align: middle;
 	}
 
 	.element-add {

@@ -1,0 +1,19 @@
+{
+	"compilerOptions": {
+		"strict": true,
+		"target": "ES2023",
+		"module": "ESNext",
+		"moduleResolution": "bundler",
+		"lib": ["ESNext", "DOM"],
+		"verbatimModuleSyntax": true,
+		"experimentalDecorators": true,
+		"noEmit": true,
+		"skipLibCheck": true,
+		"resolveJsonModule": true,
+		"paths": {
+			"@nativescript/core": ["../node_modules/@nativescript/core"]
+		},
+		"types": ["@nativescript/types/globals", "@nativescript/types-android/lib/android-37"]
+	},
+	"files": ["../types/globals.d.ts", "../types/modules.d.ts", "../types/svelte-native.d.ts"]
+}

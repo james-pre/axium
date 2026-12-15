@@ -51,7 +51,7 @@
 <style>
 	.gate {
 		padding: 24;
-		vertical-alignment: center;
+		vertical-align: middle;
 	}
 
 	.gate > * {
