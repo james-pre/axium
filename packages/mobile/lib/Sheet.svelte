@@ -3,7 +3,14 @@
 	import { CoreTypes, Screen, type EventData, type View } from '@nativescript/core';
 	import type { Snippet } from 'svelte';
 
-	const { children }: { children: Snippet } = $props();
+	const {
+		children,
+		keyboard = false,
+	}: {
+		children: Snippet;
+		/** Whether to open the keyboard along with the sheet */
+		keyboard?: boolean;
+	} = $props();
 
 	interface ModalView extends View {
 		_dialogFragment?: { getDialog(): android.app.Dialog | null };
@@ -19,6 +26,7 @@
 			window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
 			window.getDecorView().setPadding(0, 0, 0, 0);
 			window.setWindowAnimations(android.R.style.Animation_InputMethod);
+			if (keyboard) window.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
 		}
 
 		if (!animationsEnabled()) return;

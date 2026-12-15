@@ -23,7 +23,7 @@
 	}
 </script>
 
-<Sheet>
+<Sheet keyboard>
 	<stackLayout class="Prompt">
 		<label class="title" text={title} textWrap={true} />
 		<textField
