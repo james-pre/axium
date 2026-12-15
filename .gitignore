@@ -14,3 +14,5 @@ packages/server/schemas
 !.github
 !.npmrc
 */android
+packages/**/mobile/native/**/debug
+packages/**/mobile/platforms/

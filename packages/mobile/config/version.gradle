@@ -1,0 +1,12 @@
+// Sets the app's version name and code from the version in its package.json
+import groovy.json.JsonSlurper
+
+def version = new JsonSlurper().parse(new File("$USER_PROJECT_ROOT/package.json")).version
+def (major, minor, patch) = version.tokenize('-+')[0].tokenize('.').collect { it as int }
+
+android {
+	defaultConfig {
+		versionName version
+		versionCode Math.max(1, major * 1000000 + minor * 1000 + patch)
+	}
+}
