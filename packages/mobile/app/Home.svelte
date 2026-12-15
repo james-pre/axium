@@ -2,7 +2,6 @@
 	import { accountInfo, currentAccount, type AccountInfo } from '@axium/mobile/account';
 	import { onIntent } from '@axium/mobile/intents';
 	import type { NewSessionResponse } from '@axium/core/auth';
-	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
 	import Account from './Account.svelte';
@@ -37,8 +36,7 @@
 	}
 </script>
 
-<page>
-	<actionBar title={text('mobile.app_name')} />
+<page actionBarHidden={true}>
 	{#if !account || renewing}
 		<Login server={account?.server} {renewing} onsignedin={signedIn} />
 	{:else}
