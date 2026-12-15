@@ -65,7 +65,11 @@ export function sectionToggle(schema: FormSchema, path: string): ZodPref | undef
 }
 
 /** Whether each sibling field named in `requires` has one of the values it lists */
-export function meetsRequirements(schema: FormSchema, value: Record<string, unknown>, requires: Record<string, readonly unknown[]>): boolean {
+export function meetsRequirements(
+	schema: FormSchema,
+	value: Record<string, unknown>,
+	requires: Record<string, readonly unknown[]>
+): boolean {
 	if (schema.type != 'object') return true;
 	return Object.entries(requires).every(([key, allowed]) => {
 		const field: ZodPref | undefined = schema.shape[key];
@@ -83,7 +87,12 @@ export function formEntries(schema: FormSchema, value: Record<string, unknown>, 
 }
 
 /** A field's translation metadata, where sections without their own prefix nest under the form's prefix */
-export function childInfo(schema: FormSchema, formInfo: locales.ZodInfo | undefined, key: string, child: ZodPref): locales.ZodInfo | undefined {
+export function childInfo(
+	schema: FormSchema,
+	formInfo: locales.ZodInfo | undefined,
+	key: string,
+	child: ZodPref
+): locales.ZodInfo | undefined {
 	const info = infoOf(child);
 	if (schema.type == 'record' || !isSection(child) || info?.prefix || !formInfo?.prefix) return info;
 	return { ...info, prefix: `${formInfo.prefix}.${key}` };
@@ -173,7 +182,11 @@ export async function saveSecret(root: any, field: Field, secret: string, update
 }
 
 /** Localizes text for a field under its schema's prefix, falling back to `$default` or the name without one */
-export function fieldText(info: locales.ZodInfo | undefined, name: string, replacements?: ReplacementOptions & Record<string, any>): string {
+export function fieldText(
+	info: locales.ZodInfo | undefined,
+	name: string,
+	replacements?: ReplacementOptions & Record<string, any>
+): string {
 	if (!info?.prefix) return replacements?.$default ?? name;
 	return text(`${info.prefix}.${name}`, replacements);
 }

@@ -1,7 +1,15 @@
 <script lang="ts" module>
 	import { timeZones, type ZodTemporalSchema } from '@axium/core';
 	import * as forms from '@axium/client/forms';
-	import { durationUnits, groupedTimeZones, monthNames, parseTemporal, temporalKind, timeText, type DurationUnit } from '@axium/client/forms';
+	import {
+		durationUnits,
+		groupedTimeZones,
+		monthNames,
+		parseTemporal,
+		temporalKind,
+		timeText,
+		type DurationUnit,
+	} from '@axium/client/forms';
 
 	/** The localized name of a duration unit, pluralized for `amount` */
 	function unitName(unit: DurationUnit, amount: number): string {

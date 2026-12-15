@@ -49,12 +49,7 @@
 		onloaded={event => focus(event.object)}
 	/>
 	{#if showDescription}
-		<textField
-			class="plain"
-			bind:text={description}
-			hint={text('tasks.mobile.details_hint')}
-			onloaded={event => focus(event.object)}
-		/>
+		<textField class="plain" bind:text={description} hint={text('tasks.mobile.details_hint')} onloaded={event => focus(event.object)} />
 	{/if}
 	<gridLayout rows="auto" columns="auto, auto, auto, *, auto" class="actions">
 		<gridLayout col="0" class="action" ontap={() => (showDescription = true)}>

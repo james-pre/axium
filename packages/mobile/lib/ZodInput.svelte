@@ -117,7 +117,8 @@
 	}
 
 	/** Localize text for a given field in the current schema. */
-	const subText = (name: string, replacements?: ReplacementOptions & Record<string, any>) => forms.fieldText(localeInfo, name, replacements);
+	const subText = (name: string, replacements?: ReplacementOptions & Record<string, any>) =>
+		forms.fieldText(localeInfo, name, replacements);
 
 	async function chooseDate(): Promise<void> {
 		const current = value instanceof Date ? value : null;

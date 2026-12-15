@@ -91,7 +91,8 @@
 	}
 
 	/** Localize text for a given field in the current schema. */
-	const subText = (name: string, replacements?: ReplacementOptions & Record<string, any>) => forms.fieldText(localeInfo, name, replacements);
+	const subText = (name: string, replacements?: ReplacementOptions & Record<string, any>) =>
+		forms.fieldText(localeInfo, name, replacements);
 
 	const labelText = $derived(forms.fieldLabel(localeInfo, label, path));
 	const placeholder = $derived(forms.fieldPlaceholder(localeInfo, labelText, noLabel));
