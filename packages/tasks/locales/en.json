@@ -41,19 +41,13 @@
 			"untitled": "Untitled task",
 			"title_hint": "Title",
 			"details_hint": "Add details",
-			"add_date": "Add date",
-			"save": "Save",
-			"mark_completed": "Mark completed",
-			"mark_pending": "Mark uncompleted",
 			"rename_list": "Rename list",
 			"delete_list": "Delete list",
 			"delete_list_confirm": "Delete {name} and all of its tasks?",
-			"delete_task_confirm": "Delete this task and its subtasks?",
 			"list_init": {
 				"name": "Name",
 				"description": "Description"
-			},
-			"add_time": "Add time"
+			}
 		},
 		"due": {
 			"today": "Today",

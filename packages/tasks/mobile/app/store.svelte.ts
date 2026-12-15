@@ -7,7 +7,7 @@ import { taskSync } from './sync';
 
 export type ListWithTasks = WithRequired<TaskList, 'tasks'>;
 
-type TaskChanges = Omit<TaskInit, 'listId'>;
+export type TaskChanges = Omit<TaskInit, 'listId'>;
 
 export const store = $state<{ lists: ListWithTasks[]; selected: string | null; ready: boolean }>({
 	lists: [],

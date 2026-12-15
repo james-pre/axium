@@ -21,16 +21,13 @@
 	import deleteCompletedIcon from '@axium/mobile/icons/regular/trash-can-check';
 	import share from '@axium/mobile/icons/share-nodes';
 	import trash from '@axium/mobile/icons/trash';
-	import { attempt, confirmAction, errorMessage, promptText, shareText, showMenu, toast } from '@axium/mobile/ui';
+	import { attempt, confirmAction, errorMessage, shareText, showMenu, toast } from '@axium/mobile/ui';
 	import { TaskListInit, TasksPreferences, type Task } from '@axium/tasks/common';
 	import { text } from '@james-pre/locales';
-	import { navigate, showModal } from '@nativescript-community/svelte-native';
-	import { Template } from '@nativescript-community/svelte-native/components';
-	import { Utils, type EventData, type ListView } from '@nativescript/core';
+	import { Application, Utils, type AndroidActivityBackPressedEventData } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
-	import NewTask from './NewTask.svelte';
 	import { askForNotifications, savedReminderContext, scheduleReminders } from './reminders';
-	import { exportTasks, taskRows, type CompletedRow, type CompletedSubtasks, type Row, type TaskRow } from './rows';
+	import { exportTasks, taskRows, type CompletedSubtasks } from './rows';
 	import {
 		addTask,
 		createList,
@@ -44,7 +41,6 @@
 		type ListWithTasks,
 	} from './store.svelte';
 	import TaskItem from './TaskItem.svelte';
-	import TaskPage from './TaskPage.svelte';
 	import { taskSync } from './sync';
 
 	const { account }: { account: AccountInfo } = $props();
@@ -57,7 +53,8 @@
 		expanded = $state(false),
 		tasksPreferences = $state.raw<TasksPreferences | null>(saved?.preferences ?? null),
 		homeTimeZone = $state(saved?.timeZone ?? 'UTC'),
-		debug = $state(false);
+		debug = $state(false),
+		editing = $state<{ id: string; isNew: boolean } | null>(null);
 
 	const completedSubtasks = $derived<CompletedSubtasks>(tasksPreferences?.show_completed_subtasks ?? 'inline');
 
@@ -112,36 +109,26 @@
 		})
 	);
 
-	/** Redraws the rows after returning from a task, since a list view misses changes made while its page is hidden. */
-	function watchNavigation(event: EventData): void {
-		const listView = event.object as ListView;
-		listView.page?.on('navigatedTo', () => listView.refresh());
-	}
-
 	function toggle(task: Task): void {
 		void attempt(() => updateTask(task, { completed: !task.completed }));
 	}
 
-	function open(task: Task): void {
-		void navigate({ page: TaskPage, props: { taskId: task.id } });
+	function edit(task: Task, isNew: boolean = false): void {
+		editing = { id: task.id, isNew };
 	}
 
-	function onRowTap(row: Row): void {
-		if (row.type == 'completed') expanded = !expanded;
-		else open(row.task);
+	function closeEditorOnBack(event: AndroidActivityBackPressedEventData): void {
+		if (!editing) return;
+		event.cancel = true;
+		editing = null;
 	}
+
+	Application.android.on(Application.android.activityBackPressedEvent, closeEditorOnBack);
+	onDestroy(() => Application.android.off(Application.android.activityBackPressedEvent, closeEditorOnBack));
 
 	async function newTask(): Promise<void> {
 		if (!list) return;
-		const init = await showModal<
-			{ summary: string; description: string | null; due: Date | null; dueAllDay: boolean } | undefined,
-			Record<string, never>
-		>({
-			page: NewTask,
-			props: {},
-			fullscreen: false,
-		});
-		if (init) await addTask(list.id, init);
+		edit(await addTask(list.id, { summary: '' }), true);
 	}
 
 	async function newList(): Promise<void> {
@@ -229,10 +216,7 @@
 			{
 				icon: subtaskIcon,
 				text: text('tasks.add_subtask'),
-				action: async () => {
-					const summary = await promptText(text('tasks.add_subtask'), '', text('tasks.mobile.save'));
-					if (summary?.trim()) await addTask(task.listId, { summary: summary.trim(), parentId: task.id });
-				},
+				action: async () => edit(await addTask(task.listId, { summary: '', parentId: task.id }), true),
 			},
 			debug && { icon: hashtag, text: text('tasks.copy_id'), action: () => copyText(task.id) },
 			{
@@ -240,6 +224,7 @@
 				text: text('generic.delete'),
 				danger: true,
 				action: async () => {
+					if (editing?.id == task.id) editing = null;
 					await deleteTask(task);
 					toast(text('tasks.toast_task_deleted'));
 				},
@@ -272,34 +257,29 @@
 
 	<gridLayout row="2">
 		<pullToRefresh refreshing={loading} onrefresh={load}>
-			<listView
-				items={rows}
-				itemTemplateSelector={(row: Row) => row.type}
-				onitemTap={event => onRowTap(rows[event.index])}
-				separatorColor="transparent"
-				onloaded={watchNavigation}
-			>
-				<Template key="task">
-					{#snippet children({ item })}
-						{const row = $derived(item as TaskRow)}
-						<TaskItem
-							task={row.task}
-							depth={row.depth}
-							ontoggle={() => toggle(row.task)}
-							onlongPress={() => attempt(() => taskMenu(row.task))}
-						/>
-					{/snippet}
-				</Template>
-				<Template key="completed">
-					{#snippet children({ item })}
-						{const row = $derived(item as CompletedRow)}
-						<gridLayout rows="auto" columns="*, auto" class="completed-heading">
-							<label col="0" text={text('tasks.completed_heading', { count: row.count })} />
-							<Icon col="1" icon={row.expanded ? chevronDown : chevronRight} size={14} verticalAlignment="middle" />
-						</gridLayout>
-					{/snippet}
-				</Template>
-			</listView>
+			<scrollView>
+				<stackLayout class="rows">
+					{#each rows as row (row.type == 'task' ? row.task.id : 'completed')}
+						{#if row.type == 'task'}
+							<TaskItem
+								task={row.task}
+								depth={row.depth}
+								active={editing?.id == row.task.id}
+								isNew={editing?.id == row.task.id && editing.isNew}
+								ontoggle={() => toggle(row.task)}
+								onselect={() => edit(row.task)}
+								ondone={() => (editing = null)}
+								onlongPress={() => attempt(() => taskMenu(row.task))}
+							/>
+						{:else}
+							<gridLayout rows="auto" columns="*, auto" class="completed-heading" ontap={() => (expanded = !expanded)}>
+								<label col="0" text={text('tasks.completed_heading', { count: row.count })} />
+								<Icon col="1" icon={row.expanded ? chevronDown : chevronRight} size={14} verticalAlignment="middle" />
+							</gridLayout>
+						{/if}
+					{/each}
+				</stackLayout>
+			</scrollView>
 		</pullToRefresh>
 
 		{#if !store.ready && !error}
@@ -353,6 +333,10 @@
 		opacity: 1;
 		color: var(--fg-accent);
 		border-bottom-color: var(--fg-accent);
+	}
+
+	.rows {
+		padding-bottom: 96;
 	}
 
 	.completed-heading {
