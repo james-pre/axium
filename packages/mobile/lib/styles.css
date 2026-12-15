@@ -56,11 +56,33 @@ Button.danger {
 	border-color: var(--border-error-color);
 }
 
-TextField {
+TextField,
+TextView {
 	color: var(--fg-normal);
 	placeholder-color: var(--fg-disabled);
+	background-color: var(--bg-normal);
+	border-width: 1;
+	border-color: var(--border-accent-color);
+	border-radius: 8;
 	font-size: 16;
-	padding: 12 8;
+	padding: 12 16;
+}
+
+TextView {
+	min-height: 96;
+}
+
+TextField.plain,
+TextView.plain {
+	background-color: transparent;
+	border-width: 0;
+	padding: 8;
+	min-height: 0;
+}
+
+TextField.invalid,
+TextView.invalid {
+	border-color: var(--fg-error);
 }
 
 .card {
@@ -75,4 +97,39 @@ TextField {
 ListView {
 	separator-color: var(--bg-alt);
 	background-color: var(--bg-normal);
+}
+
+.Icon {
+	tint-color: var(--fg-normal);
+}
+
+.Icon.accent {
+	tint-color: var(--fg-accent);
+}
+
+.Select {
+	background-color: var(--bg-normal);
+	border-width: 1;
+	border-color: var(--border-accent-color);
+	border-radius: 8;
+	padding: 12 16;
+}
+
+.Icon.danger {
+	tint-color: var(--fg-danger);
+}
+
+.chip {
+	border-radius: 10;
+	padding: 2 8;
+	font-size: 13;
+	color: var(--fg-strong);
+}
+
+.chip.current {
+	background-color: #337;
+}
+
+.chip.elevated {
+	background-color: #733;
 }

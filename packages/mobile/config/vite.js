@@ -3,6 +3,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mergeConfig } from 'vite';
+import { axiumIcons } from './icons.js';
 import { compilerOptions, preprocess } from './svelte.js';
 import { nativeTheme } from './theme.js';
 
@@ -51,7 +52,7 @@ function isCoreAlias(alias) {
  */
 export function axiumViteConfig({ mode }) {
 	const config = mergeConfig(typescriptConfig({ mode }), {
-		plugins: [axiumPolyfills(), svelte({ configFile: false, compilerOptions, preprocess })],
+		plugins: [axiumPolyfills(), axiumIcons(), svelte({ configFile: false, compilerOptions, preprocess })],
 		resolve: {
 			conditions: ['svelte-custom-renderer', 'svelte'],
 			preserveSymlinks: false,
@@ -59,6 +60,9 @@ export function axiumViteConfig({ mode }) {
 	});
 
 	config.resolve.alias = [...coreAliases(), ...config.resolve.alias.filter(alias => !isCoreAlias(alias))];
+
+	// NativeScript is not Node.js, so packages' browser variants replace their Node.js-only ones
+	config.resolve.mainFields = ['module', 'react-native', 'browser', 'main'];
 
 	const { postcss } = config.css;
 	config.css.postcss =

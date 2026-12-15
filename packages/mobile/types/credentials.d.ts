@@ -38,6 +38,28 @@ declare namespace androidx.credentials {
 			callback: CredentialManagerCallback<GetCredentialResponse, exceptions.GetCredentialException>
 		): void;
 	}
+
+	class CreatePublicKeyCredentialRequest {
+		constructor(requestJson: string);
+	}
+
+	class CreateCredentialResponse {
+		getType(): string;
+	}
+
+	class CreatePublicKeyCredentialResponse extends CreateCredentialResponse {
+		getRegistrationResponseJson(): string;
+	}
+
+	interface CredentialManager {
+		createCredentialAsync(
+			context: android.app.Activity,
+			request: CreatePublicKeyCredentialRequest,
+			cancellationSignal: android.os.CancellationSignal | null,
+			executor: java.util.concurrent.Executor,
+			callback: CredentialManagerCallback<CreateCredentialResponse, exceptions.CreateCredentialException>
+		): void;
+	}
 }
 
 declare namespace androidx.credentials.exceptions {
@@ -49,6 +71,13 @@ declare namespace androidx.credentials.exceptions {
 	class GetCredentialCancellationException extends GetCredentialException {}
 
 	class NoCredentialException extends GetCredentialException {}
+
+	class CreateCredentialException extends java.lang.Exception {
+		getType(): string;
+		getErrorMessage(): string | null;
+	}
+
+	class CreateCredentialCancellationException extends CreateCredentialException {}
 }
 
 declare namespace androidx.credentials.exceptions.publickeycredential {

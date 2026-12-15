@@ -1,0 +1,81 @@
+import { connect, disconnect } from '@axium/client/socket';
+import { SyncStore, type SyncStorage } from '@axium/client/sync';
+import { Application, ApplicationSettings, File, knownFolders, path } from '@nativescript/core';
+import type { AccountInfo } from './account';
+
+function rethrow(error: unknown): never {
+	throw error;
+}
+
+export interface FileStorage extends SyncStorage {
+	clear(): void;
+}
+
+/** Keeps a sync store's state in a file only the app can read. */
+export function fileStorage(name: string): FileStorage {
+	const filePath = path.join(knownFolders.documents().path, name + '.json');
+
+	return {
+		read: () => (File.exists(filePath) ? File.fromPath(filePath).readTextSync(rethrow) : null),
+		write: data => File.fromPath(filePath).writeTextSync(data, rethrow),
+		clear: () => File.exists(filePath) && File.fromPath(filePath).removeSync(rethrow),
+	};
+}
+
+const accountKey = 'sync.account';
+
+const stores = new Map<string, SyncStore>();
+
+/**
+ * The synced objects of an account, saved on the device so they are available offline.
+ * The saved objects are discarded when a different account uses the app.
+ */
+export function accountSyncStore(account: AccountInfo, types: string[]): SyncStore {
+	const owner = `${account.userId}@${account.server}`;
+
+	const existing = stores.get(owner);
+	if (existing) return existing;
+
+	const storage = fileStorage('sync');
+
+	if (ApplicationSettings.getString(accountKey) != owner) {
+		storage.clear();
+		ApplicationSettings.setString(accountKey, owner);
+	}
+
+	const store = new SyncStore({ types, storage });
+	stores.set(owner, store);
+	return store;
+}
+
+function openSocket(store: SyncStore): void {
+	connect({
+		auth: { syncTypes: store.options.types },
+		/**
+		 * NativeScript has no WebSocket
+		 * @todo figure out how to support web socket but with good battery impact
+		 */
+		transports: ['polling'],
+	}).catch(error => console.warn('Could not connect for live updates:', error));
+}
+
+/**
+ * Keeps a sync store up to date while the app is in the foreground, pulling when it connects and then applying changes as the server sends them.
+ * The connection is closed in the background, so it does not use battery there.
+ * @returns a function that stops syncing
+ */
+export function syncWhileOpen(store: SyncStore): () => void {
+	const stopWatching = store.watch();
+	const open = () => openSocket(store);
+
+	Application.on(Application.resumeEvent, open);
+	Application.on(Application.suspendEvent, disconnect);
+	open();
+
+	return () => {
+		Application.off(Application.resumeEvent, open);
+		Application.off(Application.suspendEvent, disconnect);
+		disconnect();
+		stopWatching();
+	};
+}

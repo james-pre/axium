@@ -24,7 +24,7 @@ export function nativeTheme() {
 
 			root.walkRules(rule => {
 				if (rule.source?.input.file != themeFile || !rule.selectors.includes('html')) return;
-				rule.selectors = rule.selectors.map(selector => (selector == 'html' ? '.ns-root' : selector));
+				rule.selectors = rule.selectors.flatMap(selector => (selector == 'html' ? ['.ns-root', '.ns-modal'] : [selector]));
 				rule.prepend(...initialValues.map(declaration => declaration.clone()));
 
 				rule.walkDecls(/^--border-/, declaration => {

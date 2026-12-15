@@ -5,7 +5,11 @@
 		"account": {
 			"token_label": "Axium session",
 			"missing_authenticator": "Install Axium to sign in",
-			"sign_in_cancelled": "Sign-in was cancelled"
+			"sign_in_cancelled": "Sign-in was cancelled",
+			"missing": "There is no Axium account on this device",
+			"picture": "Profile picture",
+			"picture_failed": "Could not update your profile picture",
+			"add_passkey": "Add a passkey"
 		},
 		"gate": {
 			"signing_in": "Signing in with Axium",
@@ -32,14 +36,39 @@
 			"none": "There is no passkey for this server on this device.",
 			"not_approved": "This passkey cannot be used. The server may be misconfigured.",
 			"failed": "Passkey sign-in failed.",
-			"not_passkey": "The credential provider returned something other than a passkey"
+			"not_passkey": "The credential provider returned something other than a passkey",
+			"create_failed": "Could not create a passkey."
 		},
 		"home": {
-			"signed_in": "Signed in",
 			"apps": "Apps",
 			"no_apps": "No Axium apps are installed yet.",
 			"no_apps_hint": "Apps like Tasks use this account to sign in.",
 			"sign_out": "Sign out"
+		},
+		"photo": {
+			"unreadable": "Could not read the photo"
+		},
+		"copied": "Copied",
+		"forms": {
+			"copy": "Copy",
+			"time_zone": "Time zone"
+		},
+		"push": {
+			"heading": "Notifications",
+			"title": "Push notifications",
+			"status": {
+				"off": "Off",
+				"connecting": "Connecting",
+				"connected": "Connected",
+				"signed_out": "Sign in again to get notifications",
+				"unsupported": "This server does not support push notifications"
+			},
+			"channel_connection": "Connection",
+			"channel_notifications": "Notifications",
+			"permission_denied": "Allow notifications for Axium in Android's settings",
+			"battery": "Allow Axium to run in the background",
+			"battery_hint": "Without this, Android may close the connection while your device is idle and notifications arrive late.",
+			"unifiedpush": "Gets notifications through Axium"
 		}
 	}
 }

@@ -114,3 +114,9 @@ export async function requestToken(activity: android.app.Activity, account: andr
 export function invalidateToken(token: string): void {
 	accountManager().invalidateAuthToken(accountType, token);
 }
+
+/** Gets the session token without showing anything, or `null` if signing in again needs the user. */
+export async function backgroundToken(account: android.accounts.Account): Promise<string | null> {
+	const result = await awaitResult(callback => accountManager().getAuthToken(account, tokenType, null!, false, callback, mainThread));
+	return result.getString(android.accounts.AccountManager.KEY_AUTHTOKEN);
+}

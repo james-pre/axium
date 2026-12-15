@@ -1,3 +1,4 @@
+import '@axium/client/locales';
 import * as locales from '@james-pre/locales';
 import { svelteNative } from '@nativescript-community/svelte-native';
 import { registerNativeViewElement } from '@nativescript-community/svelte-native/dom';
