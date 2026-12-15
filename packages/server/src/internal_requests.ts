@@ -1,5 +1,6 @@
 import type { Http2ServerRequest, Http2ServerResponse } from 'node:http2';
 import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { config } from './config.js';
 
@@ -109,9 +110,5 @@ export function convertFromResponse(res: Http2ServerResponse, response: Response
 
 	if (res.destroyed) return;
 
-	try {
-		Readable.fromWeb(response.body as NodeReadableStream).pipe(res);
-	} catch (e: any) {
-		if (!res.destroyed) res.destroy(e);
-	}
+	pipeline(Readable.fromWeb(response.body as NodeReadableStream), res, () => {});
 }
