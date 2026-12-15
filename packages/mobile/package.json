@@ -1,6 +1,6 @@
 {
 	"name": "@axium/mobile",
-	"version": "0.0.0",
+	"version": "0.1.0",
 	"private": true,
 	"author": "James Prevett <axium@jamespre.dev>",
 	"description": "Native mobile apps for Axium. This is the shared NativeScript library and the Axium account app",
