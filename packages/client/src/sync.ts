@@ -2,8 +2,8 @@ import type { SyncDiff, SyncDiffObject } from '@axium/core';
 import { SyncState } from '@axium/core';
 import * as io from 'ioium';
 import * as z from 'zod';
-import { fetchAPI } from './requests.js';
-import { addListener, onConnect } from './socket.js';
+import { fetchAPI, NetworkError } from './requests.js';
+import { addListener, onConnect, onConnectionLost } from './socket.js';
 
 /** Synced object types by name, which plugins add to with declaration merging */
 export interface $Objects {}
@@ -157,6 +157,8 @@ export interface SyncStoreOptions {
 	storage?: SyncStorage;
 }
 
+export type SyncStatus = 'synced' | 'offline' | 'downloading' | 'uploading';
+
 const StoredSync = SyncState.extend({ types: z.string().array().optional() });
 
 function sameTypes(a?: string[], b?: string[]): boolean {
@@ -173,6 +175,12 @@ export class SyncStore {
 	/** Changes pushed by the server during a pull */
 	protected deferred: SyncDiff[] = [];
 	protected listeners = new Set<() => void>();
+	/** How many writes are running */
+	protected writes = 0;
+	/** Whether the server could not be reached, or has not been yet */
+	protected offline = true;
+	protected statusListeners = new Set<(status: SyncStatus) => void>();
+	protected lastStatus?: SyncStatus;
 
 	public constructor(public readonly options: SyncStoreOptions = {}) {
 		this.load();
@@ -227,6 +235,59 @@ export class SyncStore {
 		return () => this.listeners.delete(listener);
 	}
 
+	public get status(): SyncStatus {
+		if (this.writes) return 'uploading';
+		if (this.pulling) return 'downloading';
+		return this.offline ? 'offline' : 'synced';
+	}
+
+	protected statusChanged(): void {
+		const { status } = this;
+		if (status == this.lastStatus) return;
+		this.lastStatus = status;
+
+		for (const listener of this.statusListeners) {
+			try {
+				listener(status);
+			} catch (e) {
+				io.error('Sync status listener failed:', io.errorText(e));
+			}
+		}
+	}
+
+	/**
+	 * Runs a listener with the current status, then whenever it changes.
+	 * @returns a function that removes the listener
+	 */
+	public onStatus(listener: (status: SyncStatus) => void): () => void {
+		this.statusListeners.add(listener);
+		listener(this.status);
+		return () => this.statusListeners.delete(listener);
+	}
+
+	protected setOffline(offline: boolean): void {
+		this.offline = offline;
+		this.statusChanged();
+	}
+
+	/** Runs a change through the API, so the status shows it uploading and whether the server was reached. */
+	public async write<T>(change: () => Promise<T>): Promise<T> {
+		this.writes++;
+		this.statusChanged();
+
+		try {
+			const result = await change();
+			this.offline = false;
+			return result;
+		} catch (e) {
+			if (e instanceof NetworkError) this.offline = true;
+			throw e;
+		} finally {
+			this.writes--;
+			this.statusChanged();
+		}
+	}
+
 	public get<T extends ObjectType>(type: T): SyncedObject<T>[] {
 		return this.state ? objectsOf(this.state.objects, type) : [];
 	}
@@ -260,16 +321,22 @@ export class SyncStore {
 
 		let changed = false;
 		this.pulling = pull(this.state, this.options.types);
+		this.statusChanged();
 
 		try {
 			const state = await this.pulling;
 			state.objects = state.objects.filter(this.wanted);
 			this.state = state;
+			this.offline = false;
 			changed = true;
+		} catch (e) {
+			this.offline = true;
+			throw e;
 		} finally {
 			this.pulling = undefined;
 			for (const diff of this.deferred.splice(0)) changed = this.merge(diff) || changed;
 			if (changed) this.changed();
+			this.statusChanged();
 		}
 	}
 
@@ -293,15 +360,18 @@ export class SyncStore {
 
 	/**
 	 * Applies changes pushed over the socket, and pulls whenever it connects to catch up on what was missed.
+	 * The store counts as offline while the socket has lost its connection.
 	 * @returns a function that stops watching
 	 */
 	public watch(): () => void {
 		const stopSync = onSync(diff => this.apply(diff));
 		const stopConnect = onConnect(() => void this.pull().catch(e => io.warn('Could not pull synced objects:', io.errorText(e))));
+		const stopLost = onConnectionLost(() => this.setOffline(true));
 
 		return () => {
 			stopSync();
 			stopConnect();
+			stopLost();
 		};
 	}
 }

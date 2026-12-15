@@ -31,6 +31,27 @@ export function onConnect(listener: () => void): () => void {
 	return () => connectListeners.delete(listener);
 }
 
+const lostListeners = new Set<() => void>();
+
+/**
+ * Run a listener whenever the socket loses its connection or fails to connect, but not when it is closed with `disconnect`.
+ * @returns a function that removes the listener
+ */
+export function onConnectionLost(listener: () => void): () => void {
+	lostListeners.add(listener);
+	return () => lostListeners.delete(listener);
+}
+
+function runListeners(listeners: Set<() => void>, name: string): void {
+	for (const listener of listeners) {
+		try {
+			listener();
+		} catch (e) {
+			io.error(`Socket ${name} listener failed:`, io.errorText(e));
+		}
+	}
+}
+
 export interface ConnectOptions extends Partial<ManagerOptions & SocketOptions> {}
 
 export let socket: Socket | null = null;
@@ -53,18 +74,17 @@ export function connect(opts?: ConnectOptions): Promise<Socket> {
 	current.on('connect', () => {
 		io.debug('socket: Connected as ' + current.id);
 		resolve(current);
-		for (const listener of connectListeners) {
-			try {
-				listener();
-			} catch (e) {
-				io.error('Socket connect listener failed: ' + io.errorText(e));
-			}
-		}
+		runListeners(connectListeners, 'connect');
+	});
+
+	current.on('disconnect', reason => {
+		if (reason != 'io client disconnect') runListeners(lostListeners, 'connection lost');
 	});
 
 	current.on('connect_error', err => {
 		if (!current.active && socket == current) socket = null;
 		reject(err);
+		runListeners(lostListeners, 'connection lost');
 	});
 
 	return promise;
