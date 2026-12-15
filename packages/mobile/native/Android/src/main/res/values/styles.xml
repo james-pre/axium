@@ -13,6 +13,7 @@
 	<style name="AppThemeBase" parent="Theme.Material3.Dark.NoActionBar">
 		<item name="toolbarStyle">@style/NativeScriptToolbarStyle</item>
 		<item name="colorPrimary">#9494BF</item>
+		<item name="android:colorControlActivated">#9494BF</item>
 		<item name="colorOnPrimary">#111111</item>
 		<item name="colorPrimaryContainer">#39394E</item>
 		<item name="colorOnPrimaryContainer">#D0D0E4</item>
