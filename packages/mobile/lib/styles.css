@@ -92,6 +92,15 @@ TextView.invalid {
 	border-color: var(--fg-error);
 }
 
+.dialog {
+	background-color: var(--bg-menu);
+	border-width: 1;
+	border-color: var(--border-elevated-color);
+	border-radius: 16;
+	padding: 24;
+	width: 320;
+}
+
 .card {
 	background-color: var(--bg-alt);
 	border-width: 1;

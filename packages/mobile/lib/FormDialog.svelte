@@ -32,7 +32,7 @@
 	}
 </script>
 
-<stackLayout class="FormDialog" verticalAlignment="top">
+<stackLayout class="FormDialog dialog" verticalAlignment="top">
 	<label class="title" text={title} textWrap={true} />
 	<ZodForm bind:rootValue={value} {schema} {localeInfo} updateValue={() => (error = null)} />
 	{#if error}
@@ -45,12 +45,6 @@
 </stackLayout>
 
 <style>
-	.FormDialog {
-		background-color: var(--bg-menu);
-		padding: 24;
-		width: 320;
-	}
-
 	.title {
 		margin-bottom: 8;
 	}
