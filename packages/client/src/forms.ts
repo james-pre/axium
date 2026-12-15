@@ -127,6 +127,7 @@ export interface Field {
 /** Temporal values are compared as strings, since comparing them with `==` throws */
 export function fieldValuesEqual(schema: ZodPref, a: unknown, b: unknown): boolean {
 	if (!zIsTemporal(schema)) return a == b;
+	// eslint-disable-next-line @typescript-eslint/no-base-to-string
 	return a !== null && a !== undefined && b !== null && b !== undefined && String(a) == String(b);
 }
 
