@@ -1,8 +1,34 @@
 import { accountManager, accountType, currentAccount, tokenType, userDataKeys } from '@axium/mobile/account';
 import { fetchAPI, setPrefix, setToken } from '@axium/client/requests';
-import type { NewSessionResponse, User } from '@axium/core';
+import { Session, User, type NewSessionResponse } from '@axium/core';
 import { text } from '@james-pre/locales';
+import { ApplicationSettings } from '@nativescript/core';
+import * as z from 'zod';
 import { resetPush, resumePush } from './push';
+
+const SessionInfo = z.object({ ...Session.shape, user: User });
+export interface SessionInfo extends z.infer<typeof SessionInfo> {}
+
+const sessionInfoKey = 'account.session';
+
+/** Saves the session and its user, so the account can be shown offline. */
+export function rememberSession(session: SessionInfo): void {
+	ApplicationSettings.setString(sessionInfoKey, JSON.stringify(session));
+}
+
+/** The session last remembered for the device account's user */
+export function rememberedSession(): SessionInfo | null {
+	const account = currentAccount();
+	const data = ApplicationSettings.getString(sessionInfoKey);
+	if (!account || !data) return null;
+
+	try {
+		const session = SessionInfo.parse(JSON.parse(data));
+		return session.userId == accountManager().getUserData(account, userDataKeys.userId) ? session : null;
+	} catch {
+		return null;
+	}
+}
 
 /** Points API requests at a server without a session. */
 export function useServer(origin: string): void {
@@ -103,6 +129,7 @@ export async function syncAccount(user: Pick<User, 'name' | 'username'>): Promis
 export function removeAccount(): void {
 	const account = currentAccount();
 	resetPush();
+	ApplicationSettings.remove(sessionInfoKey);
 	if (account) accountManager().removeAccountExplicitly(account);
 	setToken(null);
 }

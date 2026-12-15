@@ -1,11 +1,12 @@
-import { prefix, token } from '@axium/client/requests';
+import { token } from '@axium/client/requests';
+import { pictureURL } from '@axium/mobile/pictures';
 import { text } from '@james-pre/locales';
 import { Http } from '@nativescript/core';
 import type { Photo } from './photo';
 
 async function send(method: 'POST' | 'DELETE', userId: string, photo?: Photo): Promise<void> {
 	const response = await Http.request({
-		url: new URL(`/raw/pfp/${userId}`, prefix).href,
+		url: pictureURL(userId),
 		method,
 		headers: {
 			Authorization: 'Bearer ' + token,

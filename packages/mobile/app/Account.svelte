@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { fetchAPI } from '@axium/client/requests';
+	import { fetchAPI, NetworkError } from '@axium/client/requests';
 	import type { AuthInfo, Passkey, Session, User } from '@axium/core';
 	import { use as useFeatures } from '@axium/core/features';
 	import { Preferences } from '@axium/core/preferences';
 	import Icon from '@axium/mobile/components/Icon';
 	import UserPicture from '@axium/mobile/components/UserPicture';
+	import cloudSlash from '@axium/mobile/icons/regular/cloud-slash';
 	import copy from '@axium/mobile/icons/copy';
 	import pen from '@axium/mobile/icons/pen';
 	import trash from '@axium/mobile/icons/trash';
@@ -21,7 +22,7 @@
 	import { pickPhoto } from './photo';
 	import { removePicture, uploadPicture } from './pictures';
 	import Recovery from './Recovery.svelte';
-	import { removeAccount, signOut, syncAccount } from './session';
+	import { rememberedSession, rememberSession, removeAccount, signOut, syncAccount } from './session';
 	import Sessions from './Sessions.svelte';
 
 	const { onended, onexpired }: { onended(): void; onexpired(): void } = $props();
@@ -36,6 +37,7 @@
 	let user = $state<User | null>(null),
 		loaded = $state.raw<Loaded | null>(null),
 		error = $state<string | null>(null),
+		offline = $state(false),
 		pictureVersion = $state(0);
 
 	async function load(): Promise<void> {
@@ -51,10 +53,20 @@
 			useFeatures(features);
 			user = session.user;
 			loaded = { session, passkeys, sessions, auth };
+			offline = false;
+			rememberSession(session);
 			await syncAccount(session.user);
 		} catch (thrown: any) {
 			if (thrown?.status == 401) return onexpired();
-			error = errorMessage(thrown);
+
+			const remembered = thrown instanceof NetworkError ? rememberedSession() : null;
+			if (!remembered) {
+				error = errorMessage(thrown);
+				return;
+			}
+
+			user = remembered.user;
+			offline = true;
 		}
 	}
 
@@ -117,11 +129,13 @@
 	}
 </script>
 
-{#snippet item(label: string, value: string, icon: IconData, ontap: () => unknown)}
-	<gridLayout rows="auto, auto" columns="*, auto" class="item" ontap={() => attempt(ontap)}>
+{#snippet item(label: string, value: string, icon: IconData, ontap: (() => unknown) | null)}
+	<gridLayout rows="auto, auto" columns="*, auto" class="item" ontap={() => ontap && attempt(ontap)}>
 		<label row="0" col="0" class="subtle" text={label} />
 		<label row="1" col="0" text={value} textWrap={true} />
-		<Icon row="0" rowSpan="2" col="1" {icon} size={16} verticalAlignment="middle" />
+		{#if ontap}
+			<Icon row="0" rowSpan="2" col="1" {icon} size={16} verticalAlignment="middle" />
+		{/if}
 	</gridLayout>
 {/snippet}
 
@@ -130,20 +144,27 @@
 		<label class="error" text={error} textWrap={true} />
 		<button text={text('mobile.gate.try_again')} ontap={load} />
 	</stackLayout>
-{:else if !user || !loaded}
+{:else if !user}
 	<activityIndicator busy={true} marginTop={48} />
 {:else}
 	<scrollView>
 		<stackLayout class="account">
-			<stackLayout class="profile" ontap={() => attempt(changePicture)}>
+			{#if offline}
+				<gridLayout columns="auto, *" class="offline" ontap={load}>
+					<Icon col="0" icon={cloudSlash} size={20} class="subtle" verticalAlignment="middle" />
+					<label col="1" class="subtle" text={text('mobile.account.offline')} textWrap={true} />
+				</gridLayout>
+			{/if}
+
+			<stackLayout class="profile" ontap={() => !offline && attempt(changePicture)}>
 				<UserPicture {user} size={96} version={pictureVersion} horizontalAlignment="center" />
 				<label class="title greeting" text={text('page.account.greeting', { name: user.name })} textWrap={true} />
 			</stackLayout>
 
 			<label class="heading" text={text('page.account.personal_info')} />
 			<stackLayout class="card">
-				{@render item(text('generic.user_display_name'), user.name, pen, editName)}
-				{@render item(text('generic.username'), user.username, pen, editUsername)}
+				{@render item(text('generic.user_display_name'), user.name, pen, offline ? null : editName)}
+				{@render item(text('generic.username'), user.username, pen, offline ? null : editUsername)}
 				{@render item(text('page.account.user_id'), user.id, copy, copyId)}
 			</stackLayout>
 
@@ -153,6 +174,7 @@
 					bind:rootValue={user.preferences}
 					schema={Preferences}
 					sort
+					readonly={offline}
 					updateValue={(preferences: Preferences) => attempt(() => update({ preferences }))}
 				/>
 			</stackLayout>
@@ -160,22 +182,26 @@
 			<label class="heading" text={text('mobile.push.heading')} />
 			<Notifications />
 
-			<label class="heading" text={text('page.account.passkeys.title')} />
-			<Passkeys userId={user.id} initial={loaded.passkeys} />
+			{#if loaded}
+				<label class="heading" text={text('page.account.passkeys.title')} />
+				<Passkeys userId={user.id} initial={loaded.passkeys} />
 
-			{#if loaded.auth.recovery.enabled && (loaded.auth.recovery.email || user.email)}
-				<label class="heading" text={text('generic.recovery')} />
-				<Recovery bind:user recovery={loaded.auth.recovery} />
+				{#if loaded.auth.recovery.enabled && (loaded.auth.recovery.email || user.email)}
+					<label class="heading" text={text('generic.recovery')} />
+					<Recovery bind:user recovery={loaded.auth.recovery} />
+				{/if}
+
+				<label class="heading" text={text('page.account.sessions')} />
+				<Sessions userId={user.id} current={loaded.session.id} initial={loaded.sessions} {onended} />
 			{/if}
-
-			<label class="heading" text={text('page.account.sessions')} />
-			<Sessions userId={user.id} current={loaded.session.id} initial={loaded.sessions} {onended} />
 
 			<label class="heading" text={text('mobile.home.apps')} />
 			<Apps />
 
 			<button class="danger" text={text('mobile.home.sign_out')} ontap={() => attempt(onSignOut)} />
-			<button class="danger" text={text('page.account.delete_account')} ontap={() => attempt(deleteAccount)} />
+			{#if loaded}
+				<button class="danger" text={text('page.account.delete_account')} ontap={() => attempt(deleteAccount)} />
+			{/if}
 		</stackLayout>
 	</scrollView>
 {/if}
@@ -191,6 +217,14 @@
 
 	.profile {
 		padding: 24 16 8 16;
+	}
+
+	.offline {
+		margin: 16 16 0 16;
+	}
+
+	.offline > label {
+		margin-left: 12;
 	}
 
 	.greeting {

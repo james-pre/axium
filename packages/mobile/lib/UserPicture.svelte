@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { prefix, token } from '@axium/client/requests';
 	import { colorHashRGB } from '@axium/core/color';
-	import { Http, type ImageSource } from '@nativescript/core';
+	import { cachedPicture, downloadPicture } from '@axium/mobile/pictures';
+	import type { ImageSource } from '@nativescript/core';
 
 	const {
 		user,
@@ -19,12 +19,11 @@
 
 	let picture = $state.raw<ImageSource | null>(null);
 
+	/** Shows the cached picture right away, then the downloaded one, keeping the cached one when downloading fails */
 	async function load(userId: string): Promise<void> {
-		picture = await Http.getImage({
-			url: new URL(`/raw/pfp/${userId}`, prefix).href,
-			method: 'GET',
-			headers: token ? { Authorization: 'Bearer ' + token } : {},
-		}).catch(() => null);
+		picture = cachedPicture(userId);
+		const downloaded = await downloadPicture(userId);
+		if (downloaded !== undefined) picture = downloaded;
 	}
 
 	$effect(() => {
