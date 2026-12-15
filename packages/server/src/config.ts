@@ -1,4 +1,4 @@
-import { SecretStore, serverConfigs, toBaseName } from '@axium/core';
+import { AndroidApp, SecretStore, serverConfigs, toBaseName } from '@axium/core';
 import type { Severity } from '@axium/core/audit';
 import { Id as FeatureId } from '@axium/core/features';
 import { loadPlugin, trackPluginLoading, type PluginLoadOptions } from '@axium/core/node/plugins';
@@ -50,18 +50,8 @@ const schema = z.looseObject({
 		notify: z.literal(audit_severity_levels).default('error'),
 	}),
 	auth: z.looseObject({
-		/** Android apps trusted to sign in with passkeys */
-		android_apps: z
-			.object({
-				package: z.string(),
-				/** SHA-256 signing certificate fingerprints, as colon-separated hex */
-				fingerprints: z
-					.string()
-					.regex(/^([\dA-Fa-f]{2}:){31}[\dA-Fa-f]{2}$/)
-					.array(),
-			})
-			.array()
-			.default([]),
+		/** Android apps trusted to sign in with passkeys, in addition to the official ones */
+		android_apps: AndroidApp.array().default([]),
 		/** In minutes */
 		passkey_probation: z.coerce.number().default(60),
 		/** Account recovery */

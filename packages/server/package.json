@@ -81,5 +81,13 @@
 	},
 	"optionalDependencies": {
 		"ua-parser-js": "^2.0.9"
+	},
+	"axium": {
+		"android": {
+			"package": "app.axium",
+			"fingerprints": [
+				"38:F4:D9:BB:06:F0:3B:EF:0A:B8:AE:E3:91:A4:4E:D4:C6:4D:9E:7F:12:D1:F9:4B:A0:3F:21:49:9A:9B:1E:1A"
+			]
+		}
 	}
 }

@@ -1,9 +1,10 @@
-import type { Passkey, Session, UserInternal, VerificationInternal, VerificationRole } from '@axium/core';
-import { checkACL, controlMatchesUser } from '@axium/core';
+import type { AndroidApp, Passkey, Session, UserInternal, VerificationInternal, VerificationRole } from '@axium/core';
+import { apps, checkACL, controlMatchesUser } from '@axium/core';
 import type { AliasedRawBuilder, ExpressionBuilder, Insertable, Kysely, SelectQueryBuilder } from 'kysely';
 import { sql } from 'kysely';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { omit, type WithRequired } from 'utilium';
+import $pkg from '../package.json' with { type: 'json' };
 import * as acl from './acl.js';
 import { audit } from './audit.js';
 import config from './config.js';
@@ -178,9 +179,27 @@ function apkKeyHashOrigin(fingerprint: string): string {
 	);
 }
 
+/** Android apps trusted to sign in with passkeys: the Axium app, plugins' official apps, and those in the config */
+export function androidApps(): AndroidApp[] {
+	const trusted = new Map<string, Set<string>>();
+
+	for (const app of [$pkg.axium.android, ...apps.values().map(app => app.android), ...config.auth.android_apps]) {
+		if (!app) continue;
+		const fingerprints = trusted.get(app.package) ?? new Set();
+		for (const fingerprint of app.fingerprints) fingerprints.add(fingerprint.toUpperCase());
+		trusted.set(app.package, fingerprints);
+	}
+
+	return trusted
+		.entries()
+		.map(([name, fingerprints]) => ({ package: name, fingerprints: [...fingerprints] }))
+		.toArray();
+}
+
 /** Origins that WebAuthn responses are accepted from */
 export function webAuthnOrigins(): string[] {
-	return [config.origin, ...config.auth.android_apps.flatMap(app => app.fingerprints.map(apkKeyHashOrigin))];
+	const fingerprints = new Set(androidApps().flatMap(app => app.fingerprints));
+	return [config.origin, ...fingerprints.values().map(apkKeyHashOrigin)];
 }
 
 export interface PasskeyInternal extends Passkey {
