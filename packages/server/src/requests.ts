@@ -4,7 +4,7 @@ import { userProtectedFields, userPublicFields } from '@axium/core/user';
 import { parseCookie, stringifySetCookie } from 'cookie';
 import * as io from 'ioium';
 import { NoResultError } from 'kysely';
-import { pick } from 'utilium';
+import { encodeUTF8, pick } from 'utilium';
 import * as z from 'zod';
 import { audit } from './audit.js';
 import { createSession, extendedSessions } from './auth.js';
@@ -63,7 +63,7 @@ export function json(data: object, init?: ResponseInit): Response {
 	const response = Response.json(data, init);
 
 	if (!response.headers.has('content-length')) {
-		response.headers.set('content-length', new TextEncoder().encode(JSON.stringify(data)).length.toString());
+		response.headers.set('content-length', encodeUTF8(JSON.stringify(data)).length.toString());
 	}
 
 	return response;

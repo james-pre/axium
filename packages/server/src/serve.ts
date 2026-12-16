@@ -120,7 +120,12 @@ async function _runRoute(
 		parseParams(route, params);
 		const result = await run(request, params);
 		if (result instanceof Response) return result;
-		return json(result);
+		try {
+			return json(result);
+		} catch {
+			console.debug('Failed to serialize response JSON for', route.path, ':', result);
+			error(500, 'Failed to serialize response JSON');
+		}
 	} catch (e: any) {
 		return handleResponseError(e);
 	}
