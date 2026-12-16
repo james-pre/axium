@@ -1,16 +1,26 @@
-import { Utils } from '@nativescript/core';
+import themes from '@axium/client/themes' with { type: 'json' };
+import type { Preferences } from '@axium/core';
+import feature, { use as useFeatures, type Feature } from '@axium/core/features';
 import { text } from '@james-pre/locales';
+import { Application, CSSUtils, Utils } from '@nativescript/core';
 
 export const accountType = 'app.axium';
 
 export const tokenType = 'session';
 
+/**
+ * @internal
+ */
 export const userDataKeys = {
 	/** The server's origin, e.g. `https://cloud.example.com` */
 	server: 'server',
 	userId: 'user_id',
 	/** The user's display name */
 	name: 'name',
+	/** The user's preferences, as JSON */
+	preferences: 'preferences',
+	/** The features enabled for the user, as JSON */
+	features: 'features',
 } as const;
 
 export interface AccountInfo {
@@ -19,6 +29,8 @@ export interface AccountInfo {
 	server: string;
 	userId: string;
 	name: string;
+	preferences: Partial<Preferences>;
+	features: Feature[];
 }
 
 /** Thrown when no app on the device handles Axium accounts. */
@@ -52,14 +64,48 @@ export function currentAccount(): android.accounts.Account | null {
 	return accounts.length ? accounts[0] : null;
 }
 
+function _json<T>(key: string, value: string, defaultValue: T): T {
+	if (!value) return defaultValue;
+
+	try {
+		return JSON.parse(value);
+	} catch (e) {
+		console.error(`Failed to parse account info JSON (${key}): ${String(e)}`);
+		return defaultValue;
+	}
+}
+
 export function accountInfo(account: android.accounts.Account): AccountInfo {
 	const manager = accountManager();
+
 	return {
 		account: account.name,
 		server: manager.getUserData(account, userDataKeys.server),
 		userId: manager.getUserData(account, userDataKeys.userId),
 		name: manager.getUserData(account, userDataKeys.name),
+		preferences: _json(userDataKeys.preferences, manager.getUserData(account, userDataKeys.preferences), {}),
+		features: _json(userDataKeys.features, manager.getUserData(account, userDataKeys.features), []),
 	};
+}
+
+const themeClasses = ['default', ...Object.keys(themes)].map(theme => 'theme-' + theme);
+
+export function loadAccount(account = currentAccount()): void {
+	if (!account) {
+		console.warn('No account to load');
+		return;
+	}
+
+	const info = accountInfo(account);
+	useFeatures(info.features);
+
+	const theme = feature('themes') && info.preferences.theme && info.preferences.theme in themes ? info.preferences.theme : 'default';
+	const root = Application.getRootView();
+	if (root) Application.applyCssClass(root, themeClasses, 'theme-' + theme);
+	else {
+		for (const themeClass of themeClasses) CSSUtils.removeSystemCssClass(themeClass);
+		CSSUtils.pushToSystemCssClasses('theme-' + theme);
+	}
 }
 
 function isCancellation(error: any): boolean {

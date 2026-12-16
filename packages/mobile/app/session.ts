@@ -1,6 +1,7 @@
-import { accountManager, accountType, currentAccount, tokenType, userDataKeys } from '@axium/mobile/account';
+import { accountManager, accountType, currentAccount, loadAccount, tokenType, userDataKeys } from '@axium/mobile/account';
 import { fetchAPI, setPrefix, setToken } from '@axium/client/requests';
 import { Session, User, type NewSessionResponse } from '@axium/core';
+import type { Feature } from '@axium/core/features';
 import { text } from '@james-pre/locales';
 import { ApplicationSettings } from '@nativescript/core';
 import * as z from 'zod';
@@ -96,13 +97,22 @@ export async function saveSession(origin: string, session: Pick<NewSessionRespon
 	return await syncAccount(user);
 }
 
-/** Updates the device account after the user's name or username changes, renaming the account to match. */
-export async function syncAccount(user: Pick<User, 'name' | 'username'>): Promise<android.accounts.Account> {
+/**
+ * Updates the device account after the user's name, username, preferences, or features change, renaming the account to match.
+ * Every Axium app reads the preferences and features from the account.
+ */
+export async function syncAccount(
+	user: Pick<User, 'name' | 'username' | 'preferences'>,
+	features?: Feature[]
+): Promise<android.accounts.Account> {
 	const manager = accountManager();
 	const account = currentAccount();
 	if (!account) throw new Error(text('mobile.account.missing'));
 
 	manager.setUserData(account, userDataKeys.name, user.name);
+	manager.setUserData(account, userDataKeys.preferences, JSON.stringify(user.preferences));
+	if (features) manager.setUserData(account, userDataKeys.features, JSON.stringify(features));
+	loadAccount();
 
 	const name = accountName(user.username, manager.getUserData(account, userDataKeys.server));
 	if (account.name == name) return account;

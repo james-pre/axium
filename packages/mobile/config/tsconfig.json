@@ -4,6 +4,7 @@
 		"target": "ES2023",
 		"module": "ESNext",
 		"moduleResolution": "bundler",
+		"moduleSuffixes": [".android", ".native", ""],
 		"lib": ["ESNext", "DOM"],
 		"verbatimModuleSyntax": true,
 		"experimentalDecorators": true,
@@ -15,5 +16,11 @@
 		},
 		"types": ["@nativescript/types/globals", "@nativescript/types-android/lib/android-37"]
 	},
-	"files": ["../types/globals.d.ts", "../types/material.d.ts", "../types/modules.d.ts", "../types/svelte-native.d.ts"]
+	"files": [
+		"../types/androidx.d.ts",
+		"../types/globals.d.ts",
+		"../types/material.d.ts",
+		"../types/modules.d.ts",
+		"../types/svelte-native.d.ts"
+	]
 }

@@ -9,3 +9,9 @@ declare namespace androidx.core.graphics {
 		static createPathFromPathData(pathData: string): android.graphics.Path;
 	}
 }
+
+declare namespace androidx.fragment.app {
+	interface DialogFragment {
+		getDialog(): android.app.Dialog | null;
+	}
+}

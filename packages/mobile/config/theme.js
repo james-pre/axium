@@ -1,3 +1,4 @@
+import themes from '@axium/client/themes' with { type: 'json' };
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,7 +13,7 @@ export const themeFile = join(clientRoot, 'assets/theme.css');
 export function nativeTheme() {
 	return {
 		postcssPlugin: 'axium-native-theme',
-		Once(root, { Declaration }) {
+		Once(root, { Declaration, Rule }) {
 			const initialValues = [];
 
 			root.walkAtRules('property', rule => {
@@ -31,8 +32,27 @@ export function nativeTheme() {
 					const color = /^\S+\s+solid\s+(.+)$/.exec(declaration.value)?.[1];
 					if (color) declaration.after(new Declaration({ prop: declaration.prop + '-color', value: color }));
 				});
+
+				rule.after(themeRules(Rule, Declaration));
 			});
 		},
 	};
 }
 nativeTheme.postcss = true;
+
+/**
+ * Rules that set each theme's base variables on root views with its `theme-<name>` class
+ * @param {typeof import('postcss').Rule} Rule
+ * @param {typeof import('postcss').Declaration} Declaration
+ */
+function themeRules(Rule, Declaration) {
+	return Object.entries(themes).flatMap(([name, variables]) => {
+		const rule = new Rule({ selectors: [`.ns-root.theme-${name}`, `.ns-modal.theme-${name}`] });
+		for (const [variable, value] of Object.entries(variables)) rule.append(new Declaration({ prop: '--' + variable, value }));
+		if (variables['color-scheme'] != 'light') return [rule];
+
+		const statusBar = new Rule({ selector: `.ns-root.theme-${name} Page` });
+		statusBar.append(new Declaration({ prop: 'status-bar-style', value: 'dark' }));
+		return [rule, statusBar];
+	});
+}

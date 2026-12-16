@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { fetchAPI, NetworkError } from '@axium/client/requests';
 	import type { AuthInfo, Passkey, Session, User } from '@axium/core';
-	import { use as useFeatures } from '@axium/core/features';
 	import { Preferences } from '@axium/core/preferences';
 	import Icon from '@axium/mobile/components/Icon';
 	import UserPicture from '@axium/mobile/components/UserPicture';
@@ -51,12 +50,11 @@
 				fetchAPI('OPTIONS', 'users/:id/auth', {}, session.userId),
 				fetchAPI('GET', 'users/:id/features', {}, session.userId),
 			]);
-			useFeatures(features);
 			user = session.user;
 			loaded = { session, passkeys, sessions, auth };
 			offline = false;
 			rememberSession(session);
-			await syncAccount(session.user);
+			await syncAccount(session.user, features);
 		} catch (thrown: any) {
 			if (thrown?.status == 401) return onexpired();
 

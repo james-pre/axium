@@ -58,13 +58,9 @@ export async function confirmAction(message: string, confirmText: string): Promi
 	return !!confirmed;
 }
 
-interface ModalView extends View {
-	_dialogFragment?: { getDialog(): android.app.Dialog | null };
-}
-
 /** The window of the dialog that shows a modal page, given the page's root view */
 export function modalWindow(view: View): android.view.Window | undefined {
-	return (view as ModalView)._dialogFragment?.getDialog()?.getWindow() ?? undefined;
+	return view._dialogFragment?.getDialog()?.getWindow() ?? undefined;
 }
 
 /** Whether the user has system animations turned on */

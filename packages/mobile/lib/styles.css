@@ -2,8 +2,12 @@
 
 Page {
 	background-color: var(--bg-normal);
-	color: var(--fg-normal);
 	status-bar-style: light;
+}
+
+Page,
+.ns-modal {
+	color: var(--fg-normal);
 }
 
 ActionBar {

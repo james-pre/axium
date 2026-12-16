@@ -3,12 +3,13 @@ import * as locales from '@james-pre/locales';
 import { svelteNative } from '@nativescript-community/svelte-native';
 import { registerNativeViewElement } from '@nativescript-community/svelte-native/dom';
 import { PullToRefresh } from '@nativescript-community/ui-pulltorefresh';
-import { Device } from '@nativescript/core';
+import { Application, Device } from '@nativescript/core';
 import type { Component } from 'svelte';
 import '../lib/styles.css';
 import en from '../locales/en.json' with { type: 'json' };
 import type {} from './.locale';
 import { listenForIntents } from './intents';
+import { loadAccount } from './account';
 
 locales.extend('en', en);
 
@@ -28,6 +29,9 @@ export default function init(root: Component, options: InitOptions = {}): void {
 	registerNativeViewElement('pullToRefresh', () => PullToRefresh);
 
 	listenForIntents();
+
+	loadAccount();
+	Application.on(Application.resumeEvent, () => loadAccount());
 
 	void svelteNative(root, {});
 }
