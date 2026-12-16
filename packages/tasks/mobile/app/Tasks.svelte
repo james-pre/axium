@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as preferences from '@axium/client/preferences';
-	import { fetchAPI, prefix } from '@axium/client/requests';
+	import { prefix } from '@axium/client/requests';
 	import type { AccountInfo } from '@axium/mobile/account';
 	import { onIntent } from '@axium/mobile/intents';
 	import { syncWhileOpen } from '@axium/mobile/sync';
@@ -52,10 +52,10 @@
 		error = $state<string | null>(null),
 		expanded = $state(false),
 		tasksPreferences = $state.raw<TasksPreferences | null>(saved?.preferences ?? null),
-		homeTimeZone = $state(saved?.timeZone ?? 'UTC'),
-		debug = $state(false),
 		editing = $state<{ id: string; isNew: boolean; mirror: boolean } | null>(null);
 
+	const debug = $derived(!!account.preferences.debug);
+	const homeTimeZone = $derived(account.preferences.time_zone ?? 'UTC');
 	const completedSubtasks = $derived<CompletedSubtasks>(tasksPreferences?.show_completed_subtasks ?? 'inline');
 
 	const list = $derived(store.lists.find(list => list.id == store.selected));
@@ -63,19 +63,12 @@
 
 	const listInfo = { prefix: 'tasks.mobile.list_init' };
 
-	async function loadSettings(): Promise<void> {
-		const { user } = await fetchAPI('GET', 'session');
-		debug = !!user.preferences?.debug;
-		homeTimeZone = user.preferences?.time_zone ?? 'UTC';
-		tasksPreferences = await preferences.get(account.userId, 'tasks');
-	}
-
 	/** Brings the lists and settings up to date, keeping the saved lists when that fails, such as offline. */
 	async function load(): Promise<void> {
 		loading = true;
 		error = null;
 		try {
-			await Promise.all([sync.pull(), loadSettings()]);
+			[, tasksPreferences] = await Promise.all([sync.pull(), preferences.get(account.userId, 'tasks')]);
 		} catch (thrown) {
 			error = errorMessage(thrown);
 		} finally {
