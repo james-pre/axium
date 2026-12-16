@@ -1,6 +1,6 @@
 import feature from '@axium/core/features';
 import { errorText } from 'ioium';
-import { themeStyles } from '../themes.js';
+import themeStyles from '../themes.json' with { type: 'json' };
 import { getCurrentSession } from '../user.js';
 import { loadFeatures } from './features.js';
 import { loadLocale } from './locales.js';
@@ -18,8 +18,9 @@ export async function init() {
 
 	await loadLocale().catch(() => {});
 
-	if (feature('themes')) {
-		const theme = themeStyles[session?.user?.preferences?.theme || 'default'] || {};
+	const themeName = session?.user?.preferences?.theme;
+	if (feature('themes') && themeName && themeName !== 'default') {
+		const theme = themeStyles[themeName] || {};
 		for (const [prop, value] of Object.entries(theme)) document.documentElement.style.setProperty('--' + prop, value);
 	}
 }

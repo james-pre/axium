@@ -1,5 +1,7 @@
 // The document server's Axium themes, one per Axium theme.
-import { themeStyles } from '@axium/client/themes';
+import themeStyles from '@axium/client/themes' with { type: 'json' };
+import type { Theme } from '@axium/core';
+import type { Entries } from 'utilium';
 import { hslToHex } from 'utilium/color';
 
 /** The defaults in `@axium/client/assets/theme.css`, which the `default` theme uses */
@@ -182,16 +184,18 @@ export interface EditorTheme {
 }
 
 export function editorThemes(): EditorTheme[] {
-	return [['default', {}] as const, ...Object.entries(themeStyles)].map(([name, overrides]) => {
-		const style = { ...defaults, ...overrides };
-		const type = style['color-scheme'] == 'light' ? 'light' : 'dark';
+	return [['default', {}] as const, ...(Object.entries(themeStyles) as Entries<typeof themeStyles>)].map(
+		([name, overrides]: readonly [Theme, Record<string, string>]) => {
+			const style = { ...defaults, ...overrides };
+			const type = style['color-scheme'] == 'light' ? 'light' : 'dark';
 
-		return {
-			id: `theme-axium-${name}`,
-			name: name == 'default' ? 'Axium' : `Axium ${name}`,
-			type,
-			base: type == 'dark' ? 'theme-night' : 'theme-white',
-			colors: editorColors(axiumColors(style)),
-		};
-	});
+			return {
+				id: `theme-axium-${name}`,
+				name: name == 'default' ? 'Axium' : `Axium ${name}`,
+				type,
+				base: type == 'dark' ? 'theme-night' : 'theme-white',
+				colors: editorColors(axiumColors(style)),
+			};
+		}
+	);
 }
