@@ -30,13 +30,18 @@
 	{#each shown as app (app.package)}
 		<gridLayout
 			rows="auto, auto"
-			columns="*, auto, auto"
+			columns="auto, *, auto"
 			class="app"
 			ontap={() => attempt(() => (app.version ? openApp(app) : addToObtainium(app)))}
 		>
 			<label row="0" col="0" text={app.name} />
 			{#if debug && app.version}
-				<label row="0" col="1" class="subtle version" text={app.version} />
+				<label row="0" col="1" class="version" verticalAlignment="bottom">
+					<formattedString>
+						<span class="prefix" text="v" />
+						<span text={app.version} />
+					</formattedString>
+				</label>
 			{/if}
 			<label row="1" col="0" colSpan="2" class="subtle" text={debug ? app.package : app.description} textWrap={true} />
 			<Icon row="0" rowSpan="2" col="2" icon={app.version ? chevronRight : plus} size={16} verticalAlignment="middle" />
@@ -53,6 +58,13 @@
 	}
 
 	.version {
-		margin: 0 8;
+		margin-left: 8;
+		font-family: monospace;
+		font-size: 14;
+		opacity: 0.8;
+	}
+
+	.version .prefix {
+		color: var(--fg-disabled);
 	}
 </style>
