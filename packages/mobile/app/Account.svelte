@@ -207,7 +207,7 @@
 				{/if}
 
 				<label class="heading" text={text('mobile.home.apps')} />
-				<Apps />
+				<Apps debug={user.preferences.debug} />
 
 				<button class="danger" text={text('mobile.home.sign_out')} ontap={() => attempt(onSignOut)} />
 				{#if loaded}

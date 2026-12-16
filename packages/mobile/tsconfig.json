@@ -1,5 +1,5 @@
 {
 	"extends": "./config/tsconfig.json",
-	"include": ["app", "src", "lib", "types", "nativescript.config.ts"],
+	"include": ["app", "src", "lib", "types", "nativescript.config.ts", "apps.json"],
 	"exclude": ["node_modules", "platforms"]
 }

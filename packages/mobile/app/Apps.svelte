@@ -1,22 +1,45 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
 	import chevronRight from '@axium/mobile/icons/chevron-right';
+	import plus from '@axium/mobile/icons/plus';
 	import { onIntent } from '@axium/mobile/intents';
+	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
+	import { Application } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
-	import { installedApps, openApp } from './apps';
+	import { addToObtainium, hasObtainium, pluginApps, openApp } from './apps';
 
-	let apps = $state.raw(installedApps());
+	const { debug }: { debug: boolean } = $props();
 
-	onDestroy(onIntent(() => (apps = installedApps())));
+	let apps = $state.raw(pluginApps()),
+		obtainium = $state(hasObtainium());
+
+	const shown = $derived(apps.filter(app => app.version || obtainium));
+
+	function refresh(): void {
+		apps = pluginApps();
+		obtainium = hasObtainium();
+	}
+
+	onDestroy(onIntent(refresh));
+	Application.on(Application.resumeEvent, refresh);
+	onDestroy(() => Application.off(Application.resumeEvent, refresh));
 </script>
 
 <stackLayout class="card">
-	{#each apps as app (app.package)}
-		<gridLayout rows="auto, auto" columns="*, auto" class="app" ontap={() => openApp(app)}>
-			<label row="0" col="0" text={app.label} />
-			<label row="1" col="0" class="subtle" text={app.package} />
-			<Icon row="0" rowSpan="2" col="1" icon={chevronRight} size={16} verticalAlignment="middle" />
+	{#each shown as app (app.package)}
+		<gridLayout
+			rows="auto, auto"
+			columns="*, auto, auto"
+			class="app"
+			ontap={() => attempt(() => (app.version ? openApp(app) : addToObtainium(app)))}
+		>
+			<label row="0" col="0" text={app.name} />
+			{#if debug && app.version}
+				<label row="0" col="1" class="subtle version" text={app.version} />
+			{/if}
+			<label row="1" col="0" colSpan="2" class="subtle" text={debug ? app.package : app.description} textWrap={true} />
+			<Icon row="0" rowSpan="2" col="2" icon={app.version ? chevronRight : plus} size={16} verticalAlignment="middle" />
 		</gridLayout>
 	{:else}
 		<label text={text('mobile.home.no_apps')} textWrap={true} />
@@ -27,5 +50,9 @@
 <style>
 	.app {
 		padding: 8 0;
+	}
+
+	.version {
+		margin: 0 8;
 	}
 </style>

@@ -16,3 +16,4 @@ packages/server/schemas
 */android
 packages/**/mobile/native/**/debug
 packages/**/mobile/platforms/
+packages/mobile/apps.json
