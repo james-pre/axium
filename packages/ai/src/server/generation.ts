@@ -255,6 +255,7 @@ async function respond(init: TurnInit): Promise<void> {
 			preferences,
 			timeZone: init.timeZone ?? user.preferences.time_zone,
 			homeTimeZone: user.preferences.time_zone,
+			user,
 			memories,
 			context,
 		};
@@ -415,6 +416,7 @@ async function measureContext(init: ContextInit): Promise<ai.ContextUsage> {
 		preferences,
 		memories,
 		anonymous: init.anonymous,
+		user,
 		timeZone: init.timeZone ?? user.preferences.time_zone,
 		homeTimeZone: user.preferences.time_zone,
 		context: { sandbox },

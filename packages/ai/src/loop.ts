@@ -1,3 +1,4 @@
+import type { User } from '@axium/core';
 import * as io from 'ioium';
 import type * as ai from './common.js';
 import { summarize, summaryText } from './compaction.js';
@@ -68,8 +69,10 @@ export interface TurnInit {
 	allowForChat?(allowed: string[], grants: ai.Grants): Promise<void>;
 	/** Saves tools and tool groups the user allowed in every conversation */
 	allowAlways?(keys: string[]): Promise<void>;
-	/** Leaves out tools that use the user's data */
+	/** Leaves out the user and tools that use their data */
 	anonymous?: boolean;
+	/** Who the conversation belongs to */
+	user?: Pick<User, 'name' | 'isAdmin'>;
 	/** Kept up to date with the text being streamed */
 	progress: Progress;
 	/** Called with each piece of streamed text, after `progress` is updated */
@@ -110,6 +113,7 @@ interface PromptParts {
 	homeTimeZone?: string;
 	/** What the sandbox can reach, when sandbox tools are offered */
 	sandboxNetwork?: ai.SandboxNetwork;
+	user?: Pick<User, 'name' | 'isAdmin'>;
 }
 
 const sandboxFilesGuidance =
@@ -137,8 +141,13 @@ function sentTag(created: Date, timeZone: string): string {
 	return `<sent>${weekday} ${localText} (${instant.toString({ smallestUnit: 'minute' })})</sent>`;
 }
 
-function systemPrompt({ prompt, instructions, offered, remembered, voice, timeZone, homeTimeZone, sandboxNetwork }: PromptParts): string {
+function systemPrompt({ prompt, instructions, offered, remembered, voice, timeZone, homeTimeZone, sandboxNetwork, user }: PromptParts): string {
 	const sections = [prompt];
+
+	if (user)
+		sections.push(
+			`The user's name is ${user.name}. They are ${user.isAdmin ? 'an administrator' : 'not an administrator'} of the server you run on.`
+		);
 
 	sections.push(
 		`The user's time zone is ${timeZone}.\
@@ -311,7 +320,7 @@ async function resolveAwaiting(history: ai.Message[], init: TurnInit, allowed: S
 
 export interface RequestInit extends Pick<
 	TurnInit,
-	'model' | 'reasoning' | 'defaultSystemPrompt' | 'preferences' | 'memories' | 'anonymous' | 'timeZone' | 'homeTimeZone'
+	'model' | 'reasoning' | 'defaultSystemPrompt' | 'preferences' | 'memories' | 'anonymous' | 'user' | 'timeZone' | 'homeTimeZone'
 > {
 	/** Only whether there is a sandbox matters */
 	context: Pick<tools.Context, 'sandbox'>;
@@ -359,6 +368,7 @@ export function createRequest(init: RequestInit): TurnRequest {
 		timeZone,
 		homeTimeZone: init.homeTimeZone,
 		sandboxNetwork: offered.some(tool => tool.environment == 'sandbox') ? context.sandbox?.network : undefined,
+		user: init.anonymous ? undefined : init.user,
 	});
 
 	return {
