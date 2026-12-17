@@ -141,7 +141,17 @@ function sentTag(created: Date, timeZone: string): string {
 	return `<sent>${weekday} ${localText} (${instant.toString({ smallestUnit: 'minute' })})</sent>`;
 }
 
-function systemPrompt({ prompt, instructions, offered, remembered, voice, timeZone, homeTimeZone, sandboxNetwork, user }: PromptParts): string {
+function systemPrompt({
+	prompt,
+	instructions,
+	offered,
+	remembered,
+	voice,
+	timeZone,
+	homeTimeZone,
+	sandboxNetwork,
+	user,
+}: PromptParts): string {
 	const sections = [prompt];
 
 	if (user)
