@@ -193,7 +193,7 @@ program
 
 			if (
 				options.build &&
-				!(await io.tryTrack(`Building ${workspace.id}`, logged('npx', ['ns', 'build', 'android', '--no-hmr'], log, dir)))
+				!(await io.tryTrack(`Building ${workspace.id}`, logged('npx', ['-s', 'ns', 'build', 'android', '--no-hmr'], log, dir)))
 			) {
 				failed.push(workspace.id);
 				continue;
