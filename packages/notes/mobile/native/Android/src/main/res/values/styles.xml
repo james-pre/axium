@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<style name="LaunchScreenThemeBase" parent="Theme.AppCompat.NoActionBar">
+		<item name="toolbarStyle">@style/NativeScriptToolbarStyle</item>
+		<item name="colorPrimary">@color/ns_primary</item>
+		<item name="colorPrimaryDark">@color/ns_primaryDark</item>
+		<item name="colorAccent">@color/ns_accent</item>
+		<item name="android:windowBackground">@drawable/splash_screen</item>
+	</style>
+
+	<style name="LaunchScreenTheme" parent="LaunchScreenThemeBase" />
+
+	<style name="AppThemeBase" parent="Theme.Material3.Dark.NoActionBar">
+		<item name="toolbarStyle">@style/NativeScriptToolbarStyle</item>
+		<item name="colorPrimary">#9494BF</item>
+		<item name="android:colorControlActivated">#9494BF</item>
+		<item name="colorOnPrimary">#111111</item>
+		<item name="colorPrimaryContainer">#39394E</item>
+		<item name="colorOnPrimaryContainer">#D0D0E4</item>
+		<item name="colorSecondary">#B0B0C4</item>
+		<item name="colorOnSecondary">#111111</item>
+		<item name="colorSecondaryContainer">#303035</item>
+		<item name="colorOnSecondaryContainer">#BABABA</item>
+		<item name="colorTertiary">#B0B0C4</item>
+		<item name="colorOnTertiary">#111111</item>
+		<item name="colorTertiaryContainer">#39394E</item>
+		<item name="colorOnTertiaryContainer">#D0D0E4</item>
+		<item name="colorError">#D47E7E</item>
+		<item name="colorOnError">#111111</item>
+		<item name="android:colorBackground">@color/background</item>
+		<item name="colorOnBackground">#BABABA</item>
+		<item name="colorSurface">@color/background</item>
+		<item name="colorOnSurface">#BABABA</item>
+		<item name="colorSurfaceVariant">#303035</item>
+		<item name="colorOnSurfaceVariant">#A9A9A9</item>
+		<item name="colorSurfaceContainerLowest">#111111</item>
+		<item name="colorSurfaceContainerLow">#111111</item>
+		<item name="colorSurfaceContainer">#111111</item>
+		<item name="colorSurfaceContainerHigh">#111111</item>
+		<item name="colorSurfaceContainerHighest">#303035</item>
+		<item name="colorOutline">#4C4C5D</item>
+		<item name="colorOutlineVariant">#303035</item>
+		<item name="colorAccent">@color/ns_accent</item>
+		<item name="android:windowBackground">@color/background</item>
+	</style>
+
+	<style name="AppTheme" parent="AppThemeBase" />
+
+	<style name="NativeScriptToolbarStyleBase" parent="Widget.AppCompat.Toolbar">
+		<item name="android:background">@color/ns_primary</item>
+		<item name="theme">@style/ThemeOverlay.AppCompat.Dark.ActionBar</item>
+		<item name="popupTheme">@style/ThemeOverlay.AppCompat.Dark</item>
+	</style>
+
+	<style name="NativeScriptToolbarStyle" parent="NativeScriptToolbarStyleBase" />
+</resources>
