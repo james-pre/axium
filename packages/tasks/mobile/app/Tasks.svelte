@@ -282,7 +282,7 @@
 		{:else if !store.ready}
 			<label class="error message" text={error ?? ''} textWrap={true} verticalAlignment="top" />
 		{:else if !store.lists.length}
-			<label class="subtle message" text={text('tasks.mobile.no_lists')} textWrap={true} verticalAlignment="top" />
+			<label class="subtle message" text={text('tasks.no_lists')} textWrap={true} verticalAlignment="top" />
 		{:else if !rows.length}
 			<label class="subtle message" text={text('tasks.pending_empty')} textWrap={true} verticalAlignment="top" />
 		{/if}

@@ -29,6 +29,10 @@
 		</button>
 	</div>
 
+	{#if !lists.length}
+		<p class="subtle empty"><i>{text('tasks.no_lists')}</i></p>
+	{/if}
+
 	<div class="lists-container">
 		{#each lists as list}
 			<TaskList {list} bind:lists />
@@ -62,6 +66,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1em;
+
+		p.empty {
+			text-align: center;
+		}
 	}
 
 	#create-task-list {

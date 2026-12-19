@@ -26,6 +26,7 @@
 		"toast_task_deleted": "Task deleted",
 		"toast_list_deleted": "Task list deleted",
 		"toast_delete_completed": "Removed completed tasks",
+		"no_lists": "No task lists yet. Create one to get started.",
 		"preferences": {
 			"show_completed_subtasks": "Show completed subtasks",
 			"reminders": "Remind me when tasks are due",
@@ -37,7 +38,6 @@
 			"mirror": "In completed section"
 		},
 		"mobile": {
-			"no_lists": "No task lists yet. Create one to get started.",
 			"untitled": "Untitled task",
 			"title_hint": "Title",
 			"details_hint": "Add details",
