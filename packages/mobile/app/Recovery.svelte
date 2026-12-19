@@ -46,13 +46,9 @@
 	<label class="subtle" text={text('generic.email')} />
 	<label text={user.email ?? text('generic.none')} class={user.email ? '' : 'subtle'} />
 	{#if user.emailVerified}
-		<label
-			class="subtle"
-			text={text('page.account.email_verified_on', { date: user.emailVerified.toLocaleDateString() })}
-			textWrap={true}
-		/>
+		<label class="subtle" text={text('page.account.email_verified_on', { date: user.emailVerified.toLocaleDateString() })} textWrap />
 	{/if}
 	{#if !recovery.email}
-		<label class="subtle" text={text('generic.recovery_method_disabled')} textWrap={true} />
+		<label class="subtle" text={text('generic.recovery_method_disabled')} textWrap />
 	{/if}
 </stackLayout>

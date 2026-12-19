@@ -44,7 +44,7 @@
 	<stackLayout class="login">
 		<label class="title" text={text('mobile.login.title')} />
 		{#if renewing}
-			<label text={text('mobile.login.renewing', { account: renewing })} textWrap={true} />
+			<label text={text('mobile.login.renewing', { account: renewing })} textWrap />
 		{/if}
 
 		{#if !checked}
@@ -65,7 +65,7 @@
 			/>
 		{:else}
 			<stackLayout class="card">
-				<label text={checked.name} class="title" textWrap={true} />
+				<label text={checked.name} class="title" textWrap />
 				<label class="subtle" text={checked.origin} />
 			</stackLayout>
 			<button
@@ -93,13 +93,13 @@
 		{/if}
 
 		{#if busy}
-			<activityIndicator busy={true} />
+			<activityIndicator busy />
 		{/if}
 		{#if error}
-			<label class="error" text={error} textWrap={true} />
+			<label class="error" text={error} textWrap />
 		{/if}
 		{#if detail}
-			<label class="subtle" text={detail} textWrap={true} />
+			<label class="subtle" text={detail} textWrap />
 		{/if}
 	</stackLayout>
 </scrollView>

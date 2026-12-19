@@ -278,13 +278,13 @@
 		</pullToRefresh>
 
 		{#if !store.ready && !error}
-			<activityIndicator busy={true} verticalAlignment="top" marginTop={32} />
+			<activityIndicator busy verticalAlignment="top" marginTop={32} />
 		{:else if !store.ready}
-			<label class="error message" text={error ?? ''} textWrap={true} verticalAlignment="top" />
+			<label class="error message" text={error ?? ''} textWrap verticalAlignment="top" />
 		{:else if !store.lists.length}
-			<label class="subtle message" text={text('tasks.no_lists')} textWrap={true} verticalAlignment="top" />
+			<label class="subtle message" text={text('tasks.no_lists')} textWrap verticalAlignment="top" />
 		{:else if !rows.length}
-			<label class="subtle message" text={text('tasks.pending_empty')} textWrap={true} verticalAlignment="top" />
+			<label class="subtle message" text={text('tasks.pending_empty')} textWrap verticalAlignment="top" />
 		{/if}
 
 		{#if list}

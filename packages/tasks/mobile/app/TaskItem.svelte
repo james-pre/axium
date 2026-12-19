@@ -52,11 +52,7 @@
 		<!-- Behind the content, so that taps on the text select the task but taps on the due chip don't -->
 		<stackLayout col="1" ontap={onselect} />
 		<stackLayout col="1" verticalAlignment="middle">
-			<label
-				class={task.completed ? 'summary completed' : 'summary'}
-				text={task.summary || text('tasks.mobile.untitled')}
-				textWrap={true}
-			/>
+			<label class={task.completed ? 'summary completed' : 'summary'} text={task.summary || text('tasks.mobile.untitled')} textWrap />
 			{#if task.due || description}
 				<wrapLayout>
 					{#if task.due}

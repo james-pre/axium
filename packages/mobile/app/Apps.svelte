@@ -43,12 +43,12 @@
 					</formattedString>
 				</label>
 			{/if}
-			<label row="1" col="0" colSpan="2" class="subtle" text={debug ? app.package : app.description} textWrap={true} />
+			<label row="1" col="0" colSpan="2" class="subtle" text={debug ? app.package : app.description} textWrap />
 			<Icon row="0" rowSpan="2" col="2" icon={app.version ? chevronRight : plus} size={16} verticalAlignment="middle" />
 		</gridLayout>
 	{:else}
-		<label text={text('mobile.home.no_apps')} textWrap={true} />
-		<label class="subtle" text={text('mobile.home.no_apps_hint')} textWrap={true} />
+		<label text={text('mobile.home.no_apps')} textWrap />
+		<label class="subtle" text={text('mobile.home.no_apps_hint')} textWrap />
 	{/each}
 </stackLayout>
 

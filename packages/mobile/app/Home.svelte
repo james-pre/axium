@@ -36,7 +36,7 @@
 	}
 </script>
 
-<page actionBarHidden={true}>
+<page actionBarHidden>
 	{#if !account || renewing}
 		<Login server={account?.server} {renewing} onsignedin={signedIn} />
 	{:else}

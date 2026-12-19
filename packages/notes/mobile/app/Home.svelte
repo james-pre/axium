@@ -4,7 +4,7 @@
 	import Notes from './Notes.svelte';
 </script>
 
-<page actionBarHidden={true}>
+<page actionBarHidden>
 	<AccountGate appName={text('app_name.notes')}>
 		{#snippet children(account)}
 			<Notes {account} />

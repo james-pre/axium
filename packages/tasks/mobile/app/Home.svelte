@@ -4,7 +4,7 @@
 	import Tasks from './Tasks.svelte';
 </script>
 
-<page actionBarHidden={true}>
+<page actionBarHidden>
 	<AccountGate appName={text('app_name.tasks')}>
 		{#snippet children(account)}
 			<Tasks {account} />

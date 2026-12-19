@@ -34,10 +34,10 @@
 </script>
 
 <Dialog>
-	<label class="title" text={title} textWrap={true} />
+	<label class="title" text={title} textWrap />
 	<ZodForm bind:rootValue={value} {schema} {localeInfo} updateValue={() => (error = null)} />
 	{#if error}
-		<label class="error" text={error} textWrap={true} />
+		<label class="error" text={error} textWrap />
 	{/if}
 	<gridLayout rows="auto" columns="*, auto, auto" class="actions">
 		<button col="1" class="secondary" text={text('generic.cancel')} ontap={() => closeModal(undefined)} />

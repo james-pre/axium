@@ -86,7 +86,7 @@
 			<ZodInput bind:rootValue updateValue={update} path="{path}.enabled" schema={toggle} {label} {readonly} />
 		{:else}
 			<gridLayout rows="auto" columns="auto, auto" class="section-label">
-				<label col="0" text={label} textWrap={true} />
+				<label col="0" text={label} textWrap />
 				{#if localeInfo?.experimental}
 					<Icon col="1" icon={flask} size={14} marginLeft={6} verticalAlignment="middle" />
 				{/if}

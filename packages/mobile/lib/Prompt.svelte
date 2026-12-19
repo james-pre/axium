@@ -25,7 +25,7 @@
 
 <Sheet keyboard>
 	<stackLayout class="Prompt">
-		<label class="title" text={title} textWrap={true} />
+		<label class="title" text={title} textWrap />
 		<textField
 			bind:text={value}
 			keyboardType={options.keyboardType}

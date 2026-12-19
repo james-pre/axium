@@ -73,7 +73,7 @@
 		</stackLayout>
 	{/each}
 	{#if passkeys.length == 1}
-		<label class="subtle" text={text('page.account.passkeys.min_one')} textWrap={true} />
+		<label class="subtle" text={text('page.account.passkeys.min_one')} textWrap />
 	{/if}
 	<gridLayout rows="auto" columns="auto, auto" class="add" horizontalAlignment="center" ontap={() => attempt(create)}>
 		<Icon col="0" icon={plus} size={16} verticalAlignment="middle" />

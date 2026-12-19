@@ -163,7 +163,7 @@
 {#snippet fieldLabel()}
 	{#if !noLabel}
 		<gridLayout rows="auto" columns="auto, auto" class="ZodInput-label">
-			<label col="0" class="subtle" text={labelText} textWrap={true} />
+			<label col="0" class="subtle" text={labelText} textWrap />
 			{#if localeInfo?.experimental}
 				<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
 			{/if}
@@ -173,7 +173,7 @@
 
 {#snippet fieldError()}
 	{#if error}
-		<label class="error ZodInput-error" text={error} textWrap={true} />
+		<label class="error ZodInput-error" text={error} textWrap />
 	{/if}
 {/snippet}
 
@@ -226,13 +226,7 @@
 					ontap={() => attempt(editSecret)}
 				/>
 			{/if}
-			<label
-				row="1"
-				colSpan="4"
-				class="subtle"
-				text={text(`Secret.${secretSource ?? 'unset'}`, { id: secretInfo.id })}
-				textWrap={true}
-			/>
+			<label row="1" colSpan="4" class="subtle" text={text(`Secret.${secretSource ?? 'unset'}`, { id: secretInfo.id })} textWrap />
 		</gridLayout>
 	</stackLayout>
 {:else if schema.type == 'string' && localeInfo?.multiline}
@@ -266,7 +260,7 @@
 	</stackLayout>
 {:else if schema.type == 'boolean'}
 	<gridLayout rows="auto" columns="*, auto, auto" class="ZodInput">
-		<label col="0" text={labelText} textWrap={true} verticalAlignment="middle" />
+		<label col="0" text={labelText} textWrap verticalAlignment="middle" />
 		{#if localeInfo?.experimental}
 			<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
 		{/if}
@@ -384,7 +378,7 @@
 		{localeInfo}
 		label={labelText}
 		schema={schema.def.innerType}
-		optional={true}
+		optional
 		empty={schema.type == 'nullable' ? null : undefined}
 	/>
 {:else if schema.type == 'nonoptional'}
@@ -465,7 +459,7 @@
 {:else if schema.type == 'intersection'}
 	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.left} />
 {:else}
-	<label class="error" text={text('ZodInput.invalid_type', { type: JSON.stringify((schema as ZodPref)?.def?.type) })} textWrap={true} />
+	<label class="error" text={text('ZodInput.invalid_type', { type: JSON.stringify((schema as ZodPref)?.def?.type) })} textWrap />
 {/if}
 
 <style>

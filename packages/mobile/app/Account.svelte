@@ -140,7 +140,7 @@
 {#snippet item(label: string, value: string, icon: IconData, ontap: (() => unknown) | null)}
 	<gridLayout rows="auto, auto" columns="*, auto" class="item" ontap={() => ontap && attempt(ontap)}>
 		<label row="0" col="0" class="subtle" text={label} />
-		<label row="1" col="0" text={value} textWrap={true} />
+		<label row="1" col="0" text={value} textWrap />
 		{#if ontap}
 			<Icon row="0" rowSpan="2" col="1" {icon} size={16} verticalAlignment="middle" />
 		{/if}
@@ -149,11 +149,11 @@
 
 {#if error}
 	<stackLayout class="message">
-		<label class="error" text={error} textWrap={true} />
+		<label class="error" text={error} textWrap />
 		<button text={text('mobile.gate.try_again')} ontap={load} />
 	</stackLayout>
 {:else if !user}
-	<activityIndicator busy={true} marginTop={48} />
+	<activityIndicator busy marginTop={48} />
 {:else}
 	<pullToRefresh {refreshing} onrefresh={refresh}>
 		<scrollView>
@@ -161,13 +161,13 @@
 				{#if offline}
 					<gridLayout columns="auto, *" class="offline" ontap={load}>
 						<Icon col="0" icon={cloudSlash} size={20} class="subtle" verticalAlignment="middle" />
-						<label col="1" class="subtle" text={text('mobile.account.offline')} textWrap={true} />
+						<label col="1" class="subtle" text={text('mobile.account.offline')} textWrap />
 					</gridLayout>
 				{/if}
 
 				<stackLayout class="profile" ontap={() => !offline && attempt(changePicture)}>
 					<UserPicture {user} size={96} version={pictureVersion} horizontalAlignment="center" />
-					<label class="title greeting" text={text('page.account.greeting', { name: user.name })} textWrap={true} />
+					<label class="title greeting" text={text('page.account.greeting', { name: user.name })} textWrap />
 				</stackLayout>
 
 				<label class="heading" text={text('page.account.personal_info')} />

@@ -29,20 +29,20 @@
 	{@render children(info)}
 {:else if busy}
 	<stackLayout class="gate">
-		<activityIndicator busy={true} />
+		<activityIndicator busy />
 		<label class="subtle" text={text('mobile.gate.signing_in')} horizontalAlignment="center" />
 	</stackLayout>
 {:else if error instanceof MissingAuthenticatorError}
 	<stackLayout class="gate">
-		<label class="title" text={text('mobile.gate.install_title')} textWrap={true} />
-		<label text={text('mobile.gate.install_description', { app: appName })} textWrap={true} />
+		<label class="title" text={text('mobile.gate.install_title')} textWrap />
+		<label text={text('mobile.gate.install_description', { app: appName })} textWrap />
 		<button text={text('mobile.gate.try_again')} ontap={signIn} />
 	</stackLayout>
 {:else}
 	<stackLayout class="gate">
-		<label class="title" text={text('mobile.gate.sign_in_title')} textWrap={true} />
+		<label class="title" text={text('mobile.gate.sign_in_title')} textWrap />
 		{#if error && !(error instanceof SignInCancelledError)}
-			<label class="error" text={error.message} textWrap={true} />
+			<label class="error" text={error.message} textWrap />
 		{/if}
 		<button text={text('mobile.gate.sign_in')} ontap={signIn} />
 	</stackLayout>

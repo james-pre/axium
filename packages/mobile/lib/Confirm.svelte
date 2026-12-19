@@ -7,7 +7,7 @@
 </script>
 
 <Dialog>
-	<label class="message" text={message} textWrap={true} />
+	<label class="message" text={message} textWrap />
 	<gridLayout rows="auto" columns="*, auto, auto" class="actions">
 		<button col="1" class="secondary" text={text('generic.cancel')} ontap={() => closeModal(false)} />
 		<button col="2" class="danger" text={confirmText} ontap={() => closeModal(true)} />

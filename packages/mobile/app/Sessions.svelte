@@ -53,7 +53,7 @@
 	{#each sessions as session (session.id)}
 		<stackLayout class="session" ontap={() => attempt(() => manage(session))}>
 			<wrapLayout>
-				<label text={sessionName(session)} textWrap={true} marginRight={8} verticalAlignment="middle" />
+				<label text={sessionName(session)} textWrap marginRight={8} verticalAlignment="middle" />
 				{#if session.id == current}
 					<label class="chip current" text={text('SessionList.current')} marginRight={6} verticalAlignment="middle" />
 				{/if}

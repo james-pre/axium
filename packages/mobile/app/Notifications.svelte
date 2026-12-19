@@ -63,14 +63,14 @@
 <stackLayout class="card">
 	<gridLayout rows="auto, auto" columns="*, auto" class="item">
 		<label row="0" col="0" text={text('mobile.push.title')} />
-		<label row="1" col="0" class="subtle" text={text(`mobile.push.status.${enabled ? status : 'off'}`)} textWrap={true} />
+		<label row="1" col="0" class="subtle" text={text(`mobile.push.status.${enabled ? status : 'off'}`)} textWrap />
 		<switch row="0" rowSpan="2" col="1" checked={enabled} isEnabled={!busy} oncheckedChange={event => toggle(event.value)} />
 	</gridLayout>
 
 	{#if enabled && batteryOptimized}
 		<stackLayout class="item" ontap={() => requestBatteryExemption(activity())}>
-			<label text={text('mobile.push.battery')} textWrap={true} />
-			<label class="subtle" text={text('mobile.push.battery_hint')} textWrap={true} />
+			<label text={text('mobile.push.battery')} textWrap />
+			<label class="subtle" text={text('mobile.push.battery_hint')} textWrap />
 		</stackLayout>
 	{/if}
 
