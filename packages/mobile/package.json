@@ -53,6 +53,7 @@
 		"@nativescript/types-android": "~9.2.0",
 		"@nativescript/vite": "^8.0.24",
 		"@sveltejs/vite-plugin-svelte": "^7.3.2",
+		"commander": "^15.1.0",
 		"nativescript": "~9.1.2",
 		"vite": "^8.3.8"
 	}

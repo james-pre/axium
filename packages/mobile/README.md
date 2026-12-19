@@ -12,7 +12,18 @@ Most phones need the `arm64-v8a` APK.
 
 This package is also the shared library for every Axium Android app, with components, styles, icons, and build configuration.
 
-Builds need the Android SDK and a JDK. Then run `npm start` to build the app and run it on a connected device or emulator.
+Builds need the Android SDK command-line tools and JDK 21, at the paths in [`mobile.env`](../../mobile.env).
+
+`npm run dev:mobile` (or `npm run dev:mobile start`) sets up testing against a local dev server. It:
+
+- installs missing SDK packages and creates the emulator
+- starts the emulator and a proxy that lets it reach the dev server by the host's names for it, such as entries in `/etc/hosts`
+- trusts the dev server's certificate in debug builds (`--server <host:port>`, `localhost:443` by default)
+- builds and installs every app, or only the packages given, like `npm run dev:mobile start -- -p tasks`
+
+`--no-build` installs the existing builds. Logs are written to `tmp/mobile`.
+`npm run dev:mobile status` shows what is running, and `npm run dev:mobile stop` stops the emulator and proxy.
+`npm run dev:mobile help` lists the commands and their options.
 
 Releases are tagged `mobile@<version>` like other Axium packages, but a mobile workflow builds them, not the npm one.
 It signs one APK per ABI and attaches them to the GitHub release.
