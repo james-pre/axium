@@ -29,7 +29,7 @@
 			<input
 				type="text"
 				bind:value={note.title}
-				placeholder="Unnamed Note"
+				placeholder={text('notes.title_placeholder')}
 				class="note-title"
 				oninput={e => {
 					note.title = e.currentTarget.value;

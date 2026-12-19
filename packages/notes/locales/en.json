@@ -6,6 +6,7 @@
 		"back_to_main": "Back to Notes",
 		"content_placeholder": "It's a beautiful day outside...",
 		"content_missing": "This note is shared with you but has no content.",
+		"title_placeholder": "Unnamed Note",
 		"copy_id": "Copy ID",
 		"copy_link": "Copy link",
 		"download": "Download",
@@ -15,7 +16,8 @@
 		"share": "Share",
 		"toast_deleted": "Note deleted",
 		"pin": "Pin note",
-		"unpin": "Unpin note"
+		"unpin": "Unpin note",
+		"no_notes": "No notes yet. Create one to get started."
 	},
 	"permission": {
 		"notes": {

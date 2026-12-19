@@ -37,6 +37,9 @@
 		<Icon i="plus" />
 		<span>{text('notes.new')}</span>
 	</button>
+	{#if !notes.length}
+		<p class="subtle empty"><i>{text('notes.no_notes')}</i></p>
+	{/if}
 	<div class="lists-container">
 		{#each notes as note}
 			<Note {note} bind:notes user={data.session?.user} />
@@ -51,6 +54,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1em;
+
+		p.empty {
+			text-align: center;
+		}
 	}
 
 	.lists-container {
