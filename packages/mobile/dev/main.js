@@ -133,7 +133,7 @@ async function selectedApps(packages = []) {
 	});
 }
 
-const serverOption = () => new Option('--server <host:port>', "where to get the dev server's certificate").default('localhost:443');
+const serverOption = new Option('--server <host:port>', "where to get the dev server's certificate").default('localhost:443');
 
 const program = new Command('dev:mobile')
 	.description('Manages the emulator and proxy used to test the mobile apps against a local dev server')
@@ -147,7 +147,7 @@ program
 	.description('Start the emulator and proxy, then build and install the apps')
 	.option('-p, --package <name>', 'only use this package, like "tasks" or "mobile" (repeatable)', (name, names = []) => [...names, name])
 	.option('--no-build', 'install the existing builds')
-	.addOption(serverOption())
+	.addOption(serverOption)
 	.action(async options => {
 		const apps = await selectedApps(options.package);
 
@@ -229,7 +229,7 @@ program
 program
 	.command('status')
 	.description('Show what is running')
-	.addOption(serverOption())
+	.addOption(serverOption)
 	.action(async options => {
 		const running = emulatorRunning();
 		const emulatorState = !running ? 'stopped' : bootCompleted() ? 'running' : 'booting';
