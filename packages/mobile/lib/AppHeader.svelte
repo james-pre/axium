@@ -11,6 +11,7 @@
 		sync,
 		refresh,
 		children,
+		...rest
 	}: {
 		title: string;
 		account: AccountInfo;
@@ -19,10 +20,11 @@
 		refresh?(): unknown;
 		/** Actions shown between the sync status and the user's picture */
 		children?: Snippet;
+		[key: string]: unknown;
 	} = $props();
 </script>
 
-<gridLayout rows="auto" columns="*, auto" class="AppHeader">
+<gridLayout rows="auto" columns="*, auto" class="AppHeader" {...rest}>
 	<label col="0" class="app-title" text={title} verticalAlignment="middle" />
 	<stackLayout col="1" orientation="horizontal">
 		<SyncIndicator store={sync} {refresh} verticalAlignment="middle" />
