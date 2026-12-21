@@ -32,7 +32,7 @@
 	"image/vnd.microsoft.icon": "icons",
 	"inode/directory": "folder",
 	"text/calendar": "calendar-day",
-	"text/css": "css",
+	"text/css": "brands/css",
 	"text/csv": "file-csv",
 	"text/html": "code",
 	"text/javascript": "brands/square-js",
