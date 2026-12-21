@@ -1,3 +1,5 @@
+import { forMime } from '@axium/core/icons';
+import mimeIcons from '@axium/mobile/icons/mime';
 import { ImageSource, Screen } from '@nativescript/core';
 
 /** A Font Awesome icon, from an `@axium/mobile/icons/<style>/<name>` import */
@@ -32,4 +34,9 @@ export function iconImage(icon: IconData, size: number): ImageSource {
 	const image = new ImageSource(bitmap);
 	sizes.set(size, image);
 	return image;
+}
+
+/** The icon for a file of `type`, the same as on the web */
+export function iconForMime(type: string): IconData {
+	return mimeIcons[forMime(type)] ?? mimeIcons.file;
 }

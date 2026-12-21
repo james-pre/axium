@@ -23,6 +23,9 @@
 		"./svelte.config": "./config/svelte.js",
 		"./vite": "./config/vite.js",
 		"./tsconfig": "./config/tsconfig.json",
+		"./icons/mime": {
+			"types": "./types/mime-icons.d.ts"
+		},
 		"./icons/*": {
 			"types": "./types/icon.d.ts"
 		},
