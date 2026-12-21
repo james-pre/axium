@@ -2,6 +2,7 @@ import * as zt from '@james-pre/zod-temporal';
 import * as io from 'ioium';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { createWriteStream, existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -220,10 +221,7 @@ async function jailed(target: string, args: string[], options: { binds?: [string
 	let stderr = '';
 	child.stderr.setEncoding('utf8').on('data', (text: string) => (stderr = (stderr + text).slice(-2000)));
 
-	const code = await new Promise<number | null>((resolve, reject) => {
-		child.once('error', reject);
-		child.once('close', resolve);
-	});
+	const [code]: (number | null)[] = await once(child, 'close');
 	if (code !== 0) throw new Error(`${args[0]} failed: ${stderr.trim() || 'exit code ' + code}`);
 }
 
@@ -231,10 +229,7 @@ async function listLayer(path: string): Promise<string[]> {
 	const child = spawn('tar', ['-tf', path], { stdio: ['ignore', 'pipe', 'pipe'] });
 	let listing = '';
 	child.stdout.setEncoding('utf8').on('data', (text: string) => (listing += text));
-	const code = await new Promise<number | null>((resolve, reject) => {
-		child.once('error', reject);
-		child.once('close', resolve);
-	});
+	const [code]: (number | null)[] = await once(child, 'close');
 	if (code !== 0) throw new Error('Could not read a layer of the image');
 	return listing.split('\n').filter(Boolean);
 }
@@ -267,11 +262,7 @@ async function applyLayer(root: string, layer: string): Promise<void> {
 /** Deletes a directory from an image, including read-only directories in it */
 export async function removeTree(path: string): Promise<void> {
 	if (!existsSync(path)) return;
-	await new Promise<void>((resolve, reject) => {
-		const child = spawn('chmod', ['-R', 'u+rwX', path], { stdio: 'ignore' });
-		child.once('error', reject);
-		child.once('close', () => resolve());
-	});
+	await once(spawn('chmod', ['-R', 'u+rwX', path], { stdio: 'ignore' }), 'close');
 	await rm(path, { recursive: true, force: true });
 }
 

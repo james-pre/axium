@@ -1,6 +1,7 @@
 import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import * as tools from '../tools.js';
+import { encodeUTF8 } from 'utilium';
 
 function requireSandbox(context: tools.Context): tools.Sandbox {
 	if (!context.sandbox) throw new Error('The sandbox is not available');
@@ -63,7 +64,7 @@ tools.add({
 		content: z.string().max(1_000_000),
 	}),
 	async run({ path, content }, context) {
-		const data = new TextEncoder().encode(content);
+		const data = encodeUTF8(content);
 		await requireSandbox(context).write(path, data, context.signal);
 		return { path, size: data.length };
 	},

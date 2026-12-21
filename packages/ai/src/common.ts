@@ -223,6 +223,8 @@ export const Model = z.object({
 	progress: DownloadProgress.optional(),
 	/** The context size the model was trained with, in tokens */
 	contextLength: z.int().optional(),
+	/** The most tokens one request can hold while loaded, which is less than `memory.context` when the model serves several at once */
+	requestContext: z.int().optional(),
 	inputs: Modality.array().optional(),
 	outputs: Modality.array().optional(),
 	memory: ModelMemory.optional(),

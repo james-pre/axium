@@ -244,7 +244,9 @@ class Speaker {
 		const { signal } = this.controller;
 		while (!this.parts.length) {
 			if (this.ended || signal.aborted) return;
-			await new Promise<void>(resolve => (this.wake = resolve));
+			const { promise, resolve } = Promise.withResolvers<void>();
+			this.wake = resolve;
+			await promise;
 		}
 		if (signal.aborted) return;
 

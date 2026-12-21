@@ -4,27 +4,8 @@ import { addRoute } from '@axium/server/routes';
 import features from '@axium/core/features';
 import * as io from 'ioium';
 import * as ai from '../../common.js';
-import * as llama from '../../node/llama.js';
+import * as gateway from '../../node/gateway.js';
 import { getRows, resolveRole } from '../models.js';
-
-type Format = 'openai' | 'anthropic';
-
-const anthropicErrorTypes: Record<number, string> = {
-	400: 'invalid_request_error',
-	401: 'authentication_error',
-	403: 'permission_error',
-	404: 'not_found_error',
-	503: 'overloaded_error',
-};
-
-/** An error in the format the client's API uses */
-function errorResponse(format: Format, status: number, message: string): Response {
-	const body =
-		format == 'anthropic'
-			? { type: 'error', error: { type: anthropicErrorTypes[status] ?? 'api_error', message } }
-			: { error: { message, type: status < 500 ? 'invalid_request_error' : 'server_error', code: status } };
-	return Response.json(body, { status });
-}
 
 /** Authenticates with a session token, as OpenAI clients (`Authorization`) and Anthropic clients (`x-api-key`) send it */
 async function authenticate(request: Request): Promise<SessionAndUser> {
@@ -39,36 +20,22 @@ async function authenticate(request: Request): Promise<SessionAndUser> {
 	return session;
 }
 
-async function handle(format: Format, run: () => Promise<Response>): Promise<Response> {
+async function handle(format: gateway.Format, run: () => Promise<Response>): Promise<Response> {
 	try {
 		return await run();
 	} catch (cause) {
-		if (isResponseError(cause)) return errorResponse(format, cause.status, cause.message);
+		if (isResponseError(cause)) return gateway.errorResponse(format, cause.status, cause.message);
 		io.warn('AI: gateway request failed:', io.errorText(cause));
-		return errorResponse(format, 502, io.errorText(cause));
+		return gateway.errorResponse(format, 502, io.errorText(cause));
 	}
 }
 
-/** Paths under `/v1/` that are forwarded to llama-server, by the API format they use */
-const forwarded: Record<string, Format> = {
-	'chat/completions': 'openai',
-	'chat/completions/input_tokens': 'openai',
-	completions: 'openai',
-	responses: 'openai',
-	'responses/input_tokens': 'openai',
-	embeddings: 'openai',
-	messages: 'anthropic',
-	'messages/count_tokens': 'anthropic',
-};
-
-for (const [path, format] of Object.entries(forwarded)) {
+for (const [path, format] of Object.entries(gateway.forwarded)) {
 	addRoute({
 		path: '/api/ai/gateway/v1/' + path,
 		async POST(request) {
 			return await handle(format, async () => {
 				await authenticate(request);
-				if (!llama.isRunning()) error(503, 'llama-server is not running');
-
 				const body = await request.json().catch(withError('The request body must be JSON', 400));
 
 				const models = await getRows();
@@ -81,16 +48,7 @@ for (const [path, format] of Object.entries(forwarded)) {
 					body.model = (await resolveRole(role.data)) ?? error(503, `No model is available for the ${role.data} role`);
 				}
 
-				const upstream = await llama.send('v1/' + path, {
-					method: 'POST',
-					body: JSON.stringify(body),
-					signal: request.signal,
-				});
-
-				return new Response(upstream.body, {
-					status: upstream.status,
-					headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
-				});
+				return await gateway.forward(format, path, body, request.signal);
 			});
 		},
 	});

@@ -131,7 +131,9 @@ const waiting: (() => void)[] = [];
 async function acquire(signal?: AbortSignal): Promise<void> {
 	while (running >= getConfig('@axium/ai').sandbox.concurrency) {
 		signal?.throwIfAborted();
-		await new Promise<void>(resolve => waiting.push(resolve));
+		const { promise, resolve } = Promise.withResolvers<void>();
+		waiting.push(resolve);
+		await promise;
 	}
 	running++;
 }

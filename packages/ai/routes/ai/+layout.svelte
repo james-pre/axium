@@ -31,12 +31,12 @@
 		if (!canTransition()) return;
 		if (navigation.from?.url.pathname != '/ai' && navigation.to?.url.pathname != '/ai') return;
 
-		return new Promise(resolve => {
-			document.startViewTransition(async () => {
-				resolve();
-				await navigation.complete;
-			});
+		const { promise, resolve } = Promise.withResolvers<void>();
+		document.startViewTransition(async () => {
+			resolve();
+			await navigation.complete;
 		});
+		return promise;
 	});
 </script>
 

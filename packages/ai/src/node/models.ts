@@ -41,6 +41,32 @@ let listed = new Map<string, llama.RouterModel>();
 /** Downloads in progress, by source */
 const downloads = new Map<string, ai.DownloadProgress>();
 
+/** The request limits of loaded models, by router name */
+const requestLimits = new Map<string, number>();
+
+/** Asks llama-server for the request limit of each model that loaded since the last listing */
+async function learnRequestLimits(): Promise<void> {
+	for (const name of requestLimits.keys()) {
+		if (listed.get(name)?.status.value != 'loaded') requestLimits.delete(name);
+	}
+
+	const loaded = [...listed.values()].filter(model => model.status.value == 'loaded' && !requestLimits.has(model.id));
+	await Promise.all(
+		loaded.map(async model => {
+			try {
+				const response = await llama.request(`props?model=${encodeURIComponent(model.id)}&autoload=false`, {
+					signal: AbortSignal.timeout(5000),
+				});
+				const props = await response.json();
+				const limit = props.default_generation_settings?.n_ctx;
+				if (limit) requestLimits.set(model.id, limit);
+			} catch (error) {
+				io.debug(`AI: could not get the request limit of ${model.id}:`, io.errorText(error));
+			}
+		})
+	);
+}
+
 export async function refresh(): Promise<void> {
 	if (!llama.isRunning()) {
 		listed = new Map();
@@ -50,7 +76,9 @@ export async function refresh(): Promise<void> {
 		listed = new Map((await llama.listModels()).map(model => [model.id, model]));
 	} catch (error) {
 		io.debug('AI: could not list models:', io.errorText(error));
+		return;
 	}
+	await learnRequestLimits();
 }
 
 function sumUse(measurement?: llama.RouterMeasurement | null): ai.MemoryUse | undefined {
@@ -107,6 +135,7 @@ export function toModel(record: Registered): ai.Model {
 		failed: preset?.status.failed || undefined,
 		progress,
 		contextLength: preset?.context_length ?? undefined,
+		requestContext: requestLimits.get(record.id),
 		inputs: knownModalities(preset?.architecture?.input_modalities),
 		outputs: knownModalities(preset?.architecture?.output_modalities),
 		memory: memory && {

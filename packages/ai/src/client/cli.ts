@@ -9,8 +9,11 @@ import * as format from 'utilium/format';
 import * as ai from '../common.js';
 import * as llama from '../node/llama.js';
 import * as models from '../node/models.js';
-import { configManager } from './config.js';
+import * as claude from './claude.js';
+import { config as deviceConfig, configManager } from './config.js';
 import * as local from './local.js';
+import * as proxy from './proxy.js';
+import { setTimeout } from 'node:timers/promises';
 
 const cli = program.command('ai').helpGroup('Plugins:').description('CLI integration for @axium/ai');
 
@@ -247,14 +250,91 @@ cli.command('create-env')
 	});
 
 cli.command('claude')
-	.description('Run Claude Code against the AI gateway, using this client’s session. Other arguments are passed to Claude Code.')
+	.description(
+		'Run Claude Code against the AI gateway with only self-hosted models, using this client’s session. Other arguments are passed to Claude Code.'
+	)
 	.option('-m, --model <id>', 'a model or role to use instead of the coding role')
 	.argument('[args...]')
 	.allowUnknownOption()
 	.action(async (args: string[], options: { model?: string }) => {
-		const env = { ...process.env, ...(await environment(options.model)) };
-		const child = spawn('claude', args, { stdio: 'inherit', env });
+		const variables = await environment(options.model);
+		const child = spawn('claude', ['--settings', JSON.stringify({ env: variables }), ...args], {
+			stdio: 'inherit',
+			env: { ...process.env, ...variables },
+		});
 
 		child.on('error', error => io.exit('Could not run Claude Code: ' + io.errorText(error), 5));
 		child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));
+	});
+
+const cli_claude = cli
+	.command('claude-code')
+	.description(
+		'Have Claude Code use this device’s proxy, which reaches Claude with your Claude login and self-hosted models with your Axium login'
+	);
+
+/** Waits briefly for the daemon to start or stop the proxy after a config change */
+async function proxyRunning(expected: boolean): Promise<boolean> {
+	for (let attempt = 0; attempt < 10; attempt++) {
+		if ((await proxy.isRunning()) == expected) return expected;
+		await setTimeout(500);
+	}
+	return !expected;
+}
+
+cli_claude
+	.command('enable')
+	.description('Point Claude Code’s user settings at the proxy and add the self-hosted models to its model picker')
+	.option('-f, --force', 'replace Claude Code settings this device didn’t write')
+	.action(async (options: { force?: boolean }) => {
+		await local.connect().catch(() => {});
+
+		try {
+			await claude.enable(options.force);
+		} catch (error) {
+			if (!(error instanceof claude.SettingsConflict)) io.exit(error);
+			io.exit(`${error.message}. Run again with --force to replace them.`, 2);
+		}
+
+		console.log('Updated', claude.settingsPath());
+		const rows = claude.written()?.modelPicker.options.length ?? 0;
+		console.log(`Added ${rows} ${rows == 1 ? 'model' : 'models'} to Claude Code’s model picker. Restart Claude Code to use them.`);
+		if (!config.token) io.warn('This device isn’t logged in to an Axium server, so only its own models were added. Run `axc login`.');
+
+		if (!(await proxyRunning(true))) {
+			io.warn(
+				'The Axium client daemon isn’t running the proxy, so Claude Code can’t reach any model until it does. Start it with `axc daemon`.'
+			);
+		}
+	});
+
+cli_claude
+	.command('disable')
+	.description('Remove what this device added to Claude Code’s user settings')
+	.action(async () => {
+		claude.disable();
+		console.log('Updated', claude.settingsPath());
+		if (await proxyRunning(false)) io.warn('The proxy is still running; it stops once the daemon notices the change.');
+	});
+
+cli_claude
+	.command('status')
+	.description('Show whether Claude Code uses the proxy and which models it adds')
+	.action(async () => {
+		const { enabled, background } = deviceConfig.claude;
+		const { port } = deviceConfig.proxy;
+		console.log(styleText('bold', 'Enabled:'), enabled ? styleText('green', 'yes') : 'no');
+		console.log(
+			styleText('bold', 'Proxy:'),
+			`127.0.0.1:${port}`,
+			(await proxy.isRunning()) ? styleText('green', 'running') : styleText('yellow', 'not running')
+		);
+		console.log(styleText('bold', 'Background tasks:'), background);
+
+		const written = claude.written();
+		if (!written) return;
+		console.log(styleText('bold', 'Models:'));
+		for (const row of written.modelPicker.options) {
+			console.log('  ' + styleText('bold', row.label ?? row.model), styleText('dim', row.model), row.description ?? '');
+		}
 	});

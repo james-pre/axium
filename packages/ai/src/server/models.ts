@@ -13,11 +13,11 @@ export async function getRow(id: string): Promise<models.Registered | undefined>
 }
 
 export function emitModel(model: ai.Model): void {
-	socketServer?.to('web').emit('ai.model', model);
+	socketServer?.to(['web', 'local']).emit('ai.model', model);
 }
 
 export function emitRemoved(id: string): void {
-	socketServer?.to('web').emit('ai.model.remove', id);
+	socketServer?.to(['web', 'local']).emit('ai.model.remove', id);
 }
 
 models.useRegistry({

@@ -28,6 +28,20 @@ const LocalConfig = z.object({
 	models: LocalModel.array().default([]),
 	/** Local models for each role, most preferred first; the server's roles are used after these */
 	roles: ai.RolesUpdate.default({}),
+	proxy: z
+		.object({
+			/** The loopback port the proxy listens on */
+			port: z.int().min(1).max(65535).default(6689),
+		})
+		.prefault({}),
+	claude: z
+		.object({
+			/** Whether Claude Code's user settings point it at the proxy the daemon runs */
+			enabled: z.boolean().default(false),
+			/** The model Claude Code's background tasks, such as titles, use: Claude's Haiku, the assistant role, or the conversation's model */
+			background: z.literal(['haiku', 'assistant', 'conversation']).default('haiku'),
+		})
+		.prefault({}),
 });
 
 export const configManager = new Manager(LocalConfig, { xdg: 'axium/ai' })

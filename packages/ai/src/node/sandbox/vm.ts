@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { constants } from 'node:fs';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import type { Server } from 'node:http';
@@ -172,11 +173,8 @@ export async function start(options: Options): Promise<Running> {
 	if (options.stdin instanceof ReadableStream) Readable.fromWeb(options.stdin as any).pipe(child.stdin);
 	else child.stdin.end(options.stdin);
 
-	const exited = new Promise<number | null>((resolve, reject) => {
-		child.once('error', reject);
-		child.once('close', resolve);
-	})
-		.then(async (code): Promise<Exit> => {
+	const exited = once(child, 'close')
+		.then(async ([code]: (number | null)[]): Promise<Exit> => {
 			if (timedOut || options.signal?.aborted) return { exitCode: null, timedOut };
 			const reported = await readFile(join(run, 'exit', 'status'), 'utf8').catch(() => '');
 			return { exitCode: /^\d{1,3}\s*$/.test(reported) ? Number(reported) : code, timedOut };
@@ -261,11 +259,8 @@ export async function check(): Promise<void> {
 	);
 
 	const { data: stderr } = await collect(child.stderr, 4096);
-	const code = await new Promise<number | null>((resolve, reject) => {
-		child.once('error', error =>
-			reject((error as NodeJS.ErrnoException).code == 'ENOENT' ? new Error('setpriv (util-linux) is not installed') : error)
-		);
-		child.once('close', resolve);
+	const [code]: (number | null)[] = await once(child, 'close').catch((error: NodeJS.ErrnoException) => {
+		throw error.code == 'ENOENT' ? new Error('setpriv (util-linux) is not installed') : error;
 	});
 
 	if (code === 0) return;
