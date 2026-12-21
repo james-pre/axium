@@ -1,8 +1,7 @@
-import { AndroidApplication, Application, Utils, type AndroidActivityResultEventData } from '@nativescript/core';
+import { activityResult } from '@axium/mobile/intents';
 import type { Photo } from '@axium/mobile/pictures';
+import { Utils } from '@nativescript/core';
 import { text } from '@james-pre/locales';
-
-const requestCode = 0x0a41;
 
 function read(uri: android.net.Uri): Photo {
 	const resolver = Utils.android.getApplicationContext().getContentResolver();
@@ -31,27 +30,6 @@ function pickerIntent(): android.content.Intent {
 
 /** Lets the user pick a photo with the system photo picker, resolving with `null` if they back out. */
 export async function pickPhoto(): Promise<Photo | null> {
-	const activity = Utils.android.getCurrentActivity();
-	if (!activity) throw new Error(text('mobile.not_foreground'));
-
-	const { promise, resolve, reject } = Promise.withResolvers<Photo | null>();
-
-	function onResult(event: AndroidActivityResultEventData): void {
-		if (event.requestCode != requestCode) return;
-		Application.android.off(AndroidApplication.activityResultEvent, onResult);
-
-		const uri = event.resultCode == android.app.Activity.RESULT_OK ? event.intent?.getData() : null;
-		if (!uri) return resolve(null);
-
-		try {
-			resolve(read(uri));
-		} catch (error) {
-			reject(error);
-		}
-	}
-
-	Application.android.on(AndroidApplication.activityResultEvent, onResult);
-	activity.startActivityForResult(pickerIntent(), requestCode);
-
-	return await promise;
+	const uri = (await activityResult(pickerIntent()))?.getData();
+	return uri ? read(uri) : null;
 }
