@@ -1,5 +1,16 @@
 import { config as clientConfig } from '@axium/client/cli/config';
-import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import {
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	realpathSync,
+	renameSync,
+	readdirSync,
+	rmdirSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -21,6 +32,8 @@ export interface Managed {
 	modelPicker: { options: PickerRow[] };
 	/** Auto-compact windows by model ID, in tokens */
 	windows: Record<string, number>;
+	/** Subagent definitions by file name in {@link agentsPath} */
+	agents: Record<string, string>;
 }
 
 interface State {
@@ -30,9 +43,16 @@ interface State {
 	limits: Record<string, number>;
 }
 
+const claudeDirectory = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+
 /** Claude Code's user settings file */
 export function settingsPath(): string {
-	return join(process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json');
+	return join(claudeDirectory(), 'settings.json');
+}
+
+/** The directory of user subagents the device writes */
+export function agentsPath(): string {
+	return join(claudeDirectory(), 'agents', 'axium');
 }
 
 const statePath = () => join(config.data_dir, 'claude-settings.json');
@@ -78,8 +98,20 @@ const backgroundEnv: Record<typeof config.claude.background, Record<string, stri
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
-function joinWords(words: string[]): string {
-	return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
+function joinWords(words: string[], conjunction = 'and'): string {
+	return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${conjunction} ${words.at(-1)}`;
+}
+
+const agentPrompt = `You are an agent for Claude Code, running on a self-hosted model. Complete the task you are given using the tools available, without stopping partway or asking questions back. When you finish, reply with what you found or changed, concisely and with the file paths and details the agent that started you needs, since it only sees your final message.
+`;
+
+/** A subagent definition that runs on `model` */
+function agent(name: string, model: ai.Model, details: string, roles: ai.Role[]): string {
+	const uses = [model.name, ...roles.map(role => `the ${role} role`)];
+	const description = `General-purpose agent on the self-hosted ${model.name} (${details}). Use when asked for a subagent on a self-hosted or local model, or on ${joinWords(uses, 'or')}.`;
+	const frontmatter = { name, description, model: model.id };
+	const lines = Object.entries(frontmatter).map(([key, value]) => `${key}: ${JSON.stringify(value)}`);
+	return ['---', ...lines, '---', '', agentPrompt].join('\n');
 }
 
 /** The settings for the models in `current`, saving request limits learned since the last call in `limits` and creating the proxy's key */
@@ -89,6 +121,7 @@ function managed(current: catalog.Catalog, limits: Record<string, number>): Mana
 	proxy.key();
 	const options: PickerRow[] = [];
 	const windows: Record<string, number> = {};
+	const agents: Record<string, string> = {};
 	const seen = new Set<string>();
 
 	function add(model: ai.Model, where: string, roles: ai.Role[]): void {
@@ -104,6 +137,14 @@ function managed(current: catalog.Catalog, limits: Record<string, number>): Mana
 		if (roles.length) details.push('for ' + joinWords(roles));
 		if (limit) details.push(`${Math.round(limit / 1000)}K context`);
 		options.push({ model: model.id, label: model.name, description: details.join(', ') });
+
+		const name =
+			'axium-' +
+			model.id
+				.toLowerCase()
+				.replace(/[^a-z0-9]+/g, '-')
+				.replace(/^-|-$/g, '');
+		agents[name + '.md'] = agent(name, model, [where.toLowerCase(), ...details.slice(1)].join(', '), roles);
 	}
 
 	const { device, deviceRoles, server } = current;
@@ -133,6 +174,7 @@ function managed(current: catalog.Catalog, limits: Record<string, number>): Mana
 		customHeadersHelper: 'cat ' + shellQuote(proxy.keyPath()),
 		modelPicker: { options },
 		windows,
+		agents,
 	};
 }
 
@@ -222,9 +264,47 @@ function apply(wanted: Managed | undefined, state: State, force: boolean): boole
 	const changed = !isDeepStrictEqual(next, settings);
 	if (changed) writeSettings(path, next);
 
-	const after: State = { ...state, written: wanted && { ...wanted, windows: kept } };
+	const agents = applyAgents(wanted?.agents ?? {}, before?.agents ?? {});
+
+	const after: State = { ...state, written: wanted && { ...wanted, windows: kept, agents: agents.owned } };
 	if (!isDeepStrictEqual(after, readState())) writeState(after);
-	return changed;
+	return changed || agents.changed;
+}
+
+/**
+ * Writes the subagent definitions in `wanted` and removes those in `previous` that are no longer wanted.
+ * Files changed by someone else since they were written are kept.
+ * @returns the definitions the device now owns, and whether any files changed
+ */
+function applyAgents(
+	wanted: Record<string, string>,
+	previous: Record<string, string>
+): { owned: Record<string, string>; changed: boolean } {
+	const directory = agentsPath();
+	const owned: Record<string, string> = {};
+	let changed = false;
+
+	for (const file of new Set([...Object.keys(previous), ...Object.keys(wanted)])) {
+		const path = join(directory, file);
+		const current = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
+		if (current !== undefined && current !== previous[file] && current !== wanted[file]) continue;
+
+		if (wanted[file] === undefined && current === undefined) continue;
+		if (wanted[file] === undefined) {
+			rmSync(path);
+			changed = true;
+			continue;
+		}
+
+		owned[file] = wanted[file];
+		if (current === wanted[file]) continue;
+		mkdirSync(directory, { recursive: true });
+		writeFileSync(path, wanted[file]);
+		changed = true;
+	}
+
+	if (existsSync(directory) && !readdirSync(directory).length) rmdirSync(directory);
+	return { owned, changed };
 }
 
 /**

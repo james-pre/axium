@@ -284,7 +284,7 @@ async function proxyRunning(expected: boolean): Promise<boolean> {
 
 cli_claude
 	.command('enable')
-	.description('Point Claude Code’s user settings at the proxy and add the self-hosted models to its model picker')
+	.description('Point Claude Code’s user settings at the proxy and add the self-hosted models to its model picker and subagents')
 	.option('-f, --force', 'replace Claude Code settings this device didn’t write')
 	.action(async (options: { force?: boolean }) => {
 		await local.connect().catch(() => {});
@@ -297,8 +297,11 @@ cli_claude
 		}
 
 		console.log('Updated', claude.settingsPath());
-		const rows = claude.written()?.modelPicker.options.length ?? 0;
+		const written = claude.written();
+		const rows = written?.modelPicker.options.length ?? 0;
 		console.log(`Added ${rows} ${rows == 1 ? 'model' : 'models'} to Claude Code’s model picker. Restart Claude Code to use them.`);
+		const agents = Object.keys(written?.agents ?? {}).length;
+		if (agents) console.log(`Added ${agents} ${agents == 1 ? 'subagent' : 'subagents'} to`, claude.agentsPath());
 		if (!config.token) io.warn('This device isn’t logged in to an Axium server, so only its own models were added. Run `axc login`.');
 
 		if (!(await proxyRunning(true))) {
@@ -335,4 +338,9 @@ cli_claude
 		for (const row of written.modelPicker.options) {
 			console.log('  ' + styleText('bold', row.label ?? row.model), styleText('dim', row.model), row.description ?? '');
 		}
+
+		const agents = Object.keys(written.agents ?? {});
+		if (!agents.length) return;
+		console.log(styleText('bold', 'Subagents:'));
+		for (const file of agents) console.log('  ' + file.replace(/\.md$/, ''));
 	});
