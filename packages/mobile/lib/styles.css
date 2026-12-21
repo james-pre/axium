@@ -145,6 +145,27 @@ ListView {
 	background-color: #733;
 }
 
+.tab-bar {
+	padding: 0 12;
+	border-bottom-width: 1;
+	border-bottom-color: var(--bg-alt);
+}
+
+.tab {
+	padding: 12 10;
+	margin: 0 4;
+	font-size: 15;
+	opacity: 0.69;
+	border-bottom-width: 3;
+	border-bottom-color: transparent;
+}
+
+.tab.selected {
+	opacity: 1;
+	color: var(--fg-accent);
+	border-bottom-color: var(--fg-accent);
+}
+
 /* Shown in place of a list's contents, such as when it is empty */
 .list-message {
 	padding: 32 24;

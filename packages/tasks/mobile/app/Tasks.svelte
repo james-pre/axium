@@ -224,7 +224,7 @@
 	</AppHeader>
 
 	<scrollView row="1" orientation="horizontal" scrollBarIndicatorVisible={false}>
-		<stackLayout orientation="horizontal" class="tabs">
+		<stackLayout orientation="horizontal" class="tab-bar">
 			{#each store.lists as tab (tab.id)}
 				<label text={tab.name} class={tab.id == store.selected ? 'tab selected' : 'tab'} ontap={() => (store.selected = tab.id)} />
 			{/each}
@@ -283,27 +283,6 @@
 <style>
 	.header-action {
 		padding: 8 12;
-	}
-
-	.tabs {
-		padding: 0 12;
-		border-bottom-width: 1;
-		border-bottom-color: var(--bg-alt);
-	}
-
-	.tab {
-		padding: 12 10;
-		margin: 0 4;
-		font-size: 15;
-		opacity: 0.69;
-		border-bottom-width: 3;
-		border-bottom-color: transparent;
-	}
-
-	.tab.selected {
-		opacity: 1;
-		color: var(--fg-accent);
-		border-bottom-color: var(--fg-accent);
 	}
 
 	.rows {
