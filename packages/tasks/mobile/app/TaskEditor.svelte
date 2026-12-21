@@ -3,13 +3,12 @@
 	import alignLeft from '@axium/mobile/icons/align-left';
 	import check from '@axium/mobile/icons/check';
 	import calendar from '@axium/mobile/icons/regular/calendar';
-	import { attempt } from '@axium/mobile/ui';
+	import { attempt, focusField } from '@axium/mobile/ui';
 	import type { Task } from '@axium/tasks/common';
 	import { text } from '@james-pre/locales';
-	import type { EventData, TextField, TextView } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
 	import DueChip from './DueChip.svelte';
-	import { chooseDue, clearDue } from './due';
+	import { chooseDue } from './due';
 	import { deleteTask, updateTask, type TaskChanges } from './store.svelte';
 
 	const {
@@ -29,14 +28,6 @@
 		description = $state(task.description ?? ''),
 		showDescription = $state(!!task.description),
 		focusDescription = false;
-
-	function focus(event: EventData): void {
-		const field = event.object as TextField | TextView;
-		setTimeout(() => {
-			field.focus();
-			field.android?.setSelection(field.text?.length ?? 0);
-		});
-	}
 
 	function addDescription(): void {
 		focusDescription = true;
@@ -63,7 +54,7 @@
 		hint={text('tasks.mobile.title_hint')}
 		returnKeyType="done"
 		onreturnPress={ondone}
-		onloaded={focus}
+		onloaded={focusField}
 	/>
 
 	{#if showDescription}
@@ -71,12 +62,16 @@
 			class="description plain"
 			bind:text={description}
 			hint={text('tasks.mobile.details_hint')}
-			onloaded={event => focusDescription && focus(event)}
+			onloaded={event => focusDescription && focusField(event)}
 		/>
 	{/if}
 
 	{#if task.due}
-		<DueChip {task} ontap={() => attempt(() => chooseDue(task))} onclear={() => attempt(() => clearDue(task))} />
+		<DueChip
+			{task}
+			ontap={() => attempt(() => chooseDue(task))}
+			onclear={() => attempt(() => updateTask(task, { due: null, dueAllDay: true }))}
+		/>
 	{/if}
 
 	<gridLayout rows="auto" columns="auto, auto, *, auto" class="actions">

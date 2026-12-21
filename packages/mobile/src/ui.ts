@@ -1,6 +1,14 @@
 import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
-import { Utils, type View } from '@nativescript/core';
+import {
+	Application,
+	Utils,
+	type AndroidActivityBackPressedEventData,
+	type EventData,
+	type TextField,
+	type TextView,
+	type View,
+} from '@nativescript/core';
 import Confirm from '../lib/Confirm.svelte';
 import Menu from '../lib/Menu.svelte';
 import Prompt from '../lib/Prompt.svelte';
@@ -25,6 +33,29 @@ export async function attempt(action: () => unknown): Promise<void> {
 		if (thrown instanceof SignInCancelledError) return;
 		toast(errorMessage(thrown));
 	}
+}
+
+/** Focuses a text field when it loads, with the cursor at the end of its text. */
+export function focusField(event: EventData): void {
+	const field = event.object as TextField | TextView;
+	setTimeout(() => {
+		field.focus();
+		field.android?.setSelection(field.text?.length ?? 0);
+	});
+}
+
+/**
+ * Runs `handler` when the user presses back outside of a dialog, which handles the press by returning `true`.
+ * @returns a function that stops listening
+ */
+export function onBack(handler: () => boolean): () => void {
+	function listener(event: AndroidActivityBackPressedEventData): void {
+		if (event.object !== Application) return;
+		if (handler()) event.cancel = true;
+	}
+
+	Application.android.on(Application.android.activityBackPressedEvent, listener);
+	return () => Application.android.off(Application.android.activityBackPressedEvent, listener);
 }
 
 export type PromptOptions = Pick<

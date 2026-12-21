@@ -4,9 +4,9 @@
 	import type { AccountInfo } from '@axium/mobile/account';
 	import { onIntent } from '@axium/mobile/intents';
 	import { syncWhileOpen } from '@axium/mobile/sync';
+	import AppHeader from '@axium/mobile/components/AppHeader';
+	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
-	import SyncIndicator from '@axium/mobile/components/SyncIndicator';
-	import UserPicture from '@axium/mobile/components/UserPicture';
 	import { showForm } from '@axium/mobile/forms';
 	import chevronDown from '@axium/mobile/icons/chevron-down';
 	import chevronRight from '@axium/mobile/icons/chevron-right';
@@ -21,10 +21,10 @@
 	import deleteCompletedIcon from '@axium/mobile/icons/regular/trash-can-check';
 	import share from '@axium/mobile/icons/share-nodes';
 	import trash from '@axium/mobile/icons/trash';
-	import { attempt, confirmAction, errorMessage, shareText, showMenu, toast } from '@axium/mobile/ui';
+	import { attempt, confirmAction, copyText, errorMessage, onBack, shareText, showMenu, toast } from '@axium/mobile/ui';
 	import { TaskListInit, TasksPreferences, type Task } from '@axium/tasks/common';
 	import { text } from '@james-pre/locales';
-	import { Application, Utils, type AndroidActivityBackPressedEventData } from '@nativescript/core';
+	import { Utils } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
 	import { askForNotifications, savedReminderContext, scheduleReminders } from './reminders';
 	import { exportTasks, rowKey, taskRows, type CompletedSubtasks } from './rows';
@@ -102,22 +102,17 @@
 		})
 	);
 
-	function toggle(task: Task): void {
-		void attempt(() => updateTask(task, { completed: !task.completed }));
-	}
-
 	function edit(task: Task, isNew: boolean = false, mirror: boolean = false): void {
 		editing = { id: task.id, isNew, mirror };
 	}
 
-	function closeEditorOnBack(event: AndroidActivityBackPressedEventData): void {
-		if (!editing) return;
-		event.cancel = true;
-		editing = null;
-	}
-
-	Application.android.on(Application.android.activityBackPressedEvent, closeEditorOnBack);
-	onDestroy(() => Application.android.off(Application.android.activityBackPressedEvent, closeEditorOnBack));
+	onDestroy(
+		onBack(() => {
+			if (!editing) return false;
+			editing = null;
+			return true;
+		})
+	);
 
 	async function newTask(): Promise<void> {
 		if (!list) return;
@@ -163,11 +158,6 @@
 		if (!(await confirmAction(message, text('generic.delete')))) return;
 		await deleteList(current);
 		toast(text('tasks.toast_list_deleted'));
-	}
-
-	function copyText(value: string): void {
-		Utils.copyToClipboard(value);
-		toast(text('mobile.copied'));
 	}
 
 	function menu(): Promise<void> {
@@ -227,14 +217,11 @@
 </script>
 
 <gridLayout rows="auto, auto, *" class="Tasks">
-	<gridLayout rows="auto" row="0" columns="*, auto, auto, auto" class="header">
-		<label col="0" class="app-title" text={text('app_name.tasks')} verticalAlignment="middle" />
-		<SyncIndicator col="1" store={sync} refresh={load} />
-		<gridLayout col="2" class="header-action" ontap={() => attempt(menu)}>
+	<AppHeader row="0" title={text('app_name.tasks')} {account} {sync} refresh={load}>
+		<gridLayout class="header-action" verticalAlignment="middle" ontap={() => attempt(menu)}>
 			<Icon icon={ellipsis} size={20} />
 		</gridLayout>
-		<UserPicture col="3" user={{ id: account.userId, name: account.name }} size={34} verticalAlignment="middle" />
-	</gridLayout>
+	</AppHeader>
 
 	<scrollView row="1" orientation="horizontal" scrollBarIndicatorVisible={false}>
 		<stackLayout orientation="horizontal" class="tabs">
@@ -261,7 +248,7 @@
 								mirror={row.mirror}
 								{active}
 								isNew={active && editing!.isNew}
-								ontoggle={() => toggle(row.task)}
+								ontoggle={() => attempt(() => updateTask(row.task, { completed: !row.task.completed }))}
 								onselect={() => edit(row.task, false, row.mirror)}
 								ondone={() => (editing = null)}
 								onlongPress={() => attempt(() => taskMenu(row.task))}
@@ -280,31 +267,20 @@
 		{#if !store.ready && !error}
 			<activityIndicator busy verticalAlignment="top" marginTop={32} />
 		{:else if !store.ready}
-			<label class="error message" text={error ?? ''} textWrap verticalAlignment="top" />
+			<label class="error list-message" text={error ?? ''} textWrap verticalAlignment="top" />
 		{:else if !store.lists.length}
-			<label class="subtle message" text={text('tasks.no_lists')} textWrap verticalAlignment="top" />
+			<label class="subtle list-message" text={text('tasks.no_lists')} textWrap verticalAlignment="top" />
 		{:else if !rows.length}
-			<label class="subtle message" text={text('tasks.pending_empty')} textWrap verticalAlignment="top" />
+			<label class="subtle list-message" text={text('tasks.pending_empty')} textWrap verticalAlignment="top" />
 		{/if}
 
 		{#if list}
-			<gridLayout class="fab" horizontalAlignment="right" verticalAlignment="bottom" ontap={() => attempt(newTask)}>
-				<Icon icon={plus} size={24} class="accent" horizontalAlignment="center" verticalAlignment="middle" />
-			</gridLayout>
+			<FloatingButton icon={plus} ontap={newTask} />
 		{/if}
 	</gridLayout>
 </gridLayout>
 
 <style>
-	.header {
-		padding: 12 16 4 20;
-	}
-
-	.app-title {
-		font-size: 24;
-		color: var(--fg-strong);
-	}
-
 	.header-action {
 		padding: 8 12;
 	}
@@ -337,20 +313,5 @@
 	.completed-heading {
 		padding: 16 20;
 		font-weight: bold;
-	}
-
-	.message {
-		padding: 32 24;
-		text-align: center;
-	}
-
-	.fab {
-		width: 60;
-		height: 60;
-		border-radius: 18;
-		margin: 24;
-		background-color: var(--bg-alt);
-		border-width: 1;
-		border-color: var(--border-accent-color);
 	}
 </style>

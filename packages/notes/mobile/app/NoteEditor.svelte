@@ -3,19 +3,12 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import arrowLeft from '@axium/mobile/icons/arrow-left';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import { attempt } from '@axium/mobile/ui';
+	import { attempt, focusField, onBack } from '@axium/mobile/ui';
 	import type { Note } from '@axium/notes/common';
 	import { text } from '@james-pre/locales';
-	import {
-		Application,
-		type AndroidActivityBackPressedEventData,
-		type EventData,
-		type TextField,
-		type TextView,
-	} from '@nativescript/core';
 	import { onDestroy } from 'svelte';
 	import { noteMenu } from './menu';
-	import { deleteNote, updateNote } from './store.svelte';
+	import { deleteNote, store, updateNote } from './store.svelte';
 
 	const {
 		note,
@@ -38,41 +31,20 @@
 		savedContent = note.content ?? '';
 
 	let timeout: ReturnType<typeof setTimeout> | undefined;
-	const initial = title + '\n' + content;
-
-	function focus(event: EventData): void {
-		const field = event.object as TextField | TextView;
-		setTimeout(() => {
-			field.focus();
-			field.android?.setSelection(field.text?.length ?? 0);
-		});
-	}
 
 	/** Saves the drafts a moment after the user stops typing. */
 	$effect(() => {
-		if (title + '\n' + content == initial) return;
+		if (title == savedTitle && content == savedContent) return;
 		clearTimeout(timeout);
 		timeout = setTimeout(() => void attempt(save), 700);
 	});
 
 	async function save(): Promise<void> {
 		if (title == savedTitle && content == savedContent) return;
+		if (!store.notes.some(other => other.id == note.id)) return;
 		await updateNote(note, { title, content: content || null });
 		savedTitle = title;
 		savedContent = content;
-	}
-
-	let menuOpen = false;
-
-	function openMenu(): Promise<void> {
-		menuOpen = true;
-		return noteMenu(note, account).finally(() => (menuOpen = false));
-	}
-
-	function back(event: AndroidActivityBackPressedEventData): void {
-		if (menuOpen) return;
-		event.cancel = true;
-		void close();
 	}
 
 	/** Saves the drafts and closes the editor, discarding a new note that was left empty. */
@@ -83,9 +55,14 @@
 		onclose();
 	}
 
-	Application.android.on(Application.android.activityBackPressedEvent, back);
+	onDestroy(
+		onBack(() => {
+			void close();
+			return true;
+		})
+	);
 	onDestroy(() => {
-		Application.android.off(Application.android.activityBackPressedEvent, back);
+		clearTimeout(timeout);
 		void attempt(save);
 	});
 </script>
@@ -95,7 +72,7 @@
 		<gridLayout col="0" class="action" ontap={() => void close()}>
 			<Icon icon={arrowLeft} size={20} />
 		</gridLayout>
-		<gridLayout col="2" class="action" ontap={() => attempt(() => openMenu())}>
+		<gridLayout col="2" class="action" ontap={() => attempt(() => noteMenu(note, account))}>
 			<Icon icon={ellipsis} size={20} />
 		</gridLayout>
 	</gridLayout>
@@ -106,7 +83,7 @@
 			class="plain title"
 			bind:text={title}
 			hint={text('notes.title_placeholder')}
-			onloaded={isNew ? focus : undefined}
+			onloaded={isNew ? focusField : undefined}
 		/>
 		<textView row="1" class="plain content" bind:text={content} hint={text('notes.content_placeholder')} />
 	</gridLayout>

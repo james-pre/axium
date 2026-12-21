@@ -1,8 +1,7 @@
 <script lang="ts">
-	import type { PromptOptions } from '@axium/mobile/ui';
+	import { focusField, type PromptOptions } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { closeModal } from '@nativescript-community/svelte-native';
-	import type { EventData, TextField } from '@nativescript/core';
 	import Sheet from './Sheet.svelte';
 
 	const {
@@ -13,14 +12,6 @@
 	}: { title: string; initial: string; submitText: string; options?: PromptOptions } = $props();
 
 	let value = $state(initial);
-
-	function focus(event: EventData): void {
-		const field = event.object as TextField;
-		setTimeout(() => {
-			field.focus();
-			field.android?.setSelection(value.length);
-		});
-	}
 </script>
 
 <Sheet keyboard>
@@ -33,7 +24,7 @@
 			autocorrect={options.autocorrect ?? true}
 			returnKeyType="done"
 			onreturnPress={() => closeModal(value)}
-			onloaded={focus}
+			onloaded={focusField}
 		/>
 		<gridLayout rows="auto" columns="*, auto, auto" class="actions">
 			<button col="1" class="secondary" text={text('generic.cancel')} ontap={() => closeModal(null)} />

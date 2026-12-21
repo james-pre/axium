@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { AccountInfo } from '@axium/mobile/account';
+	import AppHeader from '@axium/mobile/components/AppHeader';
+	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
-	import SyncIndicator from '@axium/mobile/components/SyncIndicator';
-	import UserPicture from '@axium/mobile/components/UserPicture';
 	import plus from '@axium/mobile/icons/plus';
 	import thumbtack from '@axium/mobile/icons/thumbtack';
 	import { syncWhileOpen } from '@axium/mobile/sync';
@@ -21,9 +21,10 @@
 
 	let loading = $state(false),
 		error = $state<string | null>(null),
-		opened = $state<{ note: Note; isNew: boolean } | null>(null);
+		opened = $state<{ id: string; isNew: boolean } | null>(null);
 
-	const sorted = $derived([...store.notes].sort((first, second) => +second.pinned - +first.pinned || +second.modified - +first.modified));
+	const openedNote = $derived(opened && store.notes.find(note => note.id == opened!.id));
+	const sorted = $derived(store.notes.toSorted((first, second) => +second.modified - +first.modified));
 	const pinned = $derived(sorted.filter(note => note.pinned));
 	const other = $derived(sorted.filter(note => !note.pinned));
 
@@ -40,12 +41,9 @@
 		}
 	}
 
-	function edit(note: Note, isNew = false): void {
-		opened = { note, isNew };
-	}
-
 	async function newNote(): Promise<void> {
-		edit(await createNote(account.userId), true);
+		const note = await createNote(account.userId);
+		opened = { id: note.id, isNew: true };
 	}
 
 	onDestroy(openNotes(account));
@@ -54,11 +52,7 @@
 </script>
 
 <gridLayout rows="auto, *" class="Notes">
-	<gridLayout rows="auto" columns="*, auto, auto" row="0" class="header">
-		<label col="0" class="app-title" text={text('app_name.notes')} verticalAlignment="middle" />
-		<SyncIndicator col="1" store={sync} refresh={load} />
-		<UserPicture col="2" user={{ id: account.userId, name: account.name }} size={34} verticalAlignment="middle" />
-	</gridLayout>
+	<AppHeader row="0" title={text('app_name.notes')} {account} {sync} refresh={load} />
 
 	<gridLayout row="1" rows="*">
 		<pullToRefresh row="0" refreshing={loading} onrefresh={load}>
@@ -68,7 +62,7 @@
 						<gridLayout
 							class="card"
 							columns="*, auto"
-							ontap={() => edit(note)}
+							ontap={() => (opened = { id: note.id, isNew: false })}
 							onlongPress={() => attempt(() => noteMenu(note, account))}
 						>
 							<stackLayout col="0">
@@ -99,34 +93,23 @@
 			</scrollView>
 		</pullToRefresh>
 
-		{#if !sync.ready && !error}
+		{#if !store.ready && !error}
 			<activityIndicator row="0" busy verticalAlignment="top" marginTop={32} />
-		{:else if !sync.ready}
-			<label row="0" class="error message" text={error ?? ''} textWrap verticalAlignment="top" />
+		{:else if !store.ready}
+			<label row="0" class="error list-message" text={error ?? ''} textWrap verticalAlignment="top" />
 		{:else if !sorted.length}
-			<label row="0" class="subtle message" text={text('notes.no_notes')} textWrap verticalAlignment="top" />
+			<label row="0" class="subtle list-message" text={text('notes.no_notes')} textWrap verticalAlignment="top" />
 		{/if}
 
-		<gridLayout row="0" class="fab" horizontalAlignment="right" verticalAlignment="bottom" ontap={() => attempt(newNote)}>
-			<Icon icon={plus} size={24} class="accent" horizontalAlignment="center" verticalAlignment="middle" />
-		</gridLayout>
+		<FloatingButton row="0" icon={plus} ontap={newNote} />
 
-		{#if opened}
-			<NoteEditor row="0" note={opened.note} isNew={opened.isNew} {account} onclose={() => (opened = null)} />
+		{#if opened && openedNote}
+			<NoteEditor row="0" note={openedNote} isNew={opened.isNew} {account} onclose={() => (opened = null)} />
 		{/if}
 	</gridLayout>
 </gridLayout>
 
 <style>
-	.header {
-		padding: 12 16 4 20;
-	}
-
-	.app-title {
-		font-size: 24;
-		color: var(--fg-strong);
-	}
-
 	.rows {
 		padding-bottom: 96;
 	}
@@ -138,20 +121,5 @@
 
 	.note-content {
 		margin-top: 4;
-	}
-
-	.message {
-		padding: 32 24;
-		text-align: center;
-	}
-
-	.fab {
-		width: 60;
-		height: 60;
-		border-radius: 18;
-		margin: 24;
-		background-color: var(--bg-alt);
-		border-width: 1;
-		border-color: var(--border-accent-color);
 	}
 </style>

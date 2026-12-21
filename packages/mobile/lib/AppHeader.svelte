@@ -1,0 +1,43 @@
+<script lang="ts">
+	import type { SyncStore } from '@axium/client/sync';
+	import type { AccountInfo } from '@axium/mobile/account';
+	import type { Snippet } from 'svelte';
+	import SyncIndicator from './SyncIndicator.svelte';
+	import UserPicture from './UserPicture.svelte';
+
+	const {
+		title,
+		account,
+		sync,
+		refresh,
+		children,
+	}: {
+		title: string;
+		account: AccountInfo;
+		sync: SyncStore;
+		/** Runs when the sync status is tapped */
+		refresh?(): unknown;
+		/** Actions shown between the sync status and the user's picture */
+		children?: Snippet;
+	} = $props();
+</script>
+
+<gridLayout rows="auto" columns="*, auto" class="AppHeader">
+	<label col="0" class="app-title" text={title} verticalAlignment="middle" />
+	<stackLayout col="1" orientation="horizontal">
+		<SyncIndicator store={sync} {refresh} verticalAlignment="middle" />
+		{@render children?.()}
+		<UserPicture user={{ id: account.userId, name: account.name }} size={34} verticalAlignment="middle" />
+	</stackLayout>
+</gridLayout>
+
+<style>
+	.AppHeader {
+		padding: 12 16 4 20;
+	}
+
+	.app-title {
+		font-size: 24;
+		color: var(--fg-strong);
+	}
+</style>

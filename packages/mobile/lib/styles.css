@@ -144,3 +144,9 @@ ListView {
 .chip.elevated {
 	background-color: #733;
 }
+
+/* Shown in place of a list's contents, such as when it is empty */
+.list-message {
+	padding: 32 24;
+	text-align: center;
+}

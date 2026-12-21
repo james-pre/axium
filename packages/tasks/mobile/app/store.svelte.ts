@@ -55,13 +55,6 @@ function saveTask(task: Task): void {
 	saveList(task.listId, list => ({ ...list, tasks: list.tasks.map(other => (other.id == task.id ? task : other)) }));
 }
 
-export function findTask(id: string): Task | undefined {
-	for (const list of store.lists) {
-		const task = list.tasks.find(task => task.id == id);
-		if (task) return task;
-	}
-}
-
 /** Shows `changes` right away, then saves them, undoing them if the server refuses. */
 export async function updateTask(task: Task, changes: TaskChanges): Promise<void> {
 	const changed = { ...task, ...changes } as Task;

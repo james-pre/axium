@@ -4,7 +4,7 @@ import { text } from '@james-pre/locales';
 import { updateTask } from './store.svelte';
 
 /** The time of day a task is due in `timeZone`, or `null` for tasks due on a day */
-export function dueTime(task: Pick<Task, 'due' | 'dueAllDay'>, timeZone: string): Temporal.PlainTime | null {
+function dueTime(task: Pick<Task, 'due' | 'dueAllDay'>, timeZone: string): Temporal.PlainTime | null {
 	if (!task.due || task.dueAllDay) return null;
 	return task.due.toTemporalInstant().toZonedDateTimeISO(timeZone).toPlainTime();
 }
@@ -17,8 +17,4 @@ export async function chooseDue(task: Task): Promise<void> {
 	if (!picked.time) return await updateTask(task, { due: allDayDue(picked.date), dueAllDay: true });
 	const due = picked.date.toZonedDateTime({ timeZone, plainTime: picked.time });
 	await updateTask(task, { due: new Date(due.epochMilliseconds), dueAllDay: false });
-}
-
-export function clearDue(task: Task): Promise<void> {
-	return updateTask(task, { due: null, dueAllDay: true });
 }
