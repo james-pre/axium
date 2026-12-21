@@ -3,6 +3,7 @@ import type {} from '@axium/core/apps';
 import { UploadConfig, UploadInit, UploadName, UploadSize } from '@axium/core/uploads';
 import * as locales from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
+import { encodeUUID, type UUID } from 'utilium';
 import * as z from 'zod';
 import { SyncRule } from './rules.js';
 
@@ -93,6 +94,11 @@ export interface StorageItemMetadata<T extends Record<string, unknown> = Record<
 	typeof StorageItemMetadata
 > {
 	metadata: T;
+}
+
+/** The path of an item's short link */
+export function shortPath(id: string): string {
+	return '/f/' + encodeUUID(id as UUID).toBase64({ alphabet: 'base64url', omitPadding: true });
 }
 
 export const StorageItemSorting = z.object({

@@ -1,17 +1,12 @@
-import type { StorageItemMetadata } from '@axium/storage/common';
+import { shortPath, type StorageItemMetadata } from '@axium/storage/common';
 import { copy } from '@axium/client/web';
 import { confirm } from '@axium/client/dialogs';
 import { progressToast, toast } from '@axium/client/toast';
-import { encodeUUID, type UUID } from 'utilium';
 import { origin, text } from '@axium/client';
 import { createDirectory, createItemFromFile, deleteItem, getDirectoryMetadata, updateItemMetadata } from './api.js';
 
-function shortURL(id: string): string {
-	return new URL('/f/' + encodeUUID(id as UUID).toBase64({ alphabet: 'base64url', omitPadding: true }), location.origin).href;
-}
-
 export function copyShortURL(...ids: string[]): Promise<void> {
-	return copy('text/plain', ids.map(shortURL).join(', '));
+	return copy('text/plain', ids.map(id => new URL(shortPath(id), location.origin).href).join(', '));
 }
 
 /**
