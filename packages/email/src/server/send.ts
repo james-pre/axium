@@ -3,11 +3,11 @@ import { hostname } from '@axium/server/config';
 import { database } from '@axium/server/database';
 import { sendMail } from '@axium/server/email';
 import * as jobs from '@axium/server/jobs';
-import { error, withError } from '@axium/server/requests';
 import { notify } from '@axium/server/notifications';
+import { error, withError } from '@axium/server/requests';
 import { io as socketServer } from '@axium/server/socket';
 import * as io from 'ioium/node';
-import { pick } from 'utilium';
+import { encodeUTF8, pick } from 'utilium';
 import * as z from 'zod';
 import type { Email, EmailFolder, EmailInit, Mailbox } from '../common.js';
 import { splitQuoted } from '../common.js';
@@ -128,7 +128,7 @@ export async function send(sender: User, init: EmailInit): Promise<Email> {
 		references: [],
 		from: { name: sender.name, address },
 		date: new Date(),
-		size: new TextEncoder().encode(init.text ?? '').byteLength,
+		size: encodeUTF8(init.text ?? '').byteLength,
 	};
 
 	if (init.inReplyTo) {

@@ -6,7 +6,7 @@ import { Logger } from 'logzen';
 import * as fs from 'node:fs';
 import type { Socket } from 'node:net';
 import { dirname, join, resolve } from 'node:path/posix';
-import { _throw, pick } from 'utilium';
+import { _throw, decodeUTF8, pick } from 'utilium';
 import './state.js';
 
 export const systemDir = '/etc/axium';
@@ -111,8 +111,6 @@ export async function getAllVersions(): Promise<PackageVersionInfo[]> {
 	]);
 }
 
-const decoder = new TextDecoder();
-
 interface OverriddenWrite extends Disposable {
 	/**
 	 * Returns whether a matching stream was written to
@@ -137,7 +135,7 @@ export function overrideWrite(allowPredicate?: (text: string, stack?: string) =>
 
 		function write(chunk: Uint8Array | string, encoding?: BufferEncoding, cb?: (err?: Error | null) => void): boolean {
 			const { stack } = new Error();
-			const text = typeof chunk == 'string' ? chunk : decoder.decode(chunk);
+			const text = typeof chunk == 'string' ? chunk : decodeUTF8(chunk);
 			if (allowPredicate?.(text, stack) || paused) {
 				return originalWrite(chunk, encoding, cb);
 			}

@@ -5,13 +5,12 @@ import { addRoute } from '@axium/server/routes';
 import { createReadStream } from 'node:fs';
 import { join } from 'node:path';
 import { crc32, createDeflateRaw } from 'node:zlib';
+import { encodeUTF8 } from 'utilium';
 import { iteratorToStream } from 'utilium/iterators-streams';
 import * as z from 'zod';
 import type { StorageItemMetadata } from '../common.js';
 import '../polyfills.js';
 import { getRecursive } from './db.js';
-
-const encoder = new TextEncoder();
 
 interface ZipFileMetadata {
 	name: Uint8Array;
@@ -57,7 +56,7 @@ async function* generateZip(rootItems: ItemInfo[], signal?: AbortSignal): AsyncG
 
 		const isDir = child.type === 'inode/directory';
 		const path = child.path + (isDir ? '/' : '');
-		const name = encoder.encode(path);
+		const name = encodeUTF8(path);
 
 		const time =
 			(Math.max(0, child.modifiedAt.getFullYear() - 1980) << 25) |

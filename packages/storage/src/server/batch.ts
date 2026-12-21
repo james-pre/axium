@@ -9,6 +9,7 @@ import { error } from '@sveltejs/kit';
 import { createHash } from 'node:crypto';
 import { unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path/posix';
+import { decodeUTF8 } from 'utilium';
 import * as z from 'zod';
 import { StorageBatchUpdate, type StorageItemMetadata } from '../common.js';
 import { getLimits } from './config.js';
@@ -47,7 +48,7 @@ addRoute({
 
 		let header: StorageBatchUpdate;
 		try {
-			const text = new TextDecoder().decode(raw.subarray(0, batchHeaderSize));
+			const text = decodeUTF8(raw.subarray(0, batchHeaderSize));
 			header = StorageBatchUpdate.parse(JSON.parse(text));
 		} catch (e: any) {
 			error(400, e instanceof z.core.$ZodError ? z.prettifyError(e) : 'invalid batch header');

@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import PostalMime, { type Address as ParsedAddress } from 'postal-mime';
 import { SMTPServer, type SMTPServerDataStream, type SMTPServerOptions, type SMTPServerSession } from 'smtp-server';
+import { encodeUTF8 } from 'utilium';
 import { Mailbox } from '../common.js';
 import { deliver, localUser, notifyReceived, type IncomingAttachment, type MessageData } from './send.js';
 
@@ -73,7 +74,7 @@ async function handleMessage(stream: SMTPServerDataStream, session: SMTPServerSe
 	const attachments: IncomingAttachment[] = (parsed.attachments ?? []).map(attachment => ({
 		filename: attachment.filename || 'attachment',
 		contentType: attachment.mimeType || 'application/octet-stream',
-		content: typeof attachment.content == 'string' ? new TextEncoder().encode(attachment.content) : new Uint8Array(attachment.content),
+		content: typeof attachment.content == 'string' ? encodeUTF8(attachment.content) : new Uint8Array(attachment.content),
 	}));
 
 	const delivered = new Set<string>();
