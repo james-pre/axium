@@ -2,3 +2,4 @@
 import './console';
 import './intl';
 import 'temporal-polyfill/global';
+import 'web-streams-polyfill/polyfill';
