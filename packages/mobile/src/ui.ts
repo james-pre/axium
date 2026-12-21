@@ -269,3 +269,8 @@ export function shareText(content: string, title: string): void {
 	const chooser = android.content.Intent.createChooser(intent, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
 	Utils.android.getApplicationContext().startActivity(chooser);
 }
+
+export function copyText(value: string): void {
+	Utils.copyToClipboard(value);
+	toast(text('mobile.copied'));
+}

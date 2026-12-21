@@ -42,6 +42,7 @@ interface ActionItemPlatformAttributes {
 interface MissingAttributes {
 	textField: EditableTextEvents & { onreturnPress?: (args: EventData) => void };
 	textView: EditableTextEvents;
+	label: { maxLines?: number };
 	actionItem: ActionItemPlatformAttributes;
 	navigationButton: ActionItemPlatformAttributes;
 }

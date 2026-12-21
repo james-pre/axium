@@ -17,7 +17,9 @@
 		"toast_deleted": "Note deleted",
 		"pin": "Pin note",
 		"unpin": "Unpin note",
-		"no_notes": "No notes yet. Create one to get started."
+		"no_notes": "No notes yet. Create one to get started.",
+		"pinned": "Pinned",
+		"other": "Other"
 	},
 	"permission": {
 		"notes": {
