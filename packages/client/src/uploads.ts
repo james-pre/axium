@@ -129,7 +129,7 @@ export async function uploadChunked<T>(options: UploadChunkedOptions): Promise<T
 				bytesReadForChunk += take;
 			}
 
-			body = chunkData.subarray(0, bytesReadForChunk);
+			body = chunkData.buffer.slice(0, bytesReadForChunk);
 			onProgress?.(offset + bytesReadForChunk, itemSize);
 		}
 
