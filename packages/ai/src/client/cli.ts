@@ -302,9 +302,7 @@ cli_claude
 		if (!config.token) io.warn('This device isn’t logged in to an Axium server, so only its own models were added. Run `axc login`.');
 
 		if (!(await proxyRunning(true))) {
-			io.warn(
-				'The Axium client daemon isn’t running the proxy, so Claude Code can’t reach any model until it does. Start it with `axc daemon`.'
-			);
+			io.warn('The Axium client daemon isn’t running the proxy, so Claude Code can’t reach any model until it does.');
 		}
 	});
 
