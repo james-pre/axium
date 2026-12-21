@@ -1,0 +1,25 @@
+{
+	"name": "@axium/storage-mobile",
+	"private": true,
+	"type": "module",
+	"main": "app/app.ts",
+	"dependencies": {
+		"@axium/client": "*",
+		"@axium/mobile": "*",
+		"@axium/storage": "*",
+		"@james-pre/locales": "^1.0.2",
+		"@nativescript-community/svelte-native": "5.0.0-rc.1",
+		"@nativescript/core": "~9.1.4",
+		"svelte": "^5.59.0",
+		"utilium": "^3.16.0",
+		"zod": "^4.0.5"
+	},
+	"devDependencies": {
+		"@nativescript/android": "~9.1.3",
+		"@nativescript/types": "~9.2.0",
+		"@nativescript/types-android": "~9.2.0",
+		"@nativescript/vite": "^8.0.24",
+		"nativescript": "~9.1.2",
+		"vite": "^8.3.8"
+	}
+}
