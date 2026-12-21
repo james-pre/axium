@@ -1,7 +1,9 @@
-// Shared Android build settings for Axium apps, including the version from the app's package.json
+// Shared Android build settings for Axium apps, including their versions
 import groovy.json.JsonSlurper
 
-def version = new JsonSlurper().parse(new File("$USER_PROJECT_ROOT/package.json")).version
+def json = new JsonSlurper()
+// Plugin apps have no version of their own and are versioned with the plugin that contains them.
+def version = json.parse(new File("$USER_PROJECT_ROOT/package.json")).version ?: json.parse(new File("$USER_PROJECT_ROOT/../package.json")).version
 def (major, minor, patch) = version.tokenize('-+')[0].tokenize('.').collect { it as int }
 
 dependencies {

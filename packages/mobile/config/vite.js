@@ -2,7 +2,7 @@ import { typescriptConfig } from '@nativescript/vite/typescript';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { mergeConfig } from 'vite';
+import { defineConfig, mergeConfig } from 'vite';
 import { axiumIcons } from './icons.js';
 import { compilerOptions, preprocess } from './svelte.js';
 import { nativeTheme } from './theme.js';
@@ -50,7 +50,7 @@ function isCoreAlias(alias) {
  * @param {import('vite').ConfigEnv} env
  * @returns {import('vite').UserConfig}
  */
-export function axiumViteConfig({ mode }) {
+function axiumViteConfig({ mode }) {
 	const config = mergeConfig(typescriptConfig({ mode }), {
 		plugins: [axiumPolyfills(), axiumIcons(), svelte({ configFile: false, compilerOptions, preprocess })],
 		resolve: {
@@ -76,3 +76,5 @@ export function axiumViteConfig({ mode }) {
 
 	return config;
 }
+
+export default defineConfig(axiumViteConfig);

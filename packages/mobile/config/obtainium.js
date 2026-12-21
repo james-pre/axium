@@ -10,9 +10,7 @@ const badge = 'https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/
 const button = /\[<img [^>]*alt="Get it on Obtainium"[^>]*>\]\([^)]*\)/;
 
 for (const mobile of await mobileWorkspaces()) {
-	if (!mobile.pkg.displayName) throw new Error(`${mobile.workspace.path}/package.json needs a displayName`);
-
-	const link = 'https://apps.obtainium.imranr.dev/redirect?r=' + obtainiumLink(mobileApp(mobile, mobile.pkg.displayName));
+	const link = 'https://apps.obtainium.imranr.dev/redirect?r=' + obtainiumLink(mobileApp(mobile));
 	const markdown = `[<img src="${badge}" alt="Get it on Obtainium" height="60">](${link})`;
 
 	const readmePath = join(mobile.dir, 'README.md');

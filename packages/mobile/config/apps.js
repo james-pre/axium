@@ -1,17 +1,19 @@
 // Generates apps.json, the plugins' Android apps that the Axium app lists
 import { Monorepo, readPackage } from '@james-pre/monorepo';
 import { existsSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 /**
  * @typedef {import('../src/obtainium.ts').MobileApp} MobileApp
- * @typedef {{ workspace: import('@james-pre/monorepo').Workspace, dir: string, pkg: any, id: string }} MobileWorkspace
+ * @typedef {import('@james-pre/monorepo').Workspace} Workspace
+ * @typedef {{ workspace: Workspace, dir: string, pkg: any, id: string, owner: Workspace, ownerPackage: any }} MobileWorkspace
  */
 
 const monorepo = Monorepo.find();
 
 /**
- * The workspaces that build Android apps, with their app IDs
+ * The workspaces that build Android apps, with their app IDs.
+ * A plugin's app is owned by the plugin that contains it, which describes, versions and releases it.
  * @returns {Promise<MobileWorkspace[]>}
  */
 export async function mobileWorkspaces() {
@@ -23,7 +25,15 @@ export async function mobileWorkspaces() {
 		if (!existsSync(configPath)) continue;
 
 		const { default: config } = await import(configPath);
-		found.push({ workspace, dir, pkg: readPackage(dir), id: config.id });
+		const owner = monorepo.workspaces.find(candidate => join(monorepo.root, candidate.path) == dirname(dir)) ?? workspace;
+		found.push({
+			workspace,
+			dir,
+			pkg: readPackage(dir),
+			id: config.id,
+			owner,
+			ownerPackage: readPackage(join(monorepo.root, owner.path)),
+		});
 	}
 
 	return found;
@@ -31,42 +41,33 @@ export async function mobileWorkspaces() {
 
 /**
  * @param {MobileWorkspace} mobile
- * @param {string} name
  * @returns {MobileApp}
  */
-export function mobileApp({ workspace, pkg, id }, name) {
-	if (!pkg.description) throw new Error(`${workspace.path}/package.json needs a description`);
+export function mobileApp({ owner, ownerPackage, id }) {
+	const name = ownerPackage.axium?.apps?.find(app => app.android?.package == id)?.name ?? ownerPackage.displayName;
+	if (!name) throw new Error(`${owner.path}/package.json needs a name for ${id}`);
+	if (!ownerPackage.description) throw new Error(`${owner.path}/package.json needs a description`);
 
 	return {
 		package: id,
-		workspace: workspace.id,
+		workspace: owner.id,
 		name,
-		description: pkg.description,
-		author: pkg.author.replace(/\s*<.*>$/, ''),
-		repository: pkg.repository.url.replace(/^git\+/, '').replace(/\.git$/, ''),
+		description: ownerPackage.description,
+		author: ownerPackage.author.replace(/\s*<.*>$/, ''),
+		repository: ownerPackage.repository.url.replace(/^git\+/, '').replace(/\.git$/, ''),
 	};
 }
 
 /**
- * The Android apps of the plugins in the monorepo, built from their mobile workspaces
+ * The Android apps of the plugins in the monorepo
  * @returns {Promise<MobileApp[]>}
  */
 export async function pluginApps() {
 	const mobile = await mobileWorkspaces();
-	const apps = [];
-
-	for (const workspace of monorepo.workspaces) {
-		const pkg = readPackage(join(monorepo.root, workspace.path));
-
-		for (const app of pkg.axium?.apps ?? []) {
-			if (!app.android) continue;
-			const source = mobile.find(candidate => candidate.id == app.android.package);
-			if (!source) continue;
-			apps.push(mobileApp(source, app.name ?? source.pkg.displayName));
-		}
-	}
-
-	return apps.sort((a, b) => a.name.localeCompare(b.name));
+	return mobile
+		.filter(app => app.owner != app.workspace)
+		.map(mobileApp)
+		.sort((a, b) => a.name.localeCompare(b.name));
 }
 
 if (import.meta.main) {

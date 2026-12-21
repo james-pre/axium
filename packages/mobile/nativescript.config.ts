@@ -6,7 +6,7 @@ export default {
 	appPath: 'app',
 	appResourcesPath: 'native',
 	bundler: 'vite',
-	bundlerConfigPath: 'vite.config.ts',
+	bundlerConfigPath: 'config/vite.js',
 	cli: {
 		packageManager: 'pnpm',
 	},

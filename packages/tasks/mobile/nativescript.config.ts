@@ -6,7 +6,7 @@ export default {
 	appPath: 'app',
 	appResourcesPath: 'native',
 	bundler: 'vite',
-	bundlerConfigPath: 'vite.config.ts',
+	bundlerConfigPath: 'node_modules/@axium/mobile/config/vite.js',
 	cli: {
 		packageManager: 'pnpm',
 	},

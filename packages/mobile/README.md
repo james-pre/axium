@@ -25,8 +25,9 @@ Builds need the Android SDK command-line tools and JDK 21, at the paths in [`mob
 `npm run dev:mobile status` shows what is running, and `npm run dev:mobile stop` stops the emulator and proxy.
 `npm run dev:mobile help` lists the commands and their options.
 
-Releases are tagged `mobile@<version>` like other Axium packages, but a mobile workflow builds them, not the npm one.
-It signs one APK per ABI and attaches them to the GitHub release.
-The app's version comes from its `package.json`.
+Releases are tagged `mobile@<version>` like other Axium packages.
+A plugin's app lives in the plugin's `mobile` directory and is released with the plugin, using the plugin's version.
+The release workflow signs one APK per ABI and attaches them to the GitHub release.
 
-The Obtainium buttons are generated from each app's `displayName` and `description` in its `package.json`. Run `npm run build:obtainium` after changing them.
+The Obtainium buttons are generated from the `package.json` of the package that releases each app: the plugin's `axium.apps` name and `description`, or this package's `displayName` and `description`.
+Run `npm run build:obtainium` after changing them.
