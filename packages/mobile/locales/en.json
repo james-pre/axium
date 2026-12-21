@@ -48,6 +48,11 @@
 		"photo": {
 			"unreadable": "Could not read the photo"
 		},
+		"files": {
+			"unreadable": "Could not read the file",
+			"download_failed": "Could not download the file",
+			"saved": "Saved to Downloads"
+		},
 		"copied": "Copied",
 		"forms": {
 			"copy": "Copy",
