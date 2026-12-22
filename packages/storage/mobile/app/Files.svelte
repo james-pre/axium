@@ -146,7 +146,7 @@
 	void refresh();
 </script>
 
-<gridLayout rows="auto, auto, *, auto" class="Files" androidOverflowEdge="bottom">
+<gridLayout rows="auto, auto, *, auto" class="Files">
 	<AppHeader row="0" title={text('app_name.files')} {account} {sync} {refresh}>
 		{#if folder || (tab == 'trash' && trashed.length)}
 			<gridLayout class="header-action" verticalAlignment="middle" ontap={() => attempt(menu)}>

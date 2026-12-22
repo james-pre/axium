@@ -1,10 +1,11 @@
 <!--
 	@component
-	Destinations at the bottom of the screen. The screen's layout needs `androidOverflowEdge="bottom"` so the bar reaches behind the system navigation bar.
+	Destinations at the bottom of the page, reaching behind the system navigation bar.
 -->
 
 <script lang="ts" generics="Destination extends string">
 	import type { IconData } from '@axium/mobile/icons';
+	import type { AndroidOverflowInsetData, EventData, Page, View } from '@nativescript/core';
 	import Icon from './Icon.svelte';
 
 	const {
@@ -13,26 +14,53 @@
 		onselect,
 		...rest
 	}: {
-		destinations: { id: Destination; icon: IconData; label: string }[];
+		destinations: { id: Destination; icon: IconData; /** Read by screen readers */ label: string }[];
 		selected: Destination;
 		/** Runs when a destination is tapped, including the selected one */
 		onselect(id: Destination): void;
 		[key: string]: unknown;
 	} = $props();
+
+	/** Pads the page's content for the system bars, except at the bottom where this bar pads itself. */
+	function padPage({ object, inset }: AndroidOverflowInsetData): void {
+		if (!inset) return;
+		const { style } = (object as Page).content;
+		style.paddingLeft = { value: inset.left, unit: 'px' };
+		style.paddingTop = { value: inset.top, unit: 'px' };
+		style.paddingRight = { value: inset.right, unit: 'px' };
+		inset.leftConsumed = inset.topConsumed = inset.rightConsumed = true;
+	}
+
+	function extendPage(event: EventData): void {
+		const { page } = event.object as View;
+		page.off('androidOverflowInset', padPage);
+		page.on('androidOverflowInset', padPage);
+		page.androidOverflowEdge = 'dont-apply';
+	}
 </script>
 
-<gridLayout rows="auto" columns={destinations.map(() => '*').join(', ')} class="NavigationBar" {...rest}>
+<gridLayout
+	rows="auto"
+	columns={destinations.map(() => '*').join(', ')}
+	class="NavigationBar"
+	androidOverflowEdge="none"
+	onloaded={extendPage}
+	{...rest}
+>
 	{#each destinations as destination, index (destination.id)}
-		<stackLayout
+		<gridLayout
+			rows="auto"
 			col={index}
 			class={destination.id == selected ? 'destination selected' : 'destination'}
+			accessible
+			accessibilityRole="button"
+			accessibilityLabel={destination.label}
 			ontap={() => onselect(destination.id)}
 		>
-			<gridLayout class="indicator" horizontalAlignment="center">
-				<Icon icon={destination.icon} size={20} class={destination.id == selected ? 'accent' : ''} horizontalAlignment="center" />
+			<gridLayout rows="auto" class="indicator" horizontalAlignment="center">
+				<Icon icon={destination.icon} size={22} class={destination.id == selected ? 'accent' : ''} horizontalAlignment="center" />
 			</gridLayout>
-			<label text={destination.label} horizontalAlignment="center" />
-		</stackLayout>
+		</gridLayout>
 	{/each}
 </gridLayout>
 
@@ -41,23 +69,21 @@
 		background-color: var(--bg-alt);
 		border-top-width: 1;
 		border-top-color: var(--border-alt-color);
-		padding: 8 4 12 4;
+		padding: 4;
 	}
 
 	.destination {
 		opacity: 0.69;
-		font-size: 12;
+		padding: 8 0;
 	}
 
 	.destination.selected {
 		opacity: 1;
-		color: var(--fg-accent);
 	}
 
 	.indicator {
-		padding: 4 20;
-		border-radius: 16;
-		margin-bottom: 4;
+		padding: 6 20;
+		border-radius: 17;
 	}
 
 	.selected .indicator {
