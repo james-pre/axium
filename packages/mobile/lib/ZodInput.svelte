@@ -406,7 +406,7 @@
 					{/if}
 				</gridLayout>
 			{/each}
-			{#if !readonly}
+			{#if !readonly && (value ?? []).length < forms.maxElements(schema)}
 				<gridLayout rows="auto" columns="auto, auto" class="element-add" ontap={addElement}>
 					<Icon col="0" icon={plus} size={16} verticalAlignment="middle" />
 					{#if noLabel == 'placeholder'}

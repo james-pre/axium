@@ -269,7 +269,7 @@
 {:else if schema.type == 'array'}
 	<div class={['ZodInput', noLabel && 'no-label']}>
 		{@render labelFor(id)}
-		<div class={['ZodInput-array', largeArrayTypes.includes(schema.element.type) && 'large']}>
+		<div class={['ZodInput-array', (largeArrayTypes.includes(schema.element.type) || zIsTemporal(schema.element)) && 'large']}>
 			{#each value, i}
 				<div class="ZodInput-element">
 					<ZodInput bind:rootValue {updateValue} {idPrefix} path="{path}.{i}" schema={schema.element} noLabel={noLabel || true} />
@@ -284,12 +284,14 @@
 					</button>
 				</div>
 			{/each}
-			<button type="button" class="icon-text" onclick={() => value.push('')}>
-				<Icon i="plus" --size="16px" />
-				{#if noLabel == 'placeholder'}
-					<span>{labelText}</span>
-				{/if}
-			</button>
+			{#if value.length < forms.maxElements(schema)}
+				<button type="button" class="icon-text" onclick={() => value.push('')}>
+					<Icon i="plus" --size="16px" />
+					{#if noLabel == 'placeholder'}
+						<span>{labelText}</span>
+					{/if}
+				</button>
+			{/if}
 		</div>
 	</div>
 {:else if (schema.type == 'record' || schema.type == 'object') && !noLabel}

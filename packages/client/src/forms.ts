@@ -170,6 +170,11 @@ export function updateField(root: any, field: Field, value: unknown, commit: boo
 	return { error: null, changed: true };
 }
 
+/** How many elements an array can have */
+export function maxElements(schema: z.core.$ZodArray): number {
+	return (schema._zod.bag as { maximum?: number }).maximum ?? Infinity;
+}
+
 /** Sends a new secret, then drops it from the root value so later updates don't send it again */
 export async function saveSecret(root: any, field: Field, secret: string, updateValue: (root: any) => unknown): Promise<void> {
 	const result = field.schema.safeParse(secret);
