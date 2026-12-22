@@ -17,9 +17,9 @@ export async function get<A extends string>(userId: string, appId: A): Promise<A
 export async function set<A extends string>(userId: string, appId: A, preferences: AppPreferences<A>): Promise<AppPreferences<A>> {
 	const schema = appPreferences.get(appId);
 	if (!schema) throw new Error(`Missing schema for "${appId}"`);
-	const result = await fetchAPI('POST', 'users/:id/preferences/:appId', preferences, userId, appId);
+	const result = schema.parse(await fetchAPI('POST', 'users/:id/preferences/:appId', preferences, userId, appId));
 	cache.set(userId, appId, result);
-	return schema.parse(result) as AppPreferences<A>;
+	return result as AppPreferences<A>;
 }
 
 export async function clear<A extends string>(userId: string, appId: A): Promise<AppPreferences<A>> {

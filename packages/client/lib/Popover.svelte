@@ -54,6 +54,12 @@
 		}
 	}
 
+	/* For popovers that fit neither above nor below */
+	@position-try --popover-bottom {
+		top: auto;
+		bottom: 0.5em;
+	}
+
 	@media (width > 700px) {
 		.toggle-hover {
 			visibility: hidden;
@@ -72,8 +78,11 @@
 			position-try-fallbacks:
 				flip-inline,
 				flip-block,
-				flip-block flip-inline;
+				flip-block flip-inline,
+				--popover-bottom,
+				--popover-bottom flip-inline;
 			position-visibility: always;
+			max-height: calc(100dvh - 1em);
 			left: anchor(left);
 			top: anchor(bottom);
 		}

@@ -43,7 +43,12 @@
 
 <div class="actions">
 	<button onclick={cancel}>{text('generic.cancel')}</button>
-	<button onclick={save} class={!structurallyEqual(initialValue, currentValue) && 'save-pending'}>{text('AppPreferences.save')}</button>
+	<button
+		onclick={() => save().catch(error => toast('error', error))}
+		class={!structurallyEqual(initialValue, currentValue) && 'save-pending'}
+	>
+		{text('AppPreferences.save')}
+	</button>
 </div>
 
 <style>
