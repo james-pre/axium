@@ -226,9 +226,10 @@ export interface OptionsForWhere<TB extends TargetName> {
 	optional?: boolean;
 }
 
-type _DB<TB extends TargetName, O extends OptionsForWhere<TB>> = db.Schema & {
-	[K in O['alias'] extends string ? O['alias'] : never]: db.Schema[TB];
-};
+/** The schema as Kysely types it once the item table is aliased, where the alias replaces any table with the same name. */
+type _DB<TB extends TargetName, O extends OptionsForWhere<TB>> = O['alias'] extends string
+	? { [K in keyof db.Schema | O['alias']]: K extends O['alias'] ? db.Schema[TB] : K extends keyof db.Schema ? db.Schema[K] : never }
+	: db.Schema;
 
 export interface FilterExpression<TB extends TargetName, O extends OptionsForWhere<TB>> extends kysely.ExpressionBuilder<
 	_DB<TB, O>,
@@ -274,7 +275,7 @@ export function userHasAccess<const TB extends TargetName, const O extends Optio
 ): FilterCallback<TB, O> {
 	return eb =>
 		eb.and([
-			eb.or([eb('userId', '=', user.id as any), existsIn(table, user, options)(eb)]),
+			eb.or([eb('userId' as any, '=', user.id as any), existsIn(table, user, options)(eb)]),
 			filterTarget(table, options.alias || `public.${table}`)(eb),
 		]);
 }
