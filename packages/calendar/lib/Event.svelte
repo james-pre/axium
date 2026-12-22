@@ -1,12 +1,12 @@
 <script lang="ts">
 	import type { EventInitProp } from '@axium/calendar/client';
+	import { recurrenceText } from '@axium/calendar/client/recurrence';
 	import type { ZonedEvent } from '@axium/calendar/common';
-	import { eventToICS, formatEventSpan, formatEventTimes, toRRuleDate } from '@axium/calendar/common';
+	import { eventToICS, formatEventSpan, formatEventTimes } from '@axium/calendar/common';
 	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
 	import { Icon, Popover } from '@axium/client/components';
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
-	import { rrulestr } from 'rrule';
 	import { download } from 'utilium/dom';
 
 	let {
@@ -35,10 +35,6 @@
 		if (Temporal.PlainDate.compare(date, day) > 0) return 1440;
 		return time.hour * 60 + time.minute;
 	}
-
-	const recurrence = $derived(
-		!event.recurrence ? '' : rrulestr('RRULE:' + event.recurrence, { dtstart: toRRuleDate(event.start) }).toText()
-	);
 </script>
 
 <Popover {id} onclick={e => e.stopPropagation()}>
@@ -113,7 +109,7 @@
 	{#if event.recurrence}
 		<div>
 			<Icon i="arrows-rotate" />
-			<span>{recurrence}</span>
+			<span>{recurrenceText(event)}</span>
 		</div>
 	{/if}
 

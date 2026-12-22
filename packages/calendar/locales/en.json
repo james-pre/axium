@@ -15,7 +15,48 @@
 		"delete_confirm": "Are you sure you want to delete the calendar \"{name}\"?",
 		"edit": "Edit",
 		"make_default": "Make default",
-		"default": "(default)"
+		"default": "(default)",
+		"mobile": {
+			"calendars": "Calendars",
+			"new_calendar": "New calendar",
+			"untitled": "Untitled event",
+			"until": "Until {time}",
+			"default": "Default",
+			"no_events": "Nothing planned",
+			"no_app": "No app on this phone can open this",
+			"views": {
+				"schedule": "Schedule",
+				"day": "Day",
+				"week": "Week",
+				"month": "Month"
+			},
+			"go_to_date": "Go to a date",
+			"none_yet": "You don't have a calendar yet",
+			"this_event": "This event",
+			"all_events": "All events",
+			"edit_recurring": "Edit recurring event",
+			"delete_recurring": "Delete recurring event",
+			"delete_all_confirm": "Delete every occurrence of this event?",
+			"start": "Starts",
+			"end": "Ends",
+			"repeat": "Repeat",
+			"calendar": "Calendar",
+			"remove": "Remove",
+			"ends_before": "The event ends before it starts",
+			"name_missing": "Enter a name",
+			"title_missing": "Enter a title",
+			"status": {
+				"needs-action": "No reply yet",
+				"accepted": "Going",
+				"declined": "Not going",
+				"tentative": "Maybe"
+			},
+			"keep_on_phone": "Add to this phone's calendars",
+			"keep_on_phone_hint": "See your Axium events in other apps and widgets. Changes you make there are saved to Axium.",
+			"permission_denied": "Allow access to your calendar in Android's settings",
+			"discard_changes": "Some events were changed on this phone and could not be saved to Axium. Discard those changes?",
+			"not_allowed": "{name}: you can't change this calendar"
+		}
 	},
 	"calendar_init": {
 		"name": "Name",

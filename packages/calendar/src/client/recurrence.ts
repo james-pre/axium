@@ -1,5 +1,16 @@
 import { text } from '@james-pre/locales';
-import { byDays, longWeekDay, toByDay, toDate, weekDayOfMonth, withOrdinalSuffix } from '../common.js';
+import { rrulestr } from 'rrule';
+import {
+	byDays,
+	longWeekDay,
+	occurrenceKey,
+	toByDay,
+	toDate,
+	toRRuleDate,
+	weekDayOfMonth,
+	withOrdinalSuffix,
+	type ZonedEvent,
+} from '../common.js';
 
 export const presetKinds = ['none', 'daily', 'weekly', 'monthly_by_weekday', 'monthly_by_day', 'yearly'] as const;
 
@@ -111,4 +122,28 @@ export function parseRecurrence(recurrence: string, start: Temporal.ZonedDateTim
 				? { type: 'after', count: Number(COUNT) }
 				: { type: 'never' },
 	};
+}
+
+/** Moves the occurrences an event skips along with its start, so the same ones are still skipped. */
+export function movedExcludes(
+	{ start, isAllDay, recurrenceExcludes }: Pick<ZonedEvent, 'start' | 'isAllDay' | 'recurrenceExcludes'>,
+	moved: Pick<ZonedEvent, 'start' | 'isAllDay'>
+): string[] {
+	const distance = start.toPlainDateTime().until(moved.start.toPlainDateTime());
+	return (recurrenceExcludes ?? []).map(key => {
+		const skipped = isAllDay
+			? Temporal.PlainDate.from(key).toZonedDateTime(start.timeZoneId)
+			: Temporal.Instant.from(key).toZonedDateTimeISO(start.timeZoneId);
+		return occurrenceKey({
+			start: skipped.toPlainDateTime().add(distance).toZonedDateTime(start.timeZoneId),
+			isAllDay: moved.isAllDay,
+		});
+	});
+}
+
+/** Describes how an event repeats. */
+export function recurrenceText({ recurrence, start }: Pick<ZonedEvent, 'recurrence' | 'start'>): string {
+	if (!recurrence) return '';
+	const description = rrulestr('RRULE:' + recurrence, { dtstart: toRRuleDate(start) }).toText();
+	return description[0].toUpperCase() + description.slice(1);
 }
