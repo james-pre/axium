@@ -312,15 +312,18 @@ export class SyncStore {
 		if (this.merge(diff)) this.changed();
 	}
 
-	/** Brings the objects up to date with the server, joining a pull that is already running. */
-	public async pull(): Promise<void> {
+	/**
+	 * Brings the objects up to date with the server, joining a pull that is already running.
+	 * @param restart Get every object again, such as after access to some of them changed
+	 */
+	public async pull(restart: boolean = false): Promise<void> {
 		if (this.pulling) {
 			await this.pulling;
-			return;
+			if (!restart) return;
 		}
 
 		let changed = false;
-		this.pulling = pull(this.state, this.options.types);
+		this.pulling = pull(restart ? undefined : this.state, this.options.types);
 		this.statusChanged();
 
 		try {

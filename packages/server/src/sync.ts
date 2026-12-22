@@ -1,6 +1,6 @@
 import type { SyncDiff, SyncDiffObject, UserInternal } from '@axium/core';
 import { debug, error, errorText, warnOnce } from 'ioium';
-import type { ReferenceExpression, SelectQueryBuilder } from 'kysely';
+import type { Expression, ExpressionBuilder, ReferenceExpression, SelectQueryBuilder, SqlBool } from 'kysely';
 import type { WithRequired } from 'utilium';
 import type { TargetName } from './acl.js';
 import { from as aclFrom, existsIn, filterTarget } from './acl.js';
@@ -35,6 +35,8 @@ export interface ObjectTypeConfig<K extends keyof Schema> {
 		user: Pick<UserInternal, 'id' | 'roles' | 'tags'>
 	): SelectQueryBuilder<Schema, K, any>;
 	userId?: ReferenceExpression<Schema, K>;
+	/** Matches the objects a user can access, instead of the ones they own or that are shared with them */
+	access?(this: void, user: Pick<UserInternal, 'id' | 'roles' | 'tags'>): (eb: ExpressionBuilder<Schema, K>) => Expression<SqlBool>;
 }
 
 export function addObjectType<K extends keyof Schema>(type: K, config: ObjectTypeConfig<K> = {}): void {
@@ -51,10 +53,12 @@ function selectObject<K extends keyof Schema>(type: K, user: Pick<UserInternal, 
 		.$if(!!cfg.queryAdditions, qb => cfg.queryAdditions!(qb as any, user))
 		.select(aclFrom(type as TargetName, { optional: true }))
 		.where(eb =>
-			eb.or([
-				eb((cfg.userId as ReferenceExpression<Schema, TargetName>) || 'userId', '=', user.id),
-				existsIn(type as TargetName, user, { optional: true })(eb),
-			])
+			cfg.access
+				? cfg.access(user)(eb as unknown as ExpressionBuilder<Schema, K>)
+				: eb.or([
+						eb((cfg.userId as ReferenceExpression<Schema, TargetName>) || 'userId', '=', user.id),
+						existsIn(type as TargetName, user, { optional: true })(eb),
+					])
 		)
 		.where(filterTarget(type as TargetName));
 }
