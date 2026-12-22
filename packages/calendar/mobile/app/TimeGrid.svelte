@@ -11,7 +11,7 @@
 	import type { ScrollView, TapGestureEventData } from '@nativescript/core';
 	import EventChip from './EventChip.svelte';
 	import { isAllDay, isOn, placeEvents } from './layout';
-	import { eventColor, occurrencesBetween, store } from './store.svelte';
+	import { answerStyle, eventColor, occurrencesBetween, store } from './store.svelte';
 
 	const {
 		days,
@@ -119,7 +119,7 @@
 						{const color = $derived(eventColor(event))}
 						<gridLayout
 							class="event"
-							style="background-color: {backgroundColor(color)}; color: {textColor(color)}"
+							style="background-color: {backgroundColor(color)}; color: {textColor(color)}; {answerStyle(event)}"
 							verticalAlignment="top"
 							horizontalAlignment="left"
 							marginTop={(start / 60) * hourHeight}

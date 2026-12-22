@@ -7,7 +7,7 @@
 	import type { ZonedEvent } from '@axium/calendar/common';
 	import { backgroundColor, textColor } from '@axium/mobile/color';
 	import { text } from '@james-pre/locales';
-	import { eventColor } from './store.svelte';
+	import { answerStyle, eventColor } from './store.svelte';
 
 	const {
 		event,
@@ -25,7 +25,7 @@
 <label
 	{...rest}
 	class={small ? 'EventChip small' : 'EventChip'}
-	style="background-color: {backgroundColor(color)}; color: {textColor(color)}"
+	style="background-color: {backgroundColor(color)}; color: {textColor(color)}; {answerStyle(event)}"
 	text={event.summary || text('calendar.mobile.untitled')}
 />
 

@@ -4,9 +4,12 @@
 -->
 
 <script lang="ts">
+	import { invitationsId } from '@axium/calendar/client/sync';
 	import { getCalPermissionsInfo, type Calendar } from '@axium/calendar/common';
 	import type { SyncStore } from '@axium/client/sync';
 	import { backgroundColor } from '@axium/mobile/color';
+	import type { AccountInfo } from '@axium/mobile/account';
+	import AppPreferences from '@axium/mobile/components/AppPreferences';
 	import DeviceSyncSetting from '@axium/mobile/components/DeviceSyncSetting';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
@@ -19,13 +22,29 @@
 	import { AccessibilityRole, AccessibilityState } from '@nativescript/core';
 	import { calendarMenu } from './actions';
 	import { deviceSync } from './deviceSync.svelte';
+	import { setShowsReminders, showsReminders } from './reminders.svelte';
 	import { screens } from './screens.svelte';
-	import { calendarColor, currentUser, hiddenCalendars, setHidden, store } from './store.svelte';
+	import { calendarColor, currentUser, hiddenCalendars, preferences, setHidden, store } from './store.svelte';
 
-	const { sync, onclose, ...rest }: { sync: SyncStore; onclose(): void; [key: string]: unknown } = $props();
+	const {
+		account,
+		sync,
+		onclose,
+		...rest
+	}: {
+		account: AccountInfo;
+		sync: SyncStore;
+		onclose(): void;
+		[key: string]: unknown;
+	} = $props();
 
 	const own = $derived(store.calendars.filter(calendar => calendar.userId == currentUser().id));
-	const shared = $derived(store.calendars.filter(calendar => calendar.userId != currentUser().id));
+	const shared = $derived(store.calendars.filter(calendar => calendar.userId != currentUser().id && calendar.id != invitationsId));
+	const invitations = $derived(store.calendars.find(calendar => calendar.id == invitationsId));
+
+	function openMenu(calendar: Calendar): void {
+		if (calendar.id != invitationsId) void calendarMenu(sync, calendar, calendar.userId == currentUser().id);
+	}
 
 	/** What the user can do with a calendar shared with them */
 	function access(calendar: Calendar): string {
@@ -48,7 +67,7 @@
 			rows="auto"
 			columns="auto, *"
 			ontap={() => setHidden(calendar.id, isShown)}
-			onlongPress={() => attempt(() => calendarMenu(sync, calendar, calendar.userId == currentUser().id))}
+			onlongPress={() => attempt(() => openMenu(calendar))}
 			accessible
 			accessibilityRole={AccessibilityRole.Checkbox}
 			accessibilityLabel={calendar.name}
@@ -67,12 +86,9 @@
 				{#if detail}<label class="subtle" text={detail} />{/if}
 			</stackLayout>
 		</gridLayout>
-		<IconButton
-			col="1"
-			icon={ellipsis}
-			label={text('mobile.more')}
-			ontap={() => calendarMenu(sync, calendar, calendar.userId == currentUser().id)}
-		/>
+		{#if calendar.id != invitationsId}
+			<IconButton col="1" icon={ellipsis} label={text('mobile.more')} ontap={() => openMenu(calendar)} />
+		{/if}
 	</gridLayout>
 {/snippet}
 
@@ -97,6 +113,15 @@
 				{/each}
 			{/if}
 
+			{#if invitations}
+				<stackLayout marginTop={16}>{@render row(invitations, '')}</stackLayout>
+			{/if}
+
+			<label class="heading notifications" text={text('calendar.mobile.notifications')} />
+			<stackLayout class="preferences">
+				<AppPreferences userId={account.userId} appId="calendar" onsave={saved => (preferences.calendar = saved)} />
+			</stackLayout>
+
 			<stackLayout marginTop={16}>
 				<DeviceSyncSetting
 					{deviceSync}
@@ -104,6 +129,20 @@
 					title={text('calendar.mobile.keep_on_phone')}
 					hint={text('calendar.mobile.keep_on_phone_hint')}
 				/>
+				{#if deviceSync.enabled}
+					<gridLayout rows="auto, auto" columns="*, auto" class="setting">
+						<label row="0" col="0" text={text('calendar.mobile.remind_here')} textWrap verticalAlignment="middle" />
+						<label row="1" col="0" class="subtle" text={text('calendar.mobile.remind_here_hint')} textWrap />
+						<switch
+							rowSpan="2"
+							col="1"
+							marginLeft={16}
+							verticalAlignment="middle"
+							checked={showsReminders()}
+							oncheckedChange={event => setShowsReminders(event.value)}
+						/>
+					</gridLayout>
+				{/if}
 			</stackLayout>
 		</stackLayout>
 	</scrollView>
@@ -116,6 +155,18 @@
 
 	.heading {
 		margin: 8 20 4 20;
+	}
+
+	.notifications {
+		margin-top: 24;
+	}
+
+	.preferences {
+		padding: 0 20;
+	}
+
+	.setting {
+		padding: 14 20;
 	}
 
 	.calendar {

@@ -1,5 +1,6 @@
 import { occurrencesOf, type Occurrence } from '@axium/calendar/client/occurrences';
-import { getCalPermissionsInfo, toZonedEvent, type Calendar, type ZonedEvent } from '@axium/calendar/common';
+import { invitationOf, withInvitations, zonedEvents } from '@axium/calendar/client/sync';
+import { CalendarPreferences, getCalPermissionsInfo, type Calendar, type ZonedEvent } from '@axium/calendar/common';
 import type { SyncStore } from '@axium/client/sync';
 import { colorHashHex, encodeColor } from '@axium/core/color';
 import type { AccountInfo } from '@axium/mobile/account';
@@ -7,8 +8,15 @@ import { ApplicationSettings } from '@nativescript/core';
 import { SvelteSet } from 'svelte/reactivity';
 import { calendarSync, savedUser, type CurrentUser } from './sync';
 
-export const store = $state<{ calendars: Calendar[]; ready: boolean; timeZone: string }>({
+/** The user's preferences, which are the defaults until they are known */
+export const preferences = $state<{ calendar: CalendarPreferences; isLoaded: boolean }>({
+	calendar: CalendarPreferences.parse({}),
+	isLoaded: false,
+});
+
+export const store = $state<{ calendars: Calendar[]; ready: boolean; timeZone: string; version: number }>({
 	calendars: [],
+	version: 0,
 	ready: false,
 	timeZone: Temporal.Now.timeZoneId(),
 });
@@ -35,18 +43,17 @@ let sync: SyncStore | undefined;
 
 function render(account: AccountInfo): void {
 	user = savedUser(account);
-	store.calendars = (sync?.get('calendars') ?? []).toSorted(
+	const stored = sync?.get('events') ?? [];
+	const calendars = (sync?.get('calendars') ?? []).toSorted(
 		(first, second) =>
 			+(second.userId == user.id) - +(first.userId == user.id) ||
 			+!!second.isDefault - +!!first.isDefault ||
 			first.name.localeCompare(second.name)
 	);
-	const calendars = new Map(store.calendars.map(calendar => [calendar.id, calendar]));
-	events = (sync?.get('events') ?? []).flatMap(event => {
-		const calendar = calendars.get(event.calId);
-		return calendar ? toZonedEvent({ ...event, calendar }, store.timeZone) : [];
-	});
+	store.calendars = withInvitations(calendars, stored);
+	events = zonedEvents(stored, store.calendars, store.timeZone);
 	store.ready = !!sync?.ready;
+	store.version++;
 }
 
 /**
@@ -72,7 +79,7 @@ export function occurrencesBetween(start: Temporal.PlainDate, end: Temporal.Plai
 	const rangeStart = start.toZonedDateTime(store.timeZone);
 	const rangeEnd = end.toZonedDateTime(store.timeZone);
 	return events
-		.filter(event => !hiddenCalendars.has(event.calId))
+		.filter(event => !hiddenCalendars.has(event.calendar!.id))
 		.filter(({ start }) => start.epochMilliseconds < rangeEnd.epochMilliseconds)
 		.filter(({ end, recurrence }) => recurrence || end.epochMilliseconds >= rangeStart.epochMilliseconds)
 		.flatMap(event => occurrencesOf(event, rangeStart, rangeEnd))
@@ -89,6 +96,13 @@ export function calendarColor(calendar: Pick<Calendar, 'color' | 'name'>): strin
 
 export function eventColor(event: Pick<ZonedEvent, 'color' | 'calendar'>): string {
 	return event.color || (event.calendar ? calendarColor(event.calendar) : encodeColor('808080', true));
+}
+
+/** How an event stands out when the user hasn't accepted it, as CSS */
+export function answerStyle(event: Pick<ZonedEvent, 'attendees'>): string {
+	const status = invitationOf(event, user.id)?.status;
+	if (status == 'declined') return 'opacity: 0.5; text-decoration: line-through';
+	return status == 'needs-action' || status == 'tentative' ? 'opacity: 0.7' : '';
 }
 
 /** What the user can do with a calendar */

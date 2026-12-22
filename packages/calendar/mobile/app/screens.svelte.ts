@@ -20,8 +20,8 @@ export type Screen =
 /** What covers the calendar, topmost last */
 export const screens = $state<Screen[]>([]);
 
-/** A day another app asked to show */
-export const requested = $state<{ date: Temporal.PlainDate | null }>({ date: null });
+/** What a link or another app asked to show: a day, or an event that may not be on this phone yet */
+export const requested = $state<{ date: Temporal.PlainDate | null; eventId: string | null }>({ date: null, eventId: null });
 
 function show(screen: Screen): void {
 	screens.splice(0, screens.length, screen);
@@ -78,6 +78,15 @@ onIntent(intent => {
 	const data = intent.getData();
 	const custom = intent.getStringExtra(CalendarContract.EXTRA_CUSTOM_APP_URI);
 	const start = timeExtra(intent, CalendarContract.EXTRA_EVENT_BEGIN_TIME) ?? undefined;
+	const linked = data?.getPath() == '/calendar' ? data.getQueryParameter('event') : null;
+
+	if (linked) {
+		const at = data!.getQueryParameter('at');
+		show({ kind: 'event', id: linked, start: at ? Number(at) : undefined });
+		requested.eventId = linked;
+		intent.setData(null!);
+		return;
+	}
 
 	if (action == CalendarContract.ACTION_HANDLE_CUSTOM_EVENT && custom?.startsWith(eventScheme + ':'))
 		show({ kind: 'event', id: custom.slice(eventScheme.length + 1), start });

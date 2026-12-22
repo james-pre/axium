@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { formatEventSpan, type AttendeeStatus, type ZonedEvent } from '@axium/calendar/common';
+	import { attendeeStatuses, formatEventSpan, type AttendeeStatus, type ZonedEvent } from '@axium/calendar/common';
 	import { recurrenceText } from '@axium/calendar/client/recurrence';
+	import { answerEvent, invitationOf, setReminders } from '@axium/calendar/client/sync';
+	import { remindersOf } from '@axium/calendar/reminders';
 	import type { SyncStore } from '@axium/client/sync';
 	import { backgroundColor } from '@axium/mobile/color';
 	import Icon from '@axium/mobile/components/Icon';
@@ -9,6 +11,7 @@
 	import type { IconData } from '@axium/mobile/icons';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import pencil from '@axium/mobile/icons/pencil';
+	import bell from '@axium/mobile/icons/regular/bell';
 	import blockQuote from '@axium/mobile/icons/regular/block-quote';
 	import calendarIcon from '@axium/mobile/icons/regular/calendar';
 	import clock from '@axium/mobile/icons/regular/clock';
@@ -18,7 +21,8 @@
 	import { attempt, copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { editEvent, eventMenu, openMap } from './actions';
-	import { eventColor, permissionsFor } from './store.svelte';
+	import Reminders from './Reminders.svelte';
+	import { currentUser, eventColor, permissionsFor, preferences } from './store.svelte';
 
 	const {
 		source,
@@ -43,12 +47,17 @@
 
 	const canEdit = $derived(!!source.calendar && permissionsFor(source.calendar).edit);
 
-	const statusText: Record<AttendeeStatus, string> = {
-		'needs-action': text('calendar.mobile.status.needs-action'),
-		accepted: text('calendar.mobile.status.accepted'),
-		declined: text('calendar.mobile.status.declined'),
-		tentative: text('calendar.mobile.status.tentative'),
-	};
+	const invitation = $derived(invitationOf(source, currentUser().id));
+	const defaultReminders = $derived(remindersOf({ ...source, reminders: null }, currentUser().id, preferences.calendar));
+
+	let answering = $state<AttendeeStatus | null>(null);
+
+	async function answer(status: AttendeeStatus): Promise<void> {
+		if (answering || invitation?.status == status) return;
+		answering = status;
+		await attempt(() => answerEvent(sync, source.id, status));
+		answering = null;
+	}
 </script>
 
 {#snippet detail(icon: IconData, value: string, action?: () => unknown, link = false)}
@@ -87,21 +96,55 @@
 			{/if}
 			{#if event.calendar}{@render detail(calendarIcon, event.calendar.name)}{/if}
 
-			{#if event.attendees.length}
+			{#if invitation}
+				{const answered = $derived(answering ?? invitation.status)}
+				<gridLayout rows="auto" columns="44, auto, auto, auto, *" class="detail">
+					<label col="1" colSpan="4" class="subtle" text={text('calendar.answer.title')} verticalAlignment="top" />
+					{#each attendeeStatuses.filter(status => status != 'needs-action') as status, i}
+						<button
+							col={i + 1}
+							class={answered == status ? 'answer chosen' : 'answer'}
+							text={text(`calendar.answer.${status}`)}
+							isEnabled={!answering}
+							ontap={() => answer(status)}
+						/>
+					{/each}
+				</gridLayout>
+			{/if}
+
+			{#if source.attendees.length}
 				<gridLayout rows="auto" columns="44, *" class="detail">
 					<Icon col="0" icon={userGroup} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={2} />
 					<stackLayout col="1">
-						{#each event.attendees as attendee (attendee.email)}
+						{#each source.attendees as attendee (attendee.email)}
 							<label text={attendee.name || attendee.email} textWrap />
 							<label
 								class="subtle attendee-detail"
-								text={[attendee.name && attendee.email, statusText[attendee.status]].filter(Boolean).join(', ')}
+								text={[
+									attendee.isOrganizer && text('calendar.organizer'),
+									attendee.name && attendee.email,
+									text(`calendar.status.${attendee.status}`),
+								]
+									.filter(Boolean)
+									.join(', ')}
 								textWrap
 							/>
 						{/each}
 					</stackLayout>
 				</gridLayout>
 			{/if}
+
+			<gridLayout rows="auto" columns="44, *" class="detail">
+				<Icon col="0" icon={bell} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={14} />
+				<stackLayout col="1">
+					<Reminders
+						reminders={source.reminders}
+						isAllDay={source.isAllDay}
+						defaults={defaultReminders}
+						onchange={reminders => attempt(() => setReminders(sync, source.id, reminders))}
+					/>
+				</stackLayout>
+			</gridLayout>
 
 			{#if event.description}{@render detail(blockQuote, event.description)}{/if}
 		</stackLayout>
@@ -126,6 +169,16 @@
 
 	.detail {
 		padding: 10 0;
+	}
+
+	.answer {
+		padding: 8 16;
+		margin: 24 8 0 0;
+	}
+
+	.chosen {
+		background-color: var(--bg-accent);
+		color: var(--fg-strong);
 	}
 
 	.link {

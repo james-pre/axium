@@ -17,7 +17,8 @@
 	import calendars from '@axium/mobile/icons/regular/calendars';
 	import list from '@axium/mobile/icons/regular/list-ul';
 	import { syncWhileOpen } from '@axium/mobile/sync';
-	import { errorMessage, onBack, pickDate } from '@axium/mobile/ui';
+	import * as userPreferences from '@axium/client/preferences';
+	import { errorMessage, onBack, pickDate, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, Application, ApplicationSettings, type ScrollView } from '@nativescript/core';
 	import { flushSync, onDestroy, untrack } from 'svelte';
@@ -29,8 +30,9 @@
 	import EventView from './EventView.svelte';
 	import MonthGrid from './MonthGrid.svelte';
 	import Schedule from './Schedule.svelte';
+	import { savedContext, showsReminders, updateReminders } from './reminders.svelte';
 	import { requested, screens } from './screens.svelte';
-	import { currentUser, findEvent, openCalendars, store } from './store.svelte';
+	import { currentUser, findEvent, openCalendars, preferences, store } from './store.svelte';
 	import { calendarSync, pullCalendars } from './sync';
 	import TimeGrid from './TimeGrid.svelte';
 
@@ -120,12 +122,21 @@
 		return Temporal.PlainDate.compare(day, first) >= 0 && Temporal.PlainDate.compare(day, next) < 0;
 	}
 
+	async function loadPreferences(): Promise<void> {
+		try {
+			preferences.calendar = await userPreferences.get(account.userId, 'calendar');
+			preferences.isLoaded = true;
+		} catch (thrown) {
+			console.warn('Could not load calendar preferences:', errorMessage(thrown));
+		}
+	}
+
 	/** Brings the calendars up to date, keeping the saved ones when that fails, such as offline. */
 	async function load(): Promise<void> {
 		loading = true;
 		error = null;
 		try {
-			await pullCalendars(account);
+			await Promise.all([pullCalendars(account), loadPreferences()]);
 			shown.refresh();
 			await deviceSync.run(sync);
 		} catch (thrown) {
@@ -141,6 +152,12 @@
 
 	const shown = openCalendars(account);
 
+	const saved = savedContext(account.userId);
+	if (saved) {
+		preferences.calendar = saved.preferences;
+		preferences.isLoaded = true;
+	}
+
 	let timer: ReturnType<typeof setTimeout>;
 	function tick(): void {
 		clearTimeout(timer);
@@ -154,6 +171,33 @@
 		if (Temporal.Now.timeZoneId() != store.timeZone) shown.refresh();
 		tick();
 	}
+
+	/** Gets an event a link opened, which may be newer than the last sync. */
+	async function loadLinked(id: string): Promise<void> {
+		await load();
+		if (!findEvent(id)) toast(text('calendar.open_missing'));
+	}
+
+	$effect(() => {
+		const id = requested.eventId;
+		if (!id) return;
+		untrack(() => {
+			requested.eventId = null;
+			void loadLinked(id);
+		});
+	});
+
+	let reminderTimer: ReturnType<typeof setTimeout>;
+
+	/** Schedules reminders again after changes, once there are no more for a moment. */
+	$effect(() => {
+		const { isLoaded, calendar } = preferences;
+		const timeZone = account.preferences.time_zone ?? 'UTC';
+		void [store.version, showsReminders()];
+		clearTimeout(reminderTimer);
+		if (!isLoaded || !store.ready) return;
+		reminderTimer = setTimeout(() => updateReminders(sync, { userId: account.userId, timeZone, preferences: calendar }), 1000);
+	});
 
 	/** Closes an event or calendar that was deleted, such as on another device. */
 	$effect(() => {
@@ -176,6 +220,7 @@
 	onDestroy(deviceSync.follow(sync));
 	onDestroy(syncWhileOpen(sync));
 	onDestroy(() => clearTimeout(timer));
+	onDestroy(() => clearTimeout(reminderTimer));
 	Application.on(Application.resumeEvent, resume);
 	onDestroy(() => Application.off(Application.resumeEvent, resume));
 	onDestroy(
@@ -283,7 +328,7 @@
 				}}
 			/>
 		{:else if screen.kind == 'calendars'}
-			<Calendars rowSpan="2" {sync} onclose={close} />
+			<Calendars rowSpan="2" {account} {sync} onclose={close} />
 		{:else if screen.kind == 'calendar'}
 			<CalendarEditor
 				rowSpan="2"

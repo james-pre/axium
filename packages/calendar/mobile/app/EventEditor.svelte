@@ -2,6 +2,7 @@
 	import { toEventInit, type EventInitProp } from '@axium/calendar/client';
 	import { presetKinds, presetText, recurrenceKind, recurrencePresets, recurrenceText } from '@axium/calendar/client/recurrence';
 	import { editableEvent, saveEvent, updateEvent } from '@axium/calendar/client/sync';
+	import { defaultReminders } from '@axium/calendar/reminders';
 	import { EventInit, type AttendeeInit, type ZonedEvent } from '@axium/calendar/common';
 	import type { SyncStore } from '@axium/client/sync';
 	import type { UserPublic } from '@axium/core';
@@ -12,6 +13,7 @@
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
 	import type { IconData } from '@axium/mobile/icons';
+	import bell from '@axium/mobile/icons/regular/bell';
 	import blockQuote from '@axium/mobile/icons/regular/block-quote';
 	import calendarIcon from '@axium/mobile/icons/regular/calendar';
 	import clock from '@axium/mobile/icons/regular/clock';
@@ -25,7 +27,8 @@
 	import { AccessibilityRole } from '@nativescript/core';
 	import { onDestroy, type Snippet } from 'svelte';
 	import RecurrenceEditor from './RecurrenceEditor.svelte';
-	import { calendarColor, defaultCalendar, permissionsFor, store } from './store.svelte';
+	import Reminders from './Reminders.svelte';
+	import { calendarColor, currentUser, defaultCalendar, permissionsFor, preferences, store } from './store.svelte';
 
 	const {
 		source,
@@ -85,6 +88,7 @@
 		calendarId = $state(init.calId),
 		color = $state(init.color ?? null),
 		attendees = $state<AttendeeInit[]>(init.attendees.map(attendee => ({ ...attendee }))),
+		reminders = $state.raw(init.reminders ?? null),
 		customizing = $state(false),
 		saving = $state(false),
 		error = $state<string | null>(null);
@@ -102,7 +106,19 @@
 	const lastDay = $derived(isAllDay ? end.subtract({ nanoseconds: 1 }).toPlainDate() : end.toPlainDate());
 
 	const written = () =>
-		JSON.stringify([summary, location, description, isAllDay, String(start), String(end), recurrence, calendarId, color, attendees]);
+		JSON.stringify([
+			summary,
+			location,
+			description,
+			isAllDay,
+			String(start),
+			String(end),
+			recurrence,
+			calendarId,
+			color,
+			attendees,
+			reminders,
+		]);
 	const untouched = written();
 
 	/** Moves the event to start at `moved`, keeping its length and how it repeats. */
@@ -117,6 +133,8 @@
 	function setAllDay(value: boolean): void {
 		if (value == isAllDay) return;
 		isAllDay = value;
+		// reminders are at another time of day for all-day events
+		reminders = null;
 		if (value) {
 			const last = end.subtract({ nanoseconds: 1 }).toPlainDate();
 			start = start.startOfDay();
@@ -182,6 +200,7 @@
 				calId: calendarId,
 				color,
 				attendees: $state.snapshot(attendees),
+				reminders,
 			};
 			const result = EventInit.safeParse(toEventInit(changed));
 			if (!result.success) throw result.error.issues.map(issue => issue.message).join('\n');
@@ -339,19 +358,35 @@
 						<gridLayout rows="auto" columns="*, auto" class="attendee">
 							<stackLayout col="0" verticalAlignment="middle">
 								<label text={attendee.name || attendee.email} />
-								{#if attendee.name}<label class="subtle" text={attendee.email} />{/if}
+								{const details = $derived([
+									attendee.isOrganizer && text('calendar.organizer'),
+									attendee.name && attendee.email,
+								])}
+								{#if details.some(Boolean)}<label class="subtle" text={details.filter(Boolean).join(', ')} />{/if}
 							</stackLayout>
-							<IconButton
-								col="1"
-								icon={xmark}
-								size={16}
-								label={text('calendar.mobile.remove')}
-								ontap={() => attendees.splice(i, 1)}
-							/>
+							{#if !attendee.isOrganizer}
+								<IconButton
+									col="1"
+									icon={xmark}
+									size={16}
+									label={text('calendar.mobile.remove')}
+									ontap={() => attendees.splice(i, 1)}
+								/>
+							{/if}
 						</gridLayout>
 					{/each}
 				{/snippet}
 				{@render section(userGroup, people)}
+
+				{#snippet alerts()}
+					<Reminders
+						{reminders}
+						{isAllDay}
+						defaults={calendar?.userId == currentUser().id ? defaultReminders(isAllDay, preferences.calendar) : []}
+						onchange={changed => (reminders = changed)}
+					/>
+				{/snippet}
+				{@render section(bell, alerts)}
 
 				{#snippet place()}
 					<textField bind:text={location} hint={text('event_init.location_placeholder')} autocapitalizationType="words" />
@@ -359,7 +394,7 @@
 				{@render section(locationDot, place)}
 
 				{#snippet details()}
-					<textView bind:text={description} hint={text('event_init.description_placeholder')} />
+					<textView bind:text={description} maxLength={10_000} hint={text('event_init.description_placeholder')} />
 				{/snippet}
 				{@render section(blockQuote, details)}
 			</stackLayout>

@@ -1,7 +1,17 @@
 import type { EventInitProp } from '@axium/calendar/client';
 import { editableEvent } from '@axium/calendar/client/sync';
 import { movedExcludes } from '@axium/calendar/client/recurrence';
-import { toDate, toDateTime, type AttendeeInit, type ZonedEvent } from '@axium/calendar/common';
+import {
+	toDate,
+	toDateTime,
+	totalMinutes,
+	type Attendee,
+	type AttendeeInit,
+	type AttendeeStatus,
+	type CalendarPreferences,
+	type ZonedEvent,
+} from '@axium/calendar/common';
+import { remindersOf, wholeDuration } from '@axium/calendar/reminders';
 import { builtinColors, colorHashHex, encodeColor } from '@axium/core/color';
 
 /** What Android stores about an event that other apps can change */
@@ -21,7 +31,20 @@ export interface DeviceEvent {
 	excludes: string[];
 	/** As an ARGB integer */
 	color: number | null;
-	attendees: { email: string; name: string | null; status: string }[];
+	/** People besides the user and the organizer */
+	attendees: DevicePerson[];
+	/** Who the event is from, when that isn't the user */
+	organizer: DevicePerson | null;
+	/** The user's own status, when they are among the attendees */
+	answer: AttendeeStatus | null;
+	/** In minutes before the start. Android has none for later times. */
+	reminders: number[];
+}
+
+export interface DevicePerson {
+	email: string;
+	name: string | null;
+	status: AttendeeStatus;
 }
 
 const day = 24 * 60 * 60 * 1000;
@@ -94,15 +117,24 @@ function utcDay(date: Temporal.ZonedDateTime): number {
 	return date.toPlainDate().toZonedDateTime('UTC').epochMilliseconds;
 }
 
-/** Describes an event the way Android stores it. */
-export function deviceEvent(event: ZonedEvent): DeviceEvent {
+/** The reminders that aren't after an event starts, the way Android stores them */
+export function deviceReminders(reminders: Temporal.Duration[]): number[] {
+	const minutes = reminders.map(totalMinutes).filter(minutes => minutes >= 0);
+	return [...new Set(minutes)].sort((first, second) => first - second);
+}
+
+/** Describes an event the way Android stores it for a user. */
+export function deviceEvent(event: ZonedEvent, userId: string, preferences: CalendarPreferences): DeviceEvent {
 	const { isAllDay } = event;
+	const others = event.attendees.filter(attendee => attendee.userId != userId);
+	const organizer = others.find(attendee => attendee.isOrganizer);
+	const person = ({ email, name, status }: Attendee): DevicePerson => ({ email, name: name || null, status });
 	const { timeZoneId } = event.start;
 	const start = isAllDay ? utcDay(event.start) : event.start.epochMilliseconds;
 	const end = isAllDay ? utcDay(event.end) : event.end.epochMilliseconds;
 
 	return {
-		calendarId: event.calId,
+		calendarId: event.calendar?.id ?? event.calId,
 		summary: event.summary,
 		description: event.description || null,
 		location: event.location || null,
@@ -113,9 +145,13 @@ export function deviceEvent(event: ZonedEvent): DeviceEvent {
 		recurrence: event.recurrence ? toDeviceRule(event.recurrence, timeZoneId, isAllDay) : null,
 		excludes: event.recurrence ? (event.recurrenceExcludes ?? []) : [],
 		color: event.color ? colorNumber(event.color) : null,
-		attendees: event.attendees
-			.map(({ email, name, status }) => ({ email, name: name || null, status }))
+		attendees: others
+			.filter(attendee => attendee != organizer)
+			.map(person)
 			.sort((first, second) => first.email.localeCompare(second.email)),
+		organizer: organizer ? person(organizer) : null,
+		answer: event.attendees.find(attendee => attendee.userId == userId)?.status ?? null,
+		reminders: deviceReminders(remindersOf(event, userId, preferences)),
 	};
 }
 
@@ -136,6 +172,7 @@ export function eventColumns(event: DeviceEvent): Record<string, string | null> 
 		allDay: event.isAllDay ? '1' : '0',
 		eventTimezone: event.timeZone,
 		eventColor: event.color === null ? null : String(event.color),
+		hasAlarm: event.reminders.length ? '1' : '0',
 		eventColor_index: colorIndex == -1 ? null : String(colorIndex + 1),
 	};
 }
@@ -168,6 +205,7 @@ export function initFromDevice(event: DeviceEvent, timeZone: string): EventInitP
 		recurrence: event.recurrence ? fromDeviceRule(event.recurrence, timeZone, event.isAllDay) : null,
 		recurrenceExcludes: event.excludes,
 		attendees: attendeesOf(event),
+		reminders: event.reminders.map(wholeDuration),
 	};
 }
 

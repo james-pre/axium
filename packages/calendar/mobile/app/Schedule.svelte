@@ -11,7 +11,7 @@
 	import { Template } from '@nativescript-community/svelte-native/components';
 	import { Utils, type ListView } from '@nativescript/core';
 	import { isAllDay, isOn } from './layout';
-	import { eventColor, occurrencesBetween } from './store.svelte';
+	import { answerStyle, eventColor, occurrencesBetween } from './store.svelte';
 
 	const {
 		date,
@@ -157,7 +157,11 @@
 					{#if occurrence}
 						{const { event } = $derived(occurrence)}
 						{const color = $derived(eventColor(event))}
-						<stackLayout col="1" class="event" style="background-color: {backgroundColor(color)}; color: {textColor(color)}">
+						<stackLayout
+							col="1"
+							class="event"
+							style="background-color: {backgroundColor(color)}; color: {textColor(color)}; {answerStyle(event)}"
+						>
 							<label class="summary" text={event.summary || text('calendar.mobile.untitled')} />
 							{const details = $derived([timesOn(occurrence, day), event.location].filter(Boolean).join(', '))}
 							<label class="subtle" text={details} visibility={details ? 'visible' : 'collapse'} />

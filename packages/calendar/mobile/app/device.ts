@@ -1,6 +1,26 @@
 import { toEventInit, type EventInitProp } from '@axium/calendar/client';
-import { deleteEvent, excludeOccurrence, replaceOccurrence, saveEvent } from '@axium/calendar/client/sync';
-import { EventInit, toZonedEvent, type AttendeeStatus, type Calendar, type Event, type ZonedEvent } from '@axium/calendar/common';
+import {
+	answerEvent,
+	deleteEvent,
+	excludeOccurrence,
+	invitationOf,
+	invitationsId,
+	replaceOccurrence,
+	saveEvent,
+	setReminders,
+	withInvitations,
+	zonedEvents,
+} from '@axium/calendar/client/sync';
+import {
+	CalendarPreferences,
+	EventInit,
+	totalMinutes,
+	type AttendeeStatus,
+	type Calendar,
+	type Event,
+	type ZonedEvent,
+} from '@axium/calendar/common';
+import { wholeDuration } from '@axium/calendar/reminders';
 import type { SyncStore } from '@axium/client/sync';
 import { builtinColors } from '@axium/core/color';
 import type { DeviceCopy } from '@axium/mobile/deviceSync.svelte';
@@ -18,7 +38,9 @@ import {
 	parseDuration,
 	parseExcludes,
 	type DeviceEvent,
+	type DevicePerson,
 } from './rows';
+import { savedContext } from './reminders.svelte';
 import { calendarPermissions } from './store.svelte';
 import { savedUser } from './sync';
 
@@ -30,10 +52,11 @@ const attendeeStatuses: Record<AttendeeStatus, string> = { 'needs-action': '3', 
 const relationships = { attendee: '1', organizer: '2' };
 const requiredAttendee = '1';
 const eventStatuses = { confirmed: '1', cancelled: '2' };
-const accessLevels = { read: '200', edit: '600', manage: '700' };
+const accessLevels = { read: '200', respond: '300', edit: '600', manage: '700' };
 const eventColorType = '1';
 const reminderMethods = { default: '0', alert: '1' };
 const availableBusy = '0';
+const maxReminders = '5';
 
 /** How many events to write at once */
 const batchSize = 50;
@@ -67,11 +90,6 @@ interface DeviceEntry {
 	isCancelled: boolean;
 }
 
-interface Reminder {
-	minutes: string;
-	method: string;
-}
-
 /** Whether the event being pushed can't be saved as it is, rather than the server being unreachable */
 class InvalidEventError extends Error {}
 
@@ -85,14 +103,14 @@ const calendarWrittenColumn = 'cal_sync5';
 export class DeviceCalendars implements DeviceCopy {
 	private readonly uris: Record<'attendees' | 'calendars' | 'colors' | 'events' | 'reminders', android.net.Uri>;
 
-	/** Reminders of events that are written again under a new row, by event ID */
-	private readonly keptReminders = new Map<string, Reminder[]>();
+	private readonly preferences: CalendarPreferences;
 
 	constructor(
 		private readonly account: android.accounts.Account,
 		private readonly userId: string,
 		private readonly sync: SyncStore
 	) {
+		this.preferences = savedContext(userId)?.preferences ?? CalendarPreferences.parse({});
 		this.uris = {
 			attendees: asSyncAdapter(Attendees.CONTENT_URI, account),
 			calendars: asSyncAdapter(Calendars.CONTENT_URI, account),
@@ -162,8 +180,8 @@ export class DeviceCalendars implements DeviceCopy {
 		resolver().delete(this.uris.events, '_id = ?', [rowId]);
 	}
 
-	private attendees(rowId: string): DeviceEvent['attendees'] {
-		return query(
+	private people(rowId: string): Pick<DeviceEvent, 'attendees' | 'organizer' | 'answer'> {
+		const people = query(
 			Attendees.CONTENT_URI,
 			['attendeeEmail', 'attendeeName', 'attendeeStatus', 'attendeeRelationship'],
 			'event_id = ?',
@@ -171,24 +189,28 @@ export class DeviceCalendars implements DeviceCopy {
 			cursor => ({
 				email: cursor.getString(0) ?? '',
 				name: cursor.getString(1) || null,
-				status: cursor.getString(2),
+				status:
+					(Object.keys(attendeeStatuses) as AttendeeStatus[]).find(key => attendeeStatuses[key] == cursor.getString(2)) ??
+					'needs-action',
 				isOrganizer: cursor.getString(3) == relationships.organizer,
 			})
-		)
-			.filter(({ email, isOrganizer }) => email && !isOrganizer && email != this.organizer)
-			.map(({ email, name, status }) => ({
-				email,
-				name,
-				status: (Object.keys(attendeeStatuses) as AttendeeStatus[]).find(key => attendeeStatuses[key] == status) ?? 'needs-action',
-			}))
-			.sort((first, second) => first.email.localeCompare(second.email));
+		);
+		const others = people.filter(({ email }) => email && email != this.email);
+		const person = ({ email, name, status }: DevicePerson): DevicePerson => ({ email, name, status });
+		const organizer = others.find(({ isOrganizer }) => isOrganizer);
+		return {
+			attendees: others
+				.filter(({ isOrganizer }) => !isOrganizer)
+				.map(person)
+				.sort((first, second) => first.email.localeCompare(second.email)),
+			organizer: organizer ? person(organizer) : null,
+			answer: people.find(({ email }) => email == this.email)?.status ?? null,
+		};
 	}
 
-	private reminders(rowId: string): Reminder[] {
-		return query(Reminders.CONTENT_URI, ['minutes', 'method'], 'event_id = ?', [rowId], cursor => ({
-			minutes: cursor.getString(0),
-			method: cursor.getString(1),
-		}));
+	private reminders(rowId: string): number[] {
+		const minutes = query(Reminders.CONTENT_URI, ['minutes'], 'event_id = ?', [rowId], cursor => cursor.getInt(0));
+		return [...new Set(minutes.filter(minutes => minutes >= 0))].sort((first, second) => first - second);
 	}
 
 	/** Reads an event from the device. */
@@ -211,7 +233,7 @@ export class DeviceCalendars implements DeviceCopy {
 			],
 			'_id = ?',
 			[entry.rowId],
-			(cursor): Omit<DeviceEvent, 'attendees'> => {
+			(cursor): Omit<DeviceEvent, 'attendees' | 'organizer' | 'answer' | 'reminders'> => {
 				const start = Number(cursor.getString(3));
 				const isAllDay = !!cursor.getInt(6);
 				const eventTimeZone = cursor.getString(7) || timeZone;
@@ -230,11 +252,11 @@ export class DeviceCalendars implements DeviceCopy {
 				};
 			}
 		);
-		return { ...event, attendees: this.attendees(entry.rowId) };
+		return { ...event, ...this.people(entry.rowId), reminders: this.reminders(entry.rowId) };
 	}
 
-	/** Who events are from, which calendar apps compare with the calendar's owner to decide who can edit them */
-	private get organizer(): string {
+	/** The user's address, which calendar apps look for among an event's people */
+	private get email(): string {
 		return savedUser({ userId: this.userId }).email ?? this.account.name;
 	}
 
@@ -300,7 +322,12 @@ export class DeviceCalendars implements DeviceCopy {
 	}
 
 	private zoned(event: Event): ZonedEvent {
-		return toZonedEvent(event, this.timeZone);
+		const [zoned] = zonedEvents([event], withInvitations(this.sync.get('calendars'), [event]), this.timeZone);
+		return zoned;
+	}
+
+	private deviceEvent(event: ZonedEvent): DeviceEvent {
+		return deviceEvent(event, this.userId, this.preferences);
 	}
 
 	private async pushEntry(entry: DeviceEntry): Promise<void> {
@@ -331,14 +358,25 @@ export class DeviceCalendars implements DeviceCopy {
 				this.updateEntry(rowId, { dirty: '0' });
 				return;
 			}
-			const before = entry.written ? (JSON.parse(entry.written) as DeviceEvent) : deviceEvent(this.zoned(current));
+			const before = entry.written ? (JSON.parse(entry.written) as DeviceEvent) : this.deviceEvent(this.zoned(current));
 			const init = mergeEvent(this.zoned(current), before, device);
 			if (init) await saveEvent(this.sync, this.checked(init), eventId);
+			await this.pushOwn(current, before, device);
 		}
 
 		const sent = JSON.stringify(device);
 		const isUnchanged = JSON.stringify(this.read(entry, calendarId)) == sent;
 		this.updateEntry(rowId, { [writtenColumn]: sent, ...(isUnchanged && { dirty: '0' }) });
+	}
+
+	/** Sends the user's answer and reminders, which they can change for events they can't edit. */
+	private async pushOwn(current: Event, before: DeviceEvent, after: DeviceEvent): Promise<void> {
+		if (after.answer && after.answer != before.answer && invitationOf(current, this.userId))
+			await answerEvent(this.sync, current.id, after.answer);
+
+		if (after.reminders.join() == before.reminders.join()) return;
+		const later = current.reminders?.filter(reminder => totalMinutes(reminder) < 0) ?? [];
+		await setReminders(this.sync, current.id, [...after.reminders.map(wholeDuration), ...later].slice(0, Number(maxReminders)));
 	}
 
 	/** Sends a change to one time a recurring event happens, which Android keeps as another event. */
@@ -350,10 +388,12 @@ export class DeviceCalendars implements DeviceCopy {
 			const key = originalKey(time, isAllDay);
 			if (entry.isDeleted || entry.isCancelled) await excludeOccurrence(this.sync, this.zoned(source), key);
 			else {
-				const init = initFromDevice(this.read(entry, source.calId), this.timeZone);
+				const device = this.read(entry, source.calId);
+				const init = initFromDevice(device, this.timeZone);
+				const { reminders } = this.deviceEvent(this.zoned(source));
+				if (device.reminders.join() == reminders.join()) init.reminders = source.reminders;
 				this.checked(init);
-				const saved = await replaceOccurrence(this.sync, this.zoned(source), key, init);
-				this.keptReminders.set(saved.id, this.reminders(entry.rowId));
+				await replaceOccurrence(this.sync, this.zoned(source), key, init);
 			}
 		} else if (parent && !parent.isDeleted) return;
 
@@ -384,7 +424,7 @@ export class DeviceCalendars implements DeviceCopy {
 		const existing = new Map(this.calendars().map(calendar => [calendar.calendarId, calendar]));
 		const rows = new Map<string, string>();
 
-		for (const calendar of this.sync.get('calendars')) {
+		for (const calendar of withInvitations(this.sync.get('calendars'), this.sync.get('events'))) {
 			const device = existing.get(calendar.id);
 			existing.delete(calendar.id);
 
@@ -415,7 +455,8 @@ export class DeviceCalendars implements DeviceCopy {
 	}
 
 	private calendarColumns(calendar: Calendar, permissions: { edit: boolean; manage: boolean }): Record<string, string | null> {
-		const level = accessLevels[permissions.manage ? 'manage' : permissions.edit ? 'edit' : 'read'];
+		const level =
+			accessLevels[calendar.id == invitationsId ? 'respond' : permissions.manage ? 'manage' : permissions.edit ? 'edit' : 'read'];
 
 		return {
 			account_name: this.account.name,
@@ -425,10 +466,10 @@ export class DeviceCalendars implements DeviceCopy {
 			calendar_color: String(calendarColorNumber(calendar)),
 			calendar_access_level: level,
 			calendar_timezone: this.timeZone,
-			ownerAccount: this.organizer,
+			ownerAccount: this.email,
 			isPrimary: calendar.isDefault && calendar.userId == this.userId ? '1' : '0',
 			canOrganizerRespond: '0',
-			maxReminders: '5',
+			maxReminders,
 			allowedReminders: Object.values(reminderMethods).join(),
 			allowedAvailability: availableBusy,
 			allowedAttendeeTypes: requiredAttendee,
@@ -437,17 +478,18 @@ export class DeviceCalendars implements DeviceCopy {
 
 	private async writeEvents(calendarRows: Map<string, string>): Promise<void> {
 		const entries = new Map<string, DeviceEntry>();
-		const events = new Map(this.sync.get('events').map(event => [event.id, event]));
+		const stored = this.sync.get('events');
+		const zoned = zonedEvents(stored, withInvitations(this.sync.get('calendars'), stored), this.timeZone);
+		const events = new Map(zoned.map(event => [event.id, event]));
 
 		for (const entry of this.entries()) {
 			if (!entry.eventId) continue;
 			const event = events.get(entry.eventId);
-			const isWanted = event && calendarRows.get(event.calId) == entry.calendarRowId;
+			const isWanted = event && calendarRows.get(event.calendar!.id) == entry.calendarRowId;
 			if (entry.isChanged || entry.isDeleted || (isWanted && !entries.has(entry.eventId))) {
 				entries.set(entry.eventId, entry);
 				continue;
 			}
-			if (event && calendarRows.has(event.calId)) this.keptReminders.set(entry.eventId, this.reminders(entry.rowId));
 			this.removeEntry(entry.rowId);
 		}
 
@@ -462,11 +504,11 @@ export class DeviceCalendars implements DeviceCopy {
 		};
 
 		for (const event of events.values()) {
-			const calendarRow = calendarRows.get(event.calId);
+			const calendarRow = calendarRows.get(event.calendar!.id);
 			const entry = entries.get(event.id);
 			if (!calendarRow || entry?.isChanged || entry?.isDeleted) continue;
 
-			const device = deviceEvent(this.zoned(event));
+			const device = this.deviceEvent(event);
 			const written = JSON.stringify(device);
 			if (entry?.written == written) continue;
 
@@ -485,7 +527,7 @@ export class DeviceCalendars implements DeviceCopy {
 	private addOperations(
 		operations: java.util.ArrayList<android.content.ContentProviderOperation>,
 		eventId: string,
-		{ attendees }: DeviceEvent,
+		{ attendees, organizer, answer, reminders }: DeviceEvent,
 		columns: Record<string, string | null>,
 		rowId: string | undefined
 	): void {
@@ -493,7 +535,7 @@ export class DeviceCalendars implements DeviceCopy {
 		const values = contentValues({
 			...columns,
 			_sync_id: eventId,
-			organizer: this.organizer,
+			organizer: organizer?.email ?? this.email,
 			hasAttendeeData: '1',
 			eventStatus: eventStatuses.confirmed,
 			customAppPackage: Utils.android.getApplicationContext().getPackageName(),
@@ -505,7 +547,8 @@ export class DeviceCalendars implements DeviceCopy {
 			: ContentProviderOperation.newInsert(this.uris.events);
 		operations.add(operation.withValues(values).build());
 
-		if (rowId) operations.add(ContentProviderOperation.newDelete(this.uris.attendees).withSelection('event_id = ?', [rowId]).build());
+		for (const uri of rowId ? [this.uris.attendees, this.uris.reminders] : [])
+			operations.add(ContentProviderOperation.newDelete(uri).withSelection('event_id = ?', [rowId!]).build());
 
 		const addDetail = (uri: android.net.Uri, details: Record<string, string | null>) => {
 			const row = ContentProviderOperation.newInsert(uri).withValues(contentValues(details));
@@ -514,16 +557,19 @@ export class DeviceCalendars implements DeviceCopy {
 			operations.add(row.build());
 		};
 
-		for (const { email, name, status } of attendees)
+		const addPerson = ({ email, name, status }: DevicePerson, relationship: keyof typeof relationships) =>
 			addDetail(this.uris.attendees, {
 				attendeeEmail: email,
 				attendeeName: name,
-				attendeeStatus: attendeeStatuses[status as AttendeeStatus],
-				attendeeRelationship: relationships.attendee,
+				attendeeStatus: attendeeStatuses[status],
+				attendeeRelationship: relationships[relationship],
 				attendeeType: requiredAttendee,
 			});
 
-		if (rowId) return;
-		for (const { minutes, method } of this.keptReminders.get(eventId) ?? []) addDetail(this.uris.reminders, { minutes, method });
+		if (organizer) addPerson(organizer, 'organizer');
+		if (answer) addPerson({ email: this.email, name: null, status: answer }, organizer ? 'attendee' : 'organizer');
+		for (const attendee of attendees) addPerson(attendee, 'attendee');
+
+		for (const minutes of reminders) addDetail(this.uris.reminders, { minutes: String(minutes), method: reminderMethods.alert });
 	}
 }

@@ -6,6 +6,9 @@
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+	<uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+	<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 	<uses-permission android:name="android.permission.READ_CALENDAR" />
 	<uses-permission android:name="android.permission.WRITE_CALENDAR" />
 	<uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
@@ -97,6 +100,15 @@
 			android:permission="app.axium.permission.NOTIFY">
 			<intent-filter>
 				<action android:name="app.axium.NOTIFICATION" />
+			</intent-filter>
+		</receiver>
+
+		<receiver android:name="app.axium.ReminderReceiver" android:exported="false" />
+
+		<receiver android:name="app.axium.ReminderBootReceiver" android:exported="false">
+			<intent-filter>
+				<action android:name="android.intent.action.BOOT_COMPLETED" />
+				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 			</intent-filter>
 		</receiver>
 
