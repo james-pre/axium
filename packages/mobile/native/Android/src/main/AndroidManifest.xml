@@ -62,6 +62,12 @@
 				<action android:name="android.accounts.AccountAuthenticator" />
 			</intent-filter>
 			<meta-data android:name="android.accounts.AccountAuthenticator" android:resource="@xml/authenticator" />
+
+			<!-- Contacts apps only look for the schema in services with this action -->
+			<intent-filter>
+				<action android:name="android.content.SyncAdapter" />
+			</intent-filter>
+			<meta-data android:name="android.provider.CONTACTS_STRUCTURE" android:resource="@xml/contacts" />
 		</service>
 
 		<service

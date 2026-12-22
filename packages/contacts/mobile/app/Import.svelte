@@ -1,0 +1,138 @@
+<script lang="ts">
+	import type { SyncStore } from '@axium/client/sync';
+	import Icon from '@axium/mobile/components/Icon';
+	import Overlay from '@axium/mobile/components/Overlay';
+	import Picture from '@axium/mobile/components/Picture';
+	import ProgressBar from '@axium/mobile/components/ProgressBar';
+	import circleCheck from '@axium/mobile/icons/circle-check';
+	import circle from '@axium/mobile/icons/regular/circle';
+	import { attempt, errorMessage, toast } from '@axium/mobile/ui';
+	import { text } from '@james-pre/locales';
+	import { Template } from '@nativescript-community/svelte-native/components';
+	import { onDestroy } from 'svelte';
+	import { allowContacts } from './deviceSync.svelte';
+	import { importContact, phoneContacts, type PhoneContact } from './import';
+	import { store } from './store.svelte';
+
+	const { sync, userId, onclose, ...rest }: { sync: SyncStore; userId: string; onclose(): void; [key: string]: unknown } = $props();
+
+	let contacts = $state.raw<PhoneContact[] | null>(null),
+		selected = $state.raw(new Set<string>()),
+		error = $state<string | null>(null),
+		/** How many contacts have been handled, while importing */
+		progress = $state<number | null>(null),
+		failures = $state<string[]>([]),
+		closed = false;
+
+	const entries = $derived(contacts?.map(contact => ({ contact, isSelected: selected.has(contact.id) })) ?? []);
+
+	async function load(): Promise<void> {
+		await allowContacts();
+		contacts = phoneContacts(store.contacts);
+		selected = new Set(contacts.filter(contact => !contact.isKnown).map(contact => contact.id));
+	}
+
+	load().catch(thrown => (error = errorMessage(thrown)));
+	onDestroy(() => (closed = true));
+
+	function toggle(id: string): void {
+		if (progress !== null) return;
+		selected = selected.symmetricDifference(new Set([id]));
+	}
+
+	async function importSelected(): Promise<void> {
+		const wanted = contacts!.filter(contact => selected.has(contact.id));
+		const problems: string[] = [];
+		progress = 0;
+
+		for (const contact of wanted) {
+			if (closed) return;
+			try {
+				await importContact(sync, userId, contact);
+				selected = selected.difference(new Set([contact.id]));
+				contacts = contacts!.map(other => (other.id == contact.id ? { ...other, isKnown: true } : other));
+			} catch (thrown) {
+				problems.push(`${contact.name}: ${errorMessage(thrown)}`);
+			}
+			progress++;
+		}
+
+		progress = null;
+		toast(text('contacts.mobile.imported', { count: wanted.length - problems.length }));
+		if (!problems.length) return onclose();
+		failures = problems;
+	}
+</script>
+
+<Overlay title={text('contacts.mobile.import')} {onclose} {...rest}>
+	{#snippet actions()}
+		{#if contacts?.length && progress === null}
+			<button
+				class="import"
+				text={text('contacts.mobile.import_count', { count: selected.size })}
+				isEnabled={!!selected.size}
+				opacity={selected.size ? 1 : 0.5}
+				ontap={() => attempt(importSelected)}
+			/>
+		{/if}
+	{/snippet}
+
+	{#if error}
+		<label class="error list-message" text={error} textWrap verticalAlignment="top" />
+	{:else if !contacts}
+		<activityIndicator busy verticalAlignment="top" marginTop={32} />
+	{:else if !contacts.length}
+		<label class="subtle list-message" text={text('contacts.mobile.import_empty')} textWrap verticalAlignment="top" />
+	{:else}
+		<gridLayout rows="auto, *">
+			<stackLayout row="0" class="status">
+				{#if progress !== null}
+					<ProgressBar value={progress / (progress + selected.size || 1)} />
+				{/if}
+				{#each failures as failure}
+					<label class="error" text={failure} textWrap />
+				{/each}
+			</stackLayout>
+			<listView row="1" items={entries} onitemTap={event => toggle(entries[event.index].contact.id)} separatorColor="transparent">
+				<Template>
+					{#snippet children({ item })}
+						{const { contact, isSelected } = $derived(item as (typeof entries)[number])}
+						<gridLayout rows="auto" columns="auto, *, auto" class="row">
+							<Picture col="0" route={null} name={contact.name} size={42} marginRight={16} />
+							<stackLayout col="1" verticalAlignment="middle">
+								<label text={contact.name || text('contacts.mobile.unnamed')} />
+								<label
+									class="subtle"
+									text={text('contacts.mobile.already_known')}
+									visibility={contact.isKnown ? 'visible' : 'collapse'}
+								/>
+							</stackLayout>
+							<Icon
+								col="2"
+								icon={isSelected ? circleCheck : circle}
+								size={22}
+								class={isSelected ? 'accent' : 'subtle'}
+								verticalAlignment="middle"
+							/>
+						</gridLayout>
+					{/snippet}
+				</Template>
+			</listView>
+		</gridLayout>
+	{/if}
+</Overlay>
+
+<style>
+	.import {
+		padding: 8 16;
+		margin: 0 8;
+	}
+
+	.status {
+		padding: 0 20;
+	}
+
+	.row {
+		padding: 8 20;
+	}
+</style>
