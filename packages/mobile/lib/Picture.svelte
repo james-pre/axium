@@ -28,6 +28,8 @@
 		[key: string]: unknown;
 	} = $props();
 
+	const initial = $derived((/[^ -/:-@[-`{-~]/.exec(name)?.[0] ?? '?').toUpperCase());
+
 	let picture = $state.raw<ImageSource | null>(null);
 
 	/** Shows the cached picture right away, then the downloaded one, keeping the cached one when downloading fails */
@@ -51,7 +53,7 @@
 	<label
 		{...rest}
 		class="initial"
-		text={(name.replaceAll(/[^\p{L}\p{N}]/gu, '') || '?')[0].toUpperCase()}
+		text={initial}
 		width={size}
 		height={size}
 		borderRadius={size / 2}

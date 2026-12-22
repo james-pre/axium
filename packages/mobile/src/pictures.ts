@@ -3,7 +3,7 @@ import { text } from '@james-pre/locales';
 import { File, Http, ImageSource, knownFolders, path, type HttpResponse } from '@nativescript/core';
 
 export interface Photo {
-	data: Uint8Array;
+	data: Uint8Array<ArrayBuffer>;
 	type: string;
 }
 
@@ -67,7 +67,7 @@ async function send(method: 'POST' | 'DELETE', route: string, photo?: Photo): Pr
 			...authorization(),
 			...(photo && { 'Content-Type': photo.type, 'Content-Length': photo.data.byteLength.toString() }),
 		},
-		content: photo?.data,
+		content: photo?.data.buffer,
 	});
 
 	if (response.statusCode < 400) return;

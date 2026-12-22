@@ -3,7 +3,8 @@ import { Utils } from '@nativescript/core';
 import { activityResult } from './intents';
 import type { Photo } from './pictures';
 
-function read(uri: android.net.Uri): Photo {
+/** Reads a picture shared by another app. */
+export function readPhoto(uri: android.net.Uri): Photo {
 	const resolver = Utils.android.getApplicationContext().getContentResolver();
 	const stream = resolver.openInputStream(uri);
 	if (!stream) throw new Error(text('mobile.photo.unreadable'));
@@ -31,5 +32,5 @@ function pickerIntent(): android.content.Intent {
 /** Lets the user pick a photo with the system photo picker, resolving with `null` if they back out. */
 export async function pickPhoto(): Promise<Photo | null> {
 	const uri = (await activityResult(pickerIntent()))?.getData();
-	return uri ? read(uri) : null;
+	return uri ? readPhoto(uri) : null;
 }
