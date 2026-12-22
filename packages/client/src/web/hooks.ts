@@ -6,9 +6,13 @@ import { loadFeatures } from './features.js';
 import { loadLocale } from './locales.js';
 import * as push from './push.js';
 import * as pwa from './pwa.js';
+import { forgetSavedObjects } from './sync.js';
 
 export async function init() {
-	const session = await getCurrentSession().catch(() => null);
+	const session = await getCurrentSession().catch(e => {
+		if (e?.status == 401) void forgetSavedObjects();
+		return null;
+	});
 	await loadFeatures(session?.userId).catch(() => {});
 
 	if (feature('pwa')) void pwa.register().catch(e => console.debug('Failed to register service worker:', errorText(e)));

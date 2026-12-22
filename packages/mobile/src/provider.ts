@@ -15,7 +15,7 @@ export function query<T>(
 	read: (cursor: android.database.Cursor) => T,
 	order: string | null = null
 ): T[] {
-	const cursor = resolver().query(uri, columns, where!, parameters, order!);
+	const cursor = resolver().query(uri, columns, where, parameters, order);
 	if (!cursor) throw new Error(text('mobile.device_sync.unreadable'));
 	const results: T[] = [];
 	try {

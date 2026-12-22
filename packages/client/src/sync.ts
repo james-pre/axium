@@ -123,20 +123,23 @@ export function applyToState(state: SyncState, diff: SyncDiff): void {
 	if (diff.index > state.index) state.index = diff.index;
 }
 
+/** The changes since some sync state, or new state when there is none or the server is behind it */
+async function fetchChanges(state: SyncState | undefined, types?: string[]): Promise<SyncState | SyncDiff> {
+	if (!state) return await fetchAPI('GET', 'sync/init', { types });
+	const diff = await fetchAPI('GET', 'sync', { since: state.index, types });
+	return diff.index < state.index ? await fetchAPI('GET', 'sync/init', { types }) : diff;
+}
+
 /**
  * Brings some sync state up to date with the server, updating it in place.
  * Without state, or when the server is behind it, this starts over with every object.
  * @param types Only sync objects of these types
  */
 export async function pull(state?: SyncState, types?: string[]): Promise<SyncState> {
-	if (!state) return await fetchAPI('GET', 'sync/init', { types });
-
-	const diff = await fetchAPI('GET', 'sync', { since: state.index, types });
-
-	if (diff.index < state.index) return await fetchAPI('GET', 'sync/init', { types });
-
-	applyToState(state, diff);
-	return state;
+	const changes = await fetchChanges(state, types);
+	if ('objects' in changes) return changes;
+	applyToState(state!, changes);
+	return state!;
 }
 
 /** Whether some sync state has every change the server has. */
@@ -145,10 +148,25 @@ export async function isCurrent(state: SyncState): Promise<boolean> {
 	return index == state.index;
 }
 
+export const StoredSync = SyncState.extend({ types: z.string().array().optional() });
+
+/** Sync state along with the types it was synced with */
+export interface StoredSync extends z.infer<typeof StoredSync> {}
+
+/** What is different about some sync state since it was last stored */
+export interface SyncChanges {
+	/** Objects that were added or updated */
+	changed: SyncDiffObject[];
+	/** IDs of objects that no longer exist, which may include ones that were never stored */
+	removed: string[];
+}
+
 /** Where a {@link SyncStore} keeps its state between runs */
 export interface SyncStorage {
-	read(): string | null | undefined;
-	write(data: string): void;
+	/** Reads what was last written, which is checked before it is used */
+	read(): unknown;
+	/** @param changes What to update, or nothing when the whole state is new */
+	write(state: StoredSync, changes?: SyncChanges): void | Promise<void>;
 }
 
 export interface SyncStoreOptions {
@@ -158,8 +176,6 @@ export interface SyncStoreOptions {
 }
 
 export type SyncStatus = 'synced' | 'offline' | 'downloading' | 'uploading';
-
-const StoredSync = SyncState.extend({ types: z.string().array().optional() });
 
 function sameTypes(a?: string[], b?: string[]): boolean {
 	return a?.toSorted().join() === b?.toSorted().join();
@@ -171,7 +187,7 @@ function sameTypes(a?: string[], b?: string[]): boolean {
  */
 export class SyncStore {
 	protected state?: SyncState;
-	protected pulling?: Promise<SyncState>;
+	protected pulling?: Promise<unknown>;
 	/** Changes pushed by the server during a pull */
 	protected deferred: SyncDiff[] = [];
 	protected listeners = new Set<() => void>();
@@ -182,8 +198,11 @@ export class SyncStore {
 	protected statusListeners = new Set<(status: SyncStatus) => void>();
 	protected lastStatus?: SyncStatus;
 
+	/** Resolves once the saved objects are available, which is right away unless reading storage is asynchronous */
+	public readonly loaded: Promise<void>;
+
 	public constructor(public readonly options: SyncStoreOptions = {}) {
-		this.load();
+		this.loaded = this.load();
 	}
 
 	/** Whether there are objects, from storage or the server */
@@ -192,31 +211,38 @@ export class SyncStore {
 	}
 
 	/** Loads the state saved in storage, ignoring it if it was synced with different types. */
-	public load(): void {
-		const data = this.options.storage?.read();
-		if (!data) return;
-
+	protected async load(): Promise<void> {
 		try {
-			const { types, ...state } = StoredSync.parse(JSON.parse(data));
-			if (sameTypes(types, this.options.types)) this.state = state;
+			const reading = this.options.storage?.read();
+			const isAsync = reading instanceof Promise;
+			const stored = isAsync ? await reading : reading;
+			if (!stored) return;
+			const { types, ...state } = StoredSync.parse(stored);
+			if (!sameTypes(types, this.options.types)) return;
+			this.state = state;
+			if (isAsync) this.notify();
 		} catch (e) {
 			io.warn('Ignoring invalid stored sync state:', io.errorText(e));
 		}
 	}
 
-	protected save(): void {
-		if (!this.state || !this.options.storage) return;
+	protected async save(changes?: SyncChanges): Promise<void> {
+		if (!this.state) return;
 
 		try {
-			this.options.storage.write(JSON.stringify({ ...this.state, types: this.options.types }));
+			await this.options.storage?.write({ ...this.state, types: this.options.types }, changes);
 		} catch (e) {
 			io.error('Could not save sync state:', io.errorText(e));
 		}
 	}
 
-	protected changed(): void {
-		this.save();
+	/** @param changes What changed, or nothing when every object was replaced */
+	protected changed(changes?: SyncChanges): void {
+		void this.save(changes);
+		this.notify();
+	}
 
+	protected notify(): void {
 		for (const listener of this.listeners) {
 			try {
 				listener();
@@ -295,11 +321,19 @@ export class SyncStore {
 	/** Whether an object is of a type this store syncs, since servers without type filtering send every type */
 	protected wanted = (object: SyncDiffObject): boolean => !this.options.types || this.options.types.includes(object.$type);
 
-	/** Applies a pushed diff without notifying listeners, returning whether anything was applied. */
-	protected merge(diff: SyncDiff): boolean {
-		if (!this.state || diff.index <= this.state.index) return false;
-		applyToState(this.state, { ...diff, created: diff.created.filter(this.wanted), updated: diff.updated.filter(this.wanted) });
-		return true;
+	/** Applies a diff without notifying listeners, returning what changed. */
+	protected merge(diff: SyncDiff): SyncChanges {
+		const created = diff.created.filter(this.wanted);
+		const updated = diff.updated.filter(this.wanted);
+		applyToState(this.state!, { ...diff, created, updated });
+
+		const ids = new Set([...created, ...updated].map(object => object.id));
+		return { changed: ids.size ? this.state!.objects.filter(object => ids.has(object.id)) : [], removed: diff.deleted };
+	}
+
+	/** Whether a diff has changes that aren't in the state yet */
+	protected isNew(diff: SyncDiff): boolean {
+		return !!this.state && diff.index > this.state.index;
 	}
 
 	/** Applies changes pushed by the server. */
@@ -309,7 +343,7 @@ export class SyncStore {
 			return;
 		}
 
-		if (this.merge(diff)) this.changed();
+		if (this.isNew(diff)) this.changed(this.merge(diff));
 	}
 
 	/**
@@ -322,23 +356,23 @@ export class SyncStore {
 			if (!restart) return;
 		}
 
-		let changed = false;
-		this.pulling = pull(restart ? undefined : this.state, this.options.types);
+		const pulling = this.loaded.then(() => fetchChanges(restart ? undefined : this.state, this.options.types));
+		this.pulling = pulling;
 		this.statusChanged();
 
 		try {
-			const state = await this.pulling;
-			state.objects = state.objects.filter(this.wanted);
-			this.state = state;
+			const result = await pulling;
 			this.offline = false;
-			changed = true;
+			if ('objects' in result) {
+				this.state = { objects: result.objects.filter(this.wanted), index: result.index };
+				this.changed();
+			} else this.changed(this.merge(result));
 		} catch (e) {
 			this.offline = true;
 			throw e;
 		} finally {
 			this.pulling = undefined;
-			for (const diff of this.deferred.splice(0)) changed = this.merge(diff) || changed;
-			if (changed) this.changed();
+			for (const diff of this.deferred.splice(0)) if (this.isNew(diff)) this.changed(this.merge(diff));
 			this.statusChanged();
 		}
 	}
@@ -350,15 +384,13 @@ export class SyncStore {
 	public put<T extends ObjectType>(type: T, ...objects: SyncedObject<T>[]): void {
 		if (!this.state) return;
 		const updated = objects.map(object => ({ ...object, $type: type }));
-		applyDiff(this.state.objects, { created: [], updated, deleted: [], index: this.state.index });
-		this.changed();
+		this.changed(this.merge({ created: [], updated, deleted: [], index: this.state.index }));
 	}
 
 	/** Removes objects deleted through the API, like {@link put}. */
 	public remove(...ids: string[]): void {
 		if (!this.state) return;
-		applyDiff(this.state.objects, { created: [], updated: [], deleted: ids, index: this.state.index });
-		this.changed();
+		this.changed(this.merge({ created: [], updated: [], deleted: ids, index: this.state.index }));
 	}
 
 	/**

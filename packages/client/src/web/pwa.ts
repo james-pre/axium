@@ -154,7 +154,7 @@ export async function unregister(): Promise<void> {
 	registration = null;
 
 	for (const key of await caches.keys()) {
-		if (key.startsWith('axium@')) await caches.delete(key);
+		if (key.startsWith('axium')) await caches.delete(key);
 	}
 
 	change({ controlled: false, downloading: false, updateReady: false });

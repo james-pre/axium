@@ -12,6 +12,9 @@ declare const globalThis: ServiceWorkerGlobalScope;
 
 const cacheName = 'axium@' + version;
 
+/** Responses every page needs to start, kept to open the site offline */
+const savedName = 'axium-saved';
+
 const versionFile = resolve('_app/version.json'),
 	shell = resolve('_axium/shell');
 
@@ -58,13 +61,46 @@ async function maybeCached(request: Request): Promise<Response> {
 	return response;
 }
 
+const session = resolve('api/session');
+
+/** Whether the last response to a request is used when the server can't be reached */
+function isSaved({ method }: Request, pathname: string): boolean {
+	if (pathname == session) return method == 'POST';
+	if (method != 'GET') return false;
+	return (
+		pathname.startsWith(resolve('locales/')) ||
+		pathname == resolve('api/metadata') ||
+		pathname == resolve('api/features') ||
+		/^\/users\/[^/]+\/features$/.test(pathname.slice(resolve('api').length))
+	);
+}
+
+async function freshOrSaved(request: Request, pathname: string): Promise<Response> {
+	const cache = await caches.open(savedName);
+
+	let response: Response;
+	try {
+		response = await fetch(request);
+	} catch (e) {
+		const saved = await cache.match(pathname, { ignoreVary: true });
+		if (saved) return saved;
+		throw e;
+	}
+
+	if (response.ok) await cache.put(pathname, response.clone());
+	else if (pathname == session && response.status == 401) await caches.delete(savedName);
+	return response;
+}
+
 globalThis.addEventListener('fetch', event => {
 	const { request } = event;
 
-	if (request.method != 'GET') return;
-
 	const url = new URL(request.url);
 	if (url.origin != location.origin || url.pathname == versionFile) return;
+
+	if (isSaved(request, url.pathname)) return event.respondWith(freshOrSaved(request, url.pathname));
+
+	if (request.method != 'GET') return;
 
 	if (request.mode == 'navigate') {
 		const res = fetch(request).catch(async e => {
@@ -75,7 +111,7 @@ globalThis.addEventListener('fetch', event => {
 		return event.respondWith(res);
 	}
 
-	// @todo API responses, `/raw`.
+	// @todo other API responses, `/raw`.
 	if (!precache.has(url.pathname)) return;
 
 	event.respondWith(maybeCached(request));

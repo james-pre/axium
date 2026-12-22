@@ -16,8 +16,8 @@ export function fileStorage(name: string): FileStorage {
 	const filePath = path.join(knownFolders.documents().path, name + '.json');
 
 	return {
-		read: () => (File.exists(filePath) ? File.fromPath(filePath).readTextSync(rethrow) : null),
-		write: data => File.fromPath(filePath).writeTextSync(data, rethrow),
+		read: () => (File.exists(filePath) ? JSON.parse(File.fromPath(filePath).readTextSync(rethrow)) : null),
+		write: state => File.fromPath(filePath).writeTextSync(JSON.stringify(state), rethrow),
 		clear: () => File.exists(filePath) && File.fromPath(filePath).removeSync(rethrow),
 	};
 }
