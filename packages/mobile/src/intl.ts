@@ -274,6 +274,8 @@ class DateTimeFormat {
 	readonly #timeZone: string;
 	readonly #format: android.icu.text.DateFormat;
 
+	#rangeFormat: android.icu.text.DateIntervalFormat | null = null;
+
 	readonly #calendar: (typeof calendars)[number];
 
 	constructor(
@@ -327,8 +329,18 @@ class DateTimeFormat {
 		return parts;
 	}
 
-	formatRange(): never {
-		throw new UnsupportedIntlError('Intl.DateTimeFormat.prototype.formatRange');
+	formatRange(start: Date | number, end: Date | number): string {
+		const [first, last] = [toJavaDate(start), toJavaDate(end)];
+
+		if (!this.#rangeFormat) {
+			const pattern = (this.#format as android.icu.text.SimpleDateFormat).toPattern();
+			const { DateIntervalFormat, DateTimePatternGenerator } = android.icu.text;
+			const skeleton = DateTimePatternGenerator.getInstance(this.#locale).getSkeleton(pattern);
+			this.#rangeFormat = DateIntervalFormat.getInstance(skeleton, this.#locale);
+			this.#rangeFormat.setTimeZone(android.icu.util.TimeZone.getTimeZone(this.#timeZone));
+		}
+
+		return this.#rangeFormat.format(new android.icu.util.DateInterval(first.getTime(), last.getTime()));
 	}
 
 	resolvedOptions() {
@@ -443,6 +455,23 @@ class PluralRules {
 	}
 }
 
+class Locale {
+	readonly #locale: ULocale;
+
+	constructor(tag: string) {
+		this.#locale = ULocale.forLanguageTag(tag);
+	}
+
+	getWeekInfo(): { firstDay: number } {
+		const sundayFirst = android.icu.util.Calendar.getInstance(this.#locale).getFirstDayOfWeek();
+		return { firstDay: ((sundayFirst + 5) % 7) + 1 };
+	}
+
+	toString(): string {
+		return this.#locale.toLanguageTag();
+	}
+}
+
 function unsupportedConstructor(name: string) {
 	return class {
 		constructor() {
@@ -461,7 +490,7 @@ function installIntl(): void {
 		Collator: unsupportedConstructor('Collator'),
 		RelativeTimeFormat: unsupportedConstructor('RelativeTimeFormat'),
 		Segmenter: unsupportedConstructor('Segmenter'),
-		Locale: unsupportedConstructor('Locale'),
+		Locale,
 		supportedValuesOf,
 		getCanonicalLocales(): never {
 			throw new UnsupportedIntlError('Intl.getCanonicalLocales');
