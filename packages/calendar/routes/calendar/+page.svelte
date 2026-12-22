@@ -1,23 +1,14 @@
 <script lang="ts">
 	import { getEvents, toEventInit, type EventInitFormData, type EventInitProp } from '@axium/calendar/client';
-	import type { Calendar, Event, ZonedEvent } from '@axium/calendar/common';
-	import {
-		CalendarInit,
-		dateRangeFilter,
-		fromRRuleDate,
-		getCalPermissionsInfo,
-		startOfWeek,
-		toRRuleDate,
-		toZonedEvent,
-		weekDaysFor,
-	} from '@axium/calendar/common';
+	import { occurrencesOf } from '@axium/calendar/client/occurrences';
+	import type { Calendar, Event } from '@axium/calendar/common';
+	import { CalendarInit, dateRangeFilter, getCalPermissionsInfo, startOfWeek, toZonedEvent, weekDaysFor } from '@axium/calendar/common';
 	import * as Cal from '@axium/calendar/components';
 	import { fetchAPI, text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
 	import { AccessControlDialog, ColorPicker, Discovery, discovery, FormDialog, Icon, Popover } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
-	import { rrulestr } from 'rrule';
 	import { useSwipe } from 'svelte-gestures';
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as z from 'zod';
@@ -133,23 +124,7 @@
 	/** Each event shown this week with the event to edit for it, which is the first for recurrences */
 	const shownEvents = $derived.by(() => {
 		const range = { start: filter.start.toZonedDateTimeISO(timeZone), end: filter.end.toZonedDateTimeISO(timeZone) };
-		const shown: [initData: ZonedEvent, event: ZonedEvent][] = [];
-
-		for (const event of visibleEvents) {
-			if (!event.recurrence) {
-				shown.push([event, event]);
-				continue;
-			}
-
-			const rule = rrulestr('RRULE:' + event.recurrence, { dtstart: toRRuleDate(event.start) });
-			const length = event.start.until(event.end, { largestUnit: 'days' });
-			for (const date of rule.between(toRRuleDate(range.start.subtract(length)), toRRuleDate(range.end), true)) {
-				const start = fromRRuleDate(date, timeZone);
-				shown.push([event, { ...event, start, end: start.add(length) }]);
-			}
-		}
-
-		return shown;
+		return visibleEvents.flatMap(event => occurrencesOf(event, range.start, range.end));
 	});
 
 	/** Events overlapping `day`, split into all-day events and ones at a time of day */
@@ -157,11 +132,11 @@
 		const dayStart = day.toZonedDateTime(timeZone);
 		const dayEnd = day.add({ days: 1 }).toZonedDateTime(timeZone);
 		const overlapping = shownEvents.filter(
-			([, event]) =>
+			({ event }) =>
 				Temporal.ZonedDateTime.compare(event.start, dayEnd) < 0 &&
 				(Temporal.ZonedDateTime.compare(event.end, dayStart) > 0 || event.start.equals(dayStart))
 		);
-		return Object.groupBy(overlapping, ([, event]) => (event.isAllDay ? 'allDay' : 'timed'));
+		return Object.groupBy(overlapping, ({ event }) => (event.isAllDay ? 'allDay' : 'timed'));
 	}
 
 	const defaultCalColor = encodeColor(colorHashHex(user.name));
@@ -338,14 +313,14 @@
 							<span class={['day-number', day.equals(today) && 'today']}>{day.day}</span>
 						</span>
 						<div class="all-day-events">
-							{#each allDay as [initData, event]}
+							{#each allDay as { source: initData, event }}
 								<Cal.Event bind:eventEditId bind:eventEditCalId bind:eventInit {event} {initData} />
 							{/each}
 						</div>
 					</div>
 
 					<div class="day-content">
-						{#each timed as [initData, event]}
+						{#each timed as { source: initData, event }}
 							<Cal.Event bind:eventEditId bind:eventEditCalId bind:eventInit {event} {initData} {day} />
 						{/each}
 

@@ -122,7 +122,9 @@ export const EventData = z.object({
 	description: z.string().max(2000).nullish(),
 	color: Color.nullish(),
 	recurrence: z.string().max(1000).nullish(),
+	/** When occurrences that don't happen would start, from {@link occurrenceKey} */
 	recurrenceExcludes: z.string().max(100).array().max(100).nullish(),
+	/** The recurring event this one replaces an occurrence of */
 	recurrenceId: z.uuid().nullish(),
 });
 export interface EventData extends z.infer<typeof EventData> {}
@@ -150,12 +152,20 @@ export interface ZonedEvent extends Omit<Event, 'start' | 'end'> {
 	end: Temporal.ZonedDateTime;
 }
 
+/** Midnight in `timeZone` on the day an all-day event starts or ends, which may be stored as midnight in another time zone */
+function nearestMidnight(time: Temporal.ZonedDateTime): Temporal.ZonedDateTime {
+	return time.add({ hours: 12 }).startOfDay();
+}
+
 export function toZonedEvent(event: Event, timeZone: string): ZonedEvent {
-	return {
-		...event,
-		start: event.start.toTemporalInstant().toZonedDateTimeISO(timeZone),
-		end: event.end.toTemporalInstant().toZonedDateTimeISO(timeZone),
-	};
+	const start = event.start.toTemporalInstant().toZonedDateTimeISO(timeZone);
+	const end = event.end.toTemporalInstant().toZonedDateTimeISO(timeZone);
+	return event.isAllDay ? { ...event, start: nearestMidnight(start), end: nearestMidnight(end) } : { ...event, start, end };
+}
+
+/** Identifies an occurrence of a recurring event by its start, as an iCalendar date for all-day events and a date and time otherwise */
+export function occurrenceKey({ start, isAllDay }: Pick<ZonedEvent, 'start' | 'isAllDay'>): string {
+	return isAllDay ? toDate(start) : toDateTime(start.toInstant());
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -255,9 +265,14 @@ export function toDateTime(instant: Temporal.Instant): string {
 	return instant.toString({ smallestUnit: 'second' }).replaceAll('-', '').replaceAll(':', '');
 }
 
+/** An iCalendar date */
+export function toDate(date: Temporal.PlainDate | Temporal.ZonedDateTime): string {
+	return date.toString({ calendarName: 'never' }).slice(0, 10).replaceAll('-', '');
+}
+
 export type ByDay = 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU';
 
-const byDays: ByDay[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+export const byDays: ByDay[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 
 export function toByDay(date: { dayOfWeek: number }): ByDay {
 	return byDays[date.dayOfWeek - 1];
@@ -285,6 +300,10 @@ export function weekdays(firstDay: number): WeekdayInfo[] {
 	});
 }
 
+function escapeICS(value: string): string {
+	return value.replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll(/[,;]/g, '\\$&');
+}
+
 export function eventToICS(event: ZonedEvent): string {
 	const lines: string[] = [
 		'BEGIN:VCALENDAR',
@@ -294,13 +313,14 @@ export function eventToICS(event: ZonedEvent): string {
 		'BEGIN:VEVENT',
 		'UID:' + event.id,
 		'DTSTAMP:' + toDateTime(Temporal.Now.instant()),
-		'DTSTART:' + toDateTime(event.start.toInstant()),
-		'DTEND:' + toDateTime(event.end.toInstant()),
-		'SUMMARY:' + event.summary,
+		...(event.isAllDay
+			? ['DTSTART;VALUE=DATE:' + toDate(event.start), 'DTEND;VALUE=DATE:' + toDate(event.end)]
+			: ['DTSTART:' + toDateTime(event.start.toInstant()), 'DTEND:' + toDateTime(event.end.toInstant())]),
+		'SUMMARY:' + escapeICS(event.summary),
 	];
 
-	if (event.description) lines.push('DESCRIPTION:' + event.description);
-	if (event.location) lines.push('LOCATION:' + event.location);
+	if (event.description) lines.push('DESCRIPTION:' + escapeICS(event.description));
+	if (event.location) lines.push('LOCATION:' + escapeICS(event.location));
 
 	if (event.attendees) {
 		for (const attendee of event.attendees) {
@@ -314,6 +334,7 @@ export function eventToICS(event: ZonedEvent): string {
 	}
 
 	if (event.recurrence) lines.push('RRULE:' + event.recurrence);
+	if (event.recurrenceExcludes?.length) lines.push(`EXDATE${event.isAllDay ? ';VALUE=DATE' : ''}:` + event.recurrenceExcludes.join(','));
 
 	lines.push('END:VEVENT');
 	lines.push('END:VCALENDAR');

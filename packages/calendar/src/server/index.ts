@@ -36,7 +36,8 @@ addSyncObjectType('calendars', {
 
 addSyncObjectType('events', {
 	parse: withEncoded,
-	userId: eb => eb.selectFrom('calendars').select('userId').whereRef('id', '=', 'events.calId'),
+	access: user => eb => eb('calId', 'in', database.selectFrom('calendars').select('id').where(userHasAccess('calendars', user))),
+	queryAdditions: qb => qb.select(withAttendees),
 });
 
 addRoute({
@@ -274,20 +275,29 @@ addRoute({
 					.catch(withError('Failed to update calendar for dependent events'));
 			}
 
-			const attendeeInitMap = new Map(attendeesInit.map(a => [a.email, a]));
+			const emails = attendeesInit.map(attendee => attendee.email);
 
-			for (const attendee of event.attendees) {
-				const userInit = attendee.userId && attendeeInitMap.get(attendee.userId);
-				const init = attendeeInitMap.get(attendee.email);
+			await tx
+				.deleteFrom('attendees')
+				.where('eventId', '=', id)
+				.$if(!!emails.length, qb => qb.where('email', 'not in', emails))
+				.execute()
+				.catch(withError('Could not remove attendees'));
 
-				if (!userInit && !init) continue;
-
-				/**
-				 * @todo update attendees
-				 * Need to handle:
-				 * - Changing name
-				 */
+			if (attendeesInit.length) {
+				await tx
+					.insertInto('attendees')
+					.values(attendeesInit.map(({ email, userId, name }) => ({ email, userId, name, eventId: id })))
+					.onConflict(conflict =>
+						conflict
+							.columns(['eventId', 'email'])
+							.doUpdateSet(eb => ({ name: eb.ref('excluded.name'), userId: eb.ref('excluded.userId') }))
+					)
+					.execute()
+					.catch(withError('Could not update attendees'));
 			}
+
+			event.attendees = Attendee.array().parse(await tx.selectFrom('attendees').selectAll().where('eventId', '=', id).execute());
 
 			await tx.commit().execute();
 			return withEncoded(event);

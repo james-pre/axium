@@ -1,56 +1,29 @@
 <script lang="ts">
 	import type { EventInitProp } from '@axium/calendar/client';
-	import { longWeekDay, toByDay, weekDayOfMonth, withOrdinalSuffix } from '@axium/calendar/common';
+	import { presetKinds, presetText, recurrenceKind, recurrencePresets, type PresetKind } from '@axium/calendar/client/recurrence';
 	import { text } from '@axium/client';
-	import type { Entries } from 'utilium';
 	import RecurrenceDialog from './RecurrenceDialog.svelte';
 
 	let { eventInit = $bindable() }: { eventInit: EventInitProp } = $props();
 
-	const recurrences = $derived({
-		none: '',
-		daily: 'FREQ=DAILY',
-		weekly: `FREQ=WEEKLY;BYDAY=${toByDay(eventInit.start)}`,
-		monthly_by_day: `FREQ=MONTHLY;BYMONTHDAY=${eventInit.start.day}`,
-		monthly_by_weekday: `FREQ=MONTHLY;BYDAY=${Math.ceil(eventInit.start.day / 7) + toByDay(eventInit.start)}`,
-		yearly: `FREQ=YEARLY;BYMONTH=${eventInit.start.month};BYMONTHDAY=${eventInit.start.day}`,
-	});
-
-	const recurrenceKind = $derived(
-		!eventInit.recurrence
-			? 'none'
-			: (Object.entries(recurrences) as Entries<typeof recurrences>).find(([_, v]) => v === eventInit.recurrence)?.[0] || 'custom'
-	);
+	const kind = $derived(recurrenceKind(eventInit.recurrence, eventInit.start));
 
 	let dialog = $state<HTMLDialogElement>();
 </script>
 
 <select
-	value={recurrenceKind}
+	value={kind}
 	onchange={e => {
 		const { value } = e.currentTarget;
 		if (value === 'custom') {
-			e.currentTarget.value = recurrenceKind; // to prevent "Custom..." being shown when dialog cancelled
+			e.currentTarget.value = kind; // to prevent "Custom..." being shown when dialog cancelled
 			dialog?.showModal();
-		} else if (value in recurrences) eventInit.recurrence = recurrences[value as keyof typeof recurrences];
+		} else eventInit.recurrence = recurrencePresets(eventInit.start)[value as PresetKind];
 	}}
 >
-	<option value="none">{text('event_init.recurrence.none')}</option>
-	<option value="daily">{text('event_init.recurrence.daily')}</option>
-	<option value="weekly">
-		{text('event_init.recurrence.weekly', { day: longWeekDay(eventInit.start) })}
-	</option>
-	<option value="monthly_by_weekday">
-		{text('event_init.recurrence.monthly_on', { day: weekDayOfMonth(eventInit.start) })}
-	</option>
-	<option value="monthly_by_day">
-		{text('event_init.recurrence.monthly_on', { day: withOrdinalSuffix(eventInit.start.day) })}
-	</option>
-	<option value="yearly">
-		{text('event_init.recurrence.yearly', {
-			date: eventInit.start.toLocaleString(undefined, { month: 'long', day: 'numeric' }),
-		})}
-	</option>
+	{#each presetKinds as preset}
+		<option value={preset}>{presetText(preset, eventInit.start)}</option>
+	{/each}
 	<option value="custom">
 		{text('event_init.recurrence.custom')}
 	</option>

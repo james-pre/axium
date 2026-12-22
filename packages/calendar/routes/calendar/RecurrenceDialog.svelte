@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { firstDayOfWeek, toByDay, weekDayOfMonth, weekdays, withOrdinalSuffix } from '@axium/calendar/common';
+	import { firstDayOfWeek, weekDayOfMonth, weekdays, withOrdinalSuffix } from '@axium/calendar/common';
 	import type { EventInitProp } from '@axium/calendar/client';
+	import { buildRecurrence, type Frequency } from '@axium/calendar/client/recurrence';
 	import { text } from '@axium/client';
 	import { FormDialog } from '@axium/client/components';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -14,7 +15,7 @@
 	} = $props();
 
 	let interval = $state(1),
-		freq = $state<'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY'>('WEEKLY');
+		freq = $state<Frequency>('WEEKLY');
 
 	const weekdayInfo = weekdays(firstDayOfWeek());
 
@@ -30,34 +31,22 @@
 		endDate = $state(''),
 		endCount = $state(1);
 
-	function buildRRule(): string {
-		const parts: string[] = [`FREQ=${freq}`, `INTERVAL=${interval}`];
-
-		if (freq === 'WEEKLY') {
-			parts.push(
-				`BYDAY=${weekdayInfo
-					.filter(day => byWeekday.has(day.dayOfWeek))
-					.map(day => day.rrule)
-					.join(',')}`
-			);
-		} else if (freq === 'MONTHLY') {
-			if (monthlyMode === 'weekday') {
-				const nth = Math.ceil(eventInit.start.day / 7);
-				parts.push(`BYDAY=${nth}${toByDay(eventInit.start)}`);
-			} else {
-				parts.push(`BYMONTHDAY=${eventInit.start.day}`);
-			}
-		} else if (freq === 'YEARLY') {
-			parts.push(`BYMONTH=${eventInit.start.month};BYMONTHDAY=${eventInit.start.day}`);
-		}
-
-		if (endType === 'on' && endDate) {
-			parts.push(`UNTIL=${Temporal.PlainDate.from(endDate).toString({ calendarName: 'never' }).replaceAll('-', '')}T235959Z`);
-		} else if (endType === 'after') {
-			parts.push(`COUNT=${endCount}`);
-		}
-
-		return parts.join(';');
+	function chosenRecurrence(): string {
+		return buildRecurrence(
+			{
+				frequency: freq,
+				interval,
+				weekdays: [...byWeekday],
+				monthlyMode,
+				end:
+					endType == 'on' && endDate
+						? { type: 'on', date: Temporal.PlainDate.from(endDate) }
+						: endType == 'after'
+							? { type: 'after', count: endCount }
+							: { type: 'never' },
+			},
+			eventInit.start
+		);
 	}
 </script>
 
@@ -65,7 +54,7 @@
 	bind:dialog
 	id="recurrence-custom"
 	submitText={text('RecurrenceDialog.confirm')}
-	submit={() => (eventInit.recurrence = buildRRule())}
+	submit={() => (eventInit.recurrence = chosenRecurrence())}
 >
 	{#snippet header()}
 		<h3>{text('RecurrenceDialog.title')}</h3>
