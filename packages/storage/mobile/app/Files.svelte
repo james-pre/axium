@@ -19,7 +19,7 @@
 	import { text } from '@james-pre/locales';
 	import type { ScrollView } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
-	import { addMenu, itemActions, itemMenu } from './actions';
+	import { addMenu, itemMenu } from './actions';
 	import ItemList from './ItemList.svelte';
 	import Preview from './Preview.svelte';
 	import { emptyTrash, load, loadUsage, openStorage, parentsOf, store } from './store.svelte';
@@ -122,15 +122,6 @@
 		toast(text('page.files.trash_page.clear_success'));
 	}
 
-	function menu(): Promise<void> {
-		return showMenu(
-			{ header: folder?.name ?? text(`page.files.tab.${tab}`) },
-			...(folder ? itemActions(folder, account, () => trail.pop()) : []),
-			tab == 'trash' &&
-				!!trashed.length && { icon: trashCanXmark, text: text('page.files.trash_page.clear'), danger: true, action: clearTrash }
-		);
-	}
-
 	onDestroy(openStorage(account));
 	onDestroy(syncWhileOpen(sync));
 	onDestroy(
@@ -148,8 +139,12 @@
 
 <gridLayout rows="auto, auto, *, auto" class="Files">
 	<AppHeader row="0" title={text('app_name.files')} {account} {sync} {refresh}>
-		{#if folder || (tab == 'trash' && trashed.length)}
-			<gridLayout class="header-action" verticalAlignment="middle" ontap={() => attempt(menu)}>
+		{#if folder}
+			<gridLayout
+				class="header-action"
+				verticalAlignment="middle"
+				ontap={() => attempt(() => itemMenu(folder, account, () => trail.pop()))}
+			>
 				<Icon icon={ellipsis} size={20} />
 			</gridLayout>
 		{/if}
@@ -228,7 +223,9 @@
 		{/if}
 
 		{#if tab == 'files' || trail.length}
-			<FloatingButton icon={plus} ontap={() => addMenu(folder?.id ?? null)} />
+			<FloatingButton icon={plus} accessibilityLabel={text('storage.Add.text')} ontap={() => addMenu(folder?.id ?? null)} />
+		{:else if tab == 'trash' && trashed.length}
+			<FloatingButton icon={trashCanXmark} danger accessibilityLabel={text('page.files.trash_page.clear')} ontap={clearTrash} />
 		{/if}
 
 		{#if previewing}

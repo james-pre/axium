@@ -3,11 +3,29 @@
 	import { attempt } from '@axium/mobile/ui';
 	import Icon from './Icon.svelte';
 
-	const { icon, ontap, ...rest }: { icon: IconData; ontap(): unknown; [key: string]: unknown } = $props();
+	const {
+		icon,
+		danger = false,
+		ontap,
+		...rest
+	}: {
+		icon: IconData;
+		danger?: boolean;
+		ontap(): unknown;
+		[key: string]: unknown;
+	} = $props();
 </script>
 
-<gridLayout class="FloatingButton" horizontalAlignment="right" verticalAlignment="bottom" {...rest} ontap={() => attempt(ontap)}>
-	<Icon {icon} size={24} class="accent" horizontalAlignment="center" verticalAlignment="middle" />
+<gridLayout
+	class={danger ? 'FloatingButton danger' : 'FloatingButton'}
+	horizontalAlignment="right"
+	verticalAlignment="bottom"
+	accessible
+	accessibilityRole="button"
+	{...rest}
+	ontap={() => attempt(ontap)}
+>
+	<Icon {icon} size={24} class={danger ? 'danger' : 'accent'} horizontalAlignment="center" verticalAlignment="middle" />
 </gridLayout>
 
 <style>
@@ -19,5 +37,9 @@
 		background-color: var(--bg-alt);
 		border-width: 1;
 		border-color: var(--border-accent-color);
+	}
+
+	.FloatingButton.danger {
+		border-color: var(--border-error-color);
 	}
 </style>

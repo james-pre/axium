@@ -168,7 +168,7 @@ async function move(item: StorageItemMetadata): Promise<void> {
  * The actions the web app offers for an item.
  * @param onremove called once the item is moved to or out of the trash, or deleted
  */
-export function itemActions(item: StorageItemMetadata, account: AccountInfo, onremove?: () => void): MenuEntry[] {
+function itemActions(item: StorageItemMetadata, account: AccountInfo, onremove?: () => void): MenuEntry[] {
 	if (item.trashedAt)
 		return [
 			{
