@@ -110,10 +110,9 @@ export class DeviceSync {
 
 		const stop = sync.onChange(() => {
 			clearTimeout(timeout);
-			timeout = setTimeout(
-				() => this.run(sync).catch(error => console.warn('Could not sync with the phone:', errorMessage(error))),
-				changeDelay
-			);
+			timeout = setTimeout(() => {
+				this.run(sync).catch(error => console.warn('Could not sync with the phone:', errorMessage(error)));
+			}, changeDelay);
 		});
 
 		this.refresh();
