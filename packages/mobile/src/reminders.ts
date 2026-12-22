@@ -1,6 +1,6 @@
 import type { SyncStore } from '@axium/client/sync';
 import type { PushNotification } from '@axium/core/notifications';
-import { ApplicationSettings, Utils } from '@nativescript/core';
+import { Application, ApplicationSettings, Utils } from '@nativescript/core';
 import type * as z from 'zod';
 import { currentAccount, type AccountInfo } from './account';
 import { connectInBackground } from './api';
@@ -129,12 +129,20 @@ export function scheduleReminders(reminders: Reminders): number {
 	return Object.keys(wanted).length;
 }
 
+let isAsking = false;
+
 /** Asks for permission to show reminders the first time there are any. */
 export async function askForNotifications(): Promise<void> {
-	const activity = Utils.android.getCurrentActivity();
-	if (!activity || ApplicationSettings.getBoolean(permissionAskedKey, false)) return;
-	ApplicationSettings.setBoolean(permissionAskedKey, true);
-	await requestNotificationPermission(activity);
+	const activity = Application.android.foregroundActivity;
+	if (!activity || isAsking || ApplicationSettings.getBoolean(permissionAskedKey, false)) return;
+
+	isAsking = true;
+	try {
+		await requestNotificationPermission(activity);
+		ApplicationSettings.setBoolean(permissionAskedKey, true);
+	} finally {
+		isAsking = false;
+	}
 }
 
 function timeout(): Promise<never> {
