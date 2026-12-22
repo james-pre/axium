@@ -51,9 +51,9 @@
 			</intent-filter>
 		</receiver>
 
-		<receiver android:name="app.axium.tasks.ReminderReceiver" android:exported="false" />
+		<receiver android:name="app.axium.ReminderReceiver" android:exported="false" />
 
-		<receiver android:name="app.axium.tasks.BootReceiver" android:exported="false">
+		<receiver android:name="app.axium.ReminderBootReceiver" android:exported="false">
 			<intent-filter>
 				<action android:name="android.intent.action.BOOT_COMPLETED" />
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />

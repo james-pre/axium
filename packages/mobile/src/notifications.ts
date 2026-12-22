@@ -84,12 +84,19 @@ function markShown(notification: PushNotification): boolean {
 	return false;
 }
 
+let isWanted: (notification: PushNotification) => boolean = () => true;
+
+/** Sets which notifications to show, which has to happen whenever the app starts. */
+export function filterNotifications(filter: typeof isWanted): void {
+	isWanted = filter;
+}
+
 /**
  * Shows a notification, unless one with the same tag and timestamp was already shown.
  * @param fallbackTag Tells notifications without a tag apart.
  */
 export function showNotification(notification: PushNotification, fallbackTag: string, intent: android.content.Intent): void {
-	if (markShown(notification)) return;
+	if (!isWanted(notification) || markShown(notification)) return;
 
 	createChannel();
 	const tag = notification.tag ?? fallbackTag;

@@ -26,7 +26,7 @@
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
-	import { askForNotifications, savedReminderContext, scheduleReminders } from './reminders';
+	import { savedPreferences, updateReminders } from './reminders';
 	import { exportTasks, rowKey, taskRows, type CompletedSubtasks } from './rows';
 	import {
 		addTask,
@@ -45,13 +45,12 @@
 
 	const { account }: { account: AccountInfo } = $props();
 
-	const saved = savedReminderContext(account.userId);
 	const sync = taskSync(account);
 
 	let loading = $state(false),
 		error = $state<string | null>(null),
 		expanded = $state(false),
-		tasksPreferences = $state.raw<TasksPreferences | null>(saved?.preferences ?? null),
+		tasksPreferences = $state.raw<TasksPreferences | null>(savedPreferences(account.userId)),
 		editing = $state<{ id: string; isNew: boolean; mirror: boolean } | null>(null);
 
 	const debug = $derived(!!account.preferences.debug);
@@ -86,9 +85,7 @@
 
 	$effect(() => {
 		if (!tasksPreferences) return;
-		const count = scheduleReminders(store.lists, { userId: account.userId, timeZone: homeTimeZone, preferences: tasksPreferences });
-		const activity = Utils.android.getCurrentActivity();
-		if (count && activity) void askForNotifications(activity);
+		updateReminders(store.lists, { userId: account.userId, timeZone: homeTimeZone, preferences: tasksPreferences });
 	});
 
 	onDestroy(openLists(account));
