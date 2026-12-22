@@ -1,5 +1,6 @@
 import { accountType } from '@axium/mobile/account';
 import { text } from '@james-pre/locales';
+import { Utils } from '@nativescript/core';
 import { extraKeys } from './requests';
 
 function signInIntent(
@@ -28,10 +29,10 @@ function accountResult(account: android.accounts.Account, token?: string): andro
 class Authenticator extends android.accounts.AbstractAccountAuthenticator {
 	declare context: android.content.Context;
 
-	constructor(context: android.content.Context) {
-		super(context);
+	constructor() {
+		super(Utils.android.getApplicationContext());
 		const authenticator = globalThis.__native(this);
-		authenticator.context = context;
+		authenticator.context = Utils.android.getApplicationContext();
 		return authenticator;
 	}
 
@@ -78,6 +79,6 @@ class Authenticator extends android.accounts.AbstractAccountAuthenticator {
 @JavaProxy('app.axium.AuthenticatorService')
 export class AuthenticatorService extends android.app.Service {
 	onBind(): android.os.IBinder {
-		return new Authenticator(this.getApplicationContext()).getIBinder();
+		return new Authenticator().getIBinder();
 	}
 }
