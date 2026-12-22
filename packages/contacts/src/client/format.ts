@@ -9,7 +9,8 @@ import type { Address, Contact, InitNoExternal, Phone, SigDateLike } from '../co
 export function name(contact: InitNoExternal): string {
 	if (contact.display) return contact.display;
 
-	return [contact.prefix, contact.givenName, contact.givenName2, contact.surname, contact.suffix].filter(v => v).join(' ');
+	const parts = [contact.prefix, contact.givenName, contact.givenName2, contact.surname, contact.suffix].filter(v => v);
+	return parts.join(' ') || contact.nickname || contact.company || '';
 }
 
 /** Get formatted primary email, if one exists */
@@ -32,7 +33,7 @@ export function phoneLink(phone: Phone): string {
  */
 export function phone(phone: Phone): string {
 	const str = phone.number.toString();
-	const number = `(${str.slice(0, 3)}) ${str.slice(3, 6)}-${str.slice(6, 10)}`;
+	const number = str.length == 10 ? `(${str.slice(0, 3)}) ${str.slice(3, 6)}-${str.slice(6)}` : str;
 	return phone.country ? `+${phone.country} ${number}` : number;
 }
 
@@ -69,7 +70,7 @@ export function birthDate(contact: Contact): string {
 }
 
 export function date(sig: SigDateLike): string {
-	const date = new Date(sig.year ?? 0, sig.month ? sig.month - 1 : 0, sig.day ?? undefined);
+	const date = new Date(sig.year ?? 2000, sig.month ? sig.month - 1 : 0, sig.day ?? undefined);
 	if (sig.year && sig.month && sig.day)
 		return date.toLocaleDateString(locales.current, { year: 'numeric', month: 'long', day: 'numeric' });
 	if (sig.year && sig.month) return date.toLocaleDateString(locales.current, { year: 'numeric', month: 'long' });
