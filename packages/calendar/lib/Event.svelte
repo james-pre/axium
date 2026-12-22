@@ -39,8 +39,8 @@
 
 <Popover {id} onclick={e => e.stopPropagation()}>
 	{#snippet toggle()}
-		{const start = day ? minuteOfDay(event.start, day) : 0,
-			end = day ? minuteOfDay(event.end, day) : 0}
+		{const start = $derived(day ? minuteOfDay(event.start, day) : 0)}
+		{const end = $derived(day ? minuteOfDay(event.end, day) : 0)}
 		<div
 			class={['Event', !day && 'all-day']}
 			style:top={day && `${start / 14.4}%`}

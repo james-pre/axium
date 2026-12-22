@@ -305,7 +305,7 @@
 		</div>
 		<div class="cal-content week">
 			{#each weekDays as day (day.toString())}
-				{const { allDay = [], timed = [] } = eventsOn(day)}
+				{const { allDay = [], timed = [] } = $derived(eventsOn(day))}
 				<div class="day">
 					<div class="day-header">
 						<span class="day-label">
