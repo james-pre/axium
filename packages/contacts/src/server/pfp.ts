@@ -67,6 +67,8 @@ addRoute({
 			.executeTakeFirstOrThrow()
 			.catch(withError('Failed to upload contact picture', 500));
 
+		await database.updateTable('contacts').set({ updatedAt: new Date() }).where('id', '=', id).execute();
+
 		return new Response(null, { status: isInsert ? 201 : 200 });
 	},
 	async DELETE(request, { id }) {
@@ -86,6 +88,8 @@ addRoute({
 			.catch(withError('Failed to delete contact picture', 500));
 
 		if (!result?.numDeletedRows) error(404, 'Contact picture not found');
+
+		await database.updateTable('contacts').set({ updatedAt: new Date() }).where('id', '=', id).execute();
 
 		return new Response(null, { status: 204 });
 	},

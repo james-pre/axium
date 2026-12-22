@@ -28,7 +28,18 @@ export function contactsFields(eb: ExpressionBuilder<DB, 'contacts'>) {
 			.as(field);
 	}
 
-	return [select('addresses'), select('emails'), select('phones'), select('dates'), select('relationships'), select('custom')] as const;
+	return [
+		select('addresses'),
+		select('emails'),
+		select('phones'),
+		select('dates'),
+		select('relationships'),
+		select('custom'),
+		eb
+			.exists(eb.selectFrom('contact_pictures').select('contactId').whereRef('contactId', '=', 'contacts.id'))
+			.$castTo<boolean>()
+			.as('hasPicture'),
+	] as const;
 }
 
 addSyncObjectType('contacts', {

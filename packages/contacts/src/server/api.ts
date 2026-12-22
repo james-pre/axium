@@ -83,7 +83,7 @@ addRoute({
 		const tx = await database.startTransaction().execute();
 
 		try {
-			const contact = await database
+			const contact = await tx
 				.updateTable('contacts')
 				.set({ ...contactInit, updatedAt: new Date() })
 				.where('id', '=', id)

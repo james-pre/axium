@@ -103,6 +103,8 @@ export const Contact = Init.extend({
 	userId: z.uuid(),
 	createdAt: z.coerce.date(),
 	updatedAt: z.coerce.date(),
+	/** Missing when the server did not check */
+	hasPicture: z.boolean().optional(),
 });
 export interface Contact extends z.infer<typeof Contact> {}
 

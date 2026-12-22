@@ -131,6 +131,20 @@
 					}
 				}
 			}
+		},
+		{
+			"delta": true,
+			"alter_tables": {
+				"contact_addresses": {
+					"drop_constraints": ["PK_contact_addresses"]
+				},
+				"contact_phones": {
+					"drop_constraints": ["PK_contact_phones"],
+					"alter_columns": {
+						"country": { "ops": ["drop_required"] }
+					}
+				}
+			}
 		}
 	],
 	"wipe": [
