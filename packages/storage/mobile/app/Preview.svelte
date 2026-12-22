@@ -2,11 +2,12 @@
 	import { prefix } from '@axium/client/requests';
 	import type { AccountInfo } from '@axium/mobile/account';
 	import Icon from '@axium/mobile/components/Icon';
+	import IconButton from '@axium/mobile/components/IconButton';
+	import Overlay from '@axium/mobile/components/Overlay';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import Video from '@axium/mobile/components/Video';
 	import { openFile } from '@axium/mobile/files';
 	import { iconForMime } from '@axium/mobile/icons';
-	import arrowLeft from '@axium/mobile/icons/arrow-left';
 	import arrowUpRight from '@axium/mobile/icons/arrow-up-right-from-square';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import { attempt, errorMessage } from '@axium/mobile/ui';
@@ -64,69 +65,41 @@
 			.catch(thrown => (error = errorMessage(thrown)));
 </script>
 
-<gridLayout rows="auto, *" class="Preview" {...rest}>
-	<gridLayout row="0" columns="auto, *, auto, auto" class="bar">
-		<gridLayout col="0" class="action" ontap={onclose}>
-			<Icon icon={arrowLeft} size={20} />
-		</gridLayout>
-		<label col="1" class="name" text={item.name} verticalAlignment="middle" />
-		<gridLayout col="2" class="action" ontap={() => !opening && attempt(open)}>
-			{#if opening}
-				<ProgressRing size={20} />
-			{:else}
-				<Icon icon={arrowUpRight} size={18} />
-			{/if}
-		</gridLayout>
-		<gridLayout col="3" class="action" ontap={() => attempt(() => itemMenu(item, account, onclose))}>
-			<Icon icon={ellipsis} size={20} />
-		</gridLayout>
-	</gridLayout>
+<Overlay title={item.name} {onclose} {...rest}>
+	{#snippet actions()}
+		{#if opening}
+			<ProgressRing size={20} margin="10 12" verticalAlignment="middle" />
+		{:else}
+			<IconButton icon={arrowUpRight} label={text('storage.Preview.open_with')} size={18} ontap={open} />
+		{/if}
+		<IconButton icon={ellipsis} label={text('mobile.more')} ontap={() => itemMenu(item, account, onclose)} />
+	{/snippet}
 
 	{#if error}
-		<label row="1" class="error list-message" text={text('storage.Preview.error_loading')} textWrap verticalAlignment="top" />
+		<label class="error list-message" text={text('storage.Preview.error_loading')} textWrap verticalAlignment="top" />
 	{:else if kind == 'video'}
-		<Video row="1" src={new URL(item.dataURL, prefix).href} onerror={() => (error = text('storage.Preview.error_loading'))} />
+		<Video src={new URL(item.dataURL, prefix).href} onerror={() => (error = text('storage.Preview.error_loading'))} />
 	{:else if kind && !path}
-		<stackLayout row="1" verticalAlignment="middle">
+		<stackLayout verticalAlignment="middle">
 			<ProgressRing size={40} horizontalAlignment="center" marginBottom={12} />
 			<label class="subtle" text={text('storage.Preview.loading')} horizontalAlignment="center" />
 		</stackLayout>
 	{:else if kind == 'image' && path}
-		<placeholder row="1" class="content" oncreatingView={event => create(event, imageView)} />
+		<placeholder class="content" oncreatingView={event => create(event, imageView)} />
 	{:else if kind == 'pdf' && path}
-		<placeholder
-			row="1"
-			oncreatingView={event => create(event, (context, path) => (pdf = new app.axium.files.PdfView(context, path)))}
-		/>
+		<placeholder oncreatingView={event => create(event, (context, path) => (pdf = new app.axium.files.PdfView(context, path)))} />
 	{:else if kind == 'text' && path}
-		<textView row="1" class="plain content text" text={File.fromPath(path).readTextSync()} editable={false} />
+		<textView class="plain content text" text={File.fromPath(path).readTextSync()} editable={false} />
 	{:else}
-		<stackLayout row="1" class="unavailable" verticalAlignment="middle">
+		<stackLayout class="unavailable" verticalAlignment="middle">
 			<Icon icon={iconForMime(item.type)} size={48} horizontalAlignment="center" />
 			<label class="subtle" text={text('storage.Preview.preview_unavailable')} horizontalAlignment="center" />
 			<button text={text('storage.Preview.open_with')} horizontalAlignment="center" ontap={() => !opening && attempt(open)} />
 		</stackLayout>
 	{/if}
-</gridLayout>
+</Overlay>
 
 <style>
-	.Preview {
-		background-color: var(--bg-normal);
-	}
-
-	.bar {
-		padding: 4 8;
-	}
-
-	.action {
-		padding: 10 12;
-	}
-
-	.name {
-		font-size: 18;
-		color: var(--fg-strong);
-	}
-
 	.content {
 		margin: 8 16 16 16;
 	}

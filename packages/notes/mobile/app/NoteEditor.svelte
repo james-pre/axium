@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { AccountInfo } from '@axium/mobile/account';
-	import Icon from '@axium/mobile/components/Icon';
-	import arrowLeft from '@axium/mobile/icons/arrow-left';
+	import IconButton from '@axium/mobile/components/IconButton';
+	import Overlay from '@axium/mobile/components/Overlay';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import { attempt, focusField, onBack } from '@axium/mobile/ui';
 	import type { Note } from '@axium/notes/common';
@@ -67,17 +67,12 @@
 	});
 </script>
 
-<gridLayout rows="auto, *" class="NoteEditor" {...rest}>
-	<gridLayout row="0" columns="auto, *, auto" class="bar">
-		<gridLayout col="0" class="action" ontap={() => void close()}>
-			<Icon icon={arrowLeft} size={20} />
-		</gridLayout>
-		<gridLayout col="2" class="action" ontap={() => attempt(() => noteMenu(note, account))}>
-			<Icon icon={ellipsis} size={20} />
-		</gridLayout>
-	</gridLayout>
+<Overlay onclose={close} {...rest}>
+	{#snippet actions()}
+		<IconButton icon={ellipsis} label={text('mobile.more')} ontap={() => noteMenu(note, account)} />
+	{/snippet}
 
-	<gridLayout row="1" rows="auto, *" class="body">
+	<gridLayout rows="auto, *">
 		<textField
 			row="0"
 			class="plain title"
@@ -87,21 +82,9 @@
 		/>
 		<textView row="1" class="plain content" bind:text={content} hint={text('notes.content_placeholder')} />
 	</gridLayout>
-</gridLayout>
+</Overlay>
 
 <style>
-	.NoteEditor {
-		background-color: var(--bg-normal);
-	}
-
-	.bar {
-		padding: 4 8;
-	}
-
-	.action {
-		padding: 10 12;
-	}
-
 	.title {
 		font-size: 20;
 		font-weight: bold;

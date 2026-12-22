@@ -58,6 +58,8 @@
 			"play": "Play",
 			"pause": "Pause"
 		},
+		"back": "Back",
+		"more": "More",
 		"copied": "Copied",
 		"forms": {
 			"copy": "Copy",
