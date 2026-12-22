@@ -21,6 +21,7 @@
 		"../types/globals.d.ts",
 		"../types/material.d.ts",
 		"../types/modules.d.ts",
-		"../types/svelte-native.d.ts"
+		"../types/svelte-native.d.ts",
+		"../types/sync.d.ts"
 	]
 }

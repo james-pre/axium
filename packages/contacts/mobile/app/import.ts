@@ -2,8 +2,9 @@ import type { SyncStore } from '@axium/client/sync';
 import { format } from '@axium/contacts/client';
 import type { Contact } from '@axium/contacts/common';
 import { accountType } from '@axium/mobile/account';
+import { query } from '@axium/mobile/provider';
 import { readPhoto } from '@axium/mobile/photo';
-import { query, readRows } from './device';
+import { readRows } from './device';
 import { contactFrom } from './rows';
 import { saveContact, savePicture } from './store.svelte';
 

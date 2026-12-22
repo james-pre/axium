@@ -1,16 +1,18 @@
 import type { SyncStore } from '@axium/client/sync';
 import { format } from '@axium/contacts/client';
 import { Contact, Init } from '@axium/contacts/common';
+import type { DeviceCopy } from '@axium/mobile/deviceSync.svelte';
+import { asSyncAdapter, contentValues, query, resolver } from '@axium/mobile/provider';
 import { errorMessage } from '@axium/mobile/ui';
 import type { Photo } from '@axium/mobile/pictures';
 import { downloadPicture, isPictureCurrent, picturePath, userPicture } from '@axium/mobile/pictures';
 import { readPhoto } from '@axium/mobile/photo';
 import { text } from '@james-pre/locales';
-import { File, Utils } from '@nativescript/core';
+import { File } from '@nativescript/core';
 import { columnCount, contactFrom, kinds, mergeRows, photoKind, rowsOf, type Row } from './rows';
 import { contactPicture, deleteContact, saveContact, savePicture } from './store.svelte';
 
-const { RawContacts, Data, Settings, CALLER_IS_SYNCADAPTER } = android.provider.ContactsContract;
+const { RawContacts, Data, Settings } = android.provider.ContactsContract;
 const { ContentProviderOperation } = android.content;
 
 /** Changing this writes every contact to the device again */
@@ -21,30 +23,6 @@ const batchSize = 200;
 
 /** Pictures are shrunk to this many pixels, since Android limits how much can be sent at once */
 const pictureSize = 512;
-
-export function resolver(): android.content.ContentResolver {
-	return Utils.android.getApplicationContext().getContentResolver();
-}
-
-/** Runs `read` for each row of a query. */
-export function query<T>(
-	uri: android.net.Uri,
-	columns: string[],
-	where: string | null,
-	parameters: string[],
-	read: (cursor: android.database.Cursor) => T,
-	order: string | null = null
-): T[] {
-	const cursor = resolver().query(uri, columns, where!, parameters, order!);
-	if (!cursor) throw new Error(text('contacts.mobile.unreadable'));
-	const results: T[] = [];
-	try {
-		while (cursor.moveToNext()) results.push(read(cursor));
-	} finally {
-		cursor.close();
-	}
-	return results;
-}
 
 const dataColumns = ['mimetype', 'is_primary', ...Array.from({ length: columnCount }, (_, i) => `data${i + 1}`)];
 
@@ -98,7 +76,7 @@ const { SYNC1, SYNC2, SYNC3, SYNC4 } = {
 class InvalidContactError extends Error {}
 
 /** Copies contacts between a sync store and the account's contacts on the device. */
-export class DeviceContacts {
+export class DeviceContacts implements DeviceCopy {
 	private readonly uris: Record<'contacts' | 'data' | 'settings', android.net.Uri>;
 
 	constructor(
@@ -106,17 +84,10 @@ export class DeviceContacts {
 		private readonly userId: string,
 		private readonly sync: SyncStore
 	) {
-		const asSyncAdapter = (uri: android.net.Uri) =>
-			uri
-				.buildUpon()
-				.appendQueryParameter(CALLER_IS_SYNCADAPTER, 'true')
-				.appendQueryParameter('account_name', account.name)
-				.appendQueryParameter('account_type', account.type)
-				.build();
 		this.uris = {
-			contacts: asSyncAdapter(RawContacts.CONTENT_URI),
-			data: asSyncAdapter(Data.CONTENT_URI),
-			settings: asSyncAdapter(Settings.CONTENT_URI),
+			contacts: asSyncAdapter(RawContacts.CONTENT_URI, account),
+			data: asSyncAdapter(Data.CONTENT_URI, account),
+			settings: asSyncAdapter(Settings.CONTENT_URI, account),
 		};
 	}
 
@@ -134,10 +105,8 @@ export class DeviceContacts {
 	}
 
 	private updateEntry(rawId: string, changes: Record<string, string | null>, version?: number): boolean {
-		const values = new android.content.ContentValues();
-		for (const [column, value] of Object.entries(changes)) values.put(column, value!);
 		const where = version === undefined ? '_id = ?' : `_id = ? AND version = ${version}`;
-		return resolver().update(this.uris.contacts, values, where, [rawId]) > 0;
+		return resolver().update(this.uris.contacts, contentValues(changes), where, [rawId]) > 0;
 	}
 
 	private removeEntry(rawId: string): void {
@@ -159,13 +128,9 @@ export class DeviceContacts {
 	}
 
 	/** Shows the account's contacts in the device's contacts app, which hides contacts without a group by default. */
-	public show(): void {
-		const values = new android.content.ContentValues();
-		values.put('account_name', this.account.name);
-		values.put('account_type', this.account.type);
-		values.put('ungrouped_visible', '1');
-		values.put('should_sync', '1');
-		resolver().insert(this.uris.settings, values);
+	public prepare(): void {
+		const values = { account_name: this.account.name, account_type: this.account.type, ungrouped_visible: '1', should_sync: '1' };
+		resolver().insert(this.uris.settings, contentValues(values));
 	}
 
 	public removeAll(): void {

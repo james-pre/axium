@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { AccountInfo } from '@axium/mobile/account';
 	import AppHeader from '@axium/mobile/components/AppHeader';
+	import DeviceSyncOffer from '@axium/mobile/components/DeviceSyncOffer';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import gear from '@axium/mobile/icons/gear';
@@ -8,13 +9,12 @@
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import { attempt, errorMessage, onBack } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { Application, ApplicationSettings } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
 	import { contactMenu } from './actions';
 	import ContactEditor from './ContactEditor.svelte';
 	import ContactList from './ContactList.svelte';
 	import ContactView from './ContactView.svelte';
-	import { deviceSync, enableDeviceSync, refreshDeviceSync, syncDevice } from './deviceSync.svelte';
+	import { deviceSync } from './deviceSync.svelte';
 	import Import from './Import.svelte';
 	import { screens } from './screens.svelte';
 	import Settings from './Settings.svelte';
@@ -25,14 +25,8 @@
 
 	const sync = contactSync(account);
 
-	const offerDismissedKey = 'contacts.device_sync_offer_dismissed';
-
-	/** How long to wait for more changes before updating the phone's contacts, in milliseconds */
-	const deviceSyncDelay = 500;
-
 	let loading = $state(false),
-		error = $state<string | null>(null),
-		offerDismissed = $state(ApplicationSettings.getBoolean(offerDismissedKey, false));
+		error = $state<string | null>(null);
 
 	/** Brings the contacts up to date, keeping the saved ones when that fails, such as offline. */
 	async function load(): Promise<void> {
@@ -40,7 +34,7 @@
 		error = null;
 		try {
 			await sync.pull();
-			await syncDevice(sync);
+			await deviceSync.run(sync);
 		} catch (thrown) {
 			error = errorMessage(thrown);
 		} finally {
@@ -52,34 +46,15 @@
 		screens.pop();
 	}
 
-	function dismissOffer(): void {
-		offerDismissed = true;
-		ApplicationSettings.setBoolean(offerDismissedKey, true);
-	}
-
-	let timeout: ReturnType<typeof setTimeout> | undefined;
-
-	function syncDeviceSoon(): void {
-		clearTimeout(timeout);
-		timeout = setTimeout(
-			() => syncDevice(sync).catch(thrown => console.warn("Could not sync the phone's contacts:", errorMessage(thrown))),
-			deviceSyncDelay
-		);
-	}
-
 	/** Closes a contact that was deleted, such as on another device. */
 	$effect(() => {
 		const top = screens.at(-1);
 		if (top?.kind == 'contact' && store.ready && !store.contacts.some(contact => contact.id == top.id)) close();
 	});
 
-	refreshDeviceSync();
 	onDestroy(openContacts(account));
-	onDestroy(sync.onChange(syncDeviceSoon));
+	onDestroy(deviceSync.follow(sync));
 	onDestroy(syncWhileOpen(sync));
-	onDestroy(() => clearTimeout(timeout));
-	Application.on(Application.resumeEvent, refreshDeviceSync);
-	onDestroy(() => Application.off(Application.resumeEvent, refreshDeviceSync));
 	onDestroy(
 		onBack(() => {
 			// the editor handles this itself, asking about unsaved changes
@@ -97,15 +72,14 @@
 			<IconButton icon={gear} label={text('contacts.mobile.settings')} ontap={() => screens.push({ kind: 'settings' })} />
 		</AppHeader>
 
-		{#if store.ready && !deviceSync.enabled && !offerDismissed}
-			<stackLayout row="1" class="card">
-				<label class="offer-title" text={text('contacts.mobile.keep_on_phone')} textWrap />
-				<label class="subtle" text={text('contacts.mobile.keep_on_phone_hint')} textWrap />
-				<gridLayout rows="auto" columns="*, auto, auto" class="offer-actions">
-					<button col="1" class="secondary" text={text('contacts.mobile.not_now')} ontap={dismissOffer} />
-					<button col="2" text={text('contacts.mobile.turn_on')} ontap={() => attempt(() => enableDeviceSync(sync))} />
-				</gridLayout>
-			</stackLayout>
+		{#if store.ready}
+			<DeviceSyncOffer
+				row="1"
+				{deviceSync}
+				{sync}
+				title={text('contacts.mobile.keep_on_phone')}
+				hint={text('contacts.mobile.keep_on_phone_hint')}
+			/>
 		{/if}
 
 		{#if store.ready}
@@ -168,20 +142,3 @@
 		{/if}
 	{/each}
 </gridLayout>
-
-<style>
-	.offer-title {
-		font-weight: bold;
-		color: var(--fg-strong);
-		margin-bottom: 4;
-	}
-
-	.offer-actions {
-		margin-top: 12;
-	}
-
-	.offer-actions > Button {
-		margin-left: 8;
-		padding: 8 16;
-	}
-</style>

@@ -11,7 +11,7 @@
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
 	import { onDestroy } from 'svelte';
-	import { allowContacts } from './deviceSync.svelte';
+	import { deviceSync } from './deviceSync.svelte';
 	import { importContact, phoneContacts, type PhoneContact } from './import';
 	import { store } from './store.svelte';
 
@@ -31,7 +31,7 @@
 	);
 
 	async function load(): Promise<void> {
-		await allowContacts();
+		await deviceSync.allow();
 		contacts = phoneContacts(store.contacts);
 		selected = new Set(contacts.filter(contact => !contact.isKnown).map(contact => contact.id));
 	}

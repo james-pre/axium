@@ -1,4 +1,4 @@
-package app.axium.contacts;
+package app.axium.sync;
 
 import android.accounts.Account;
 import android.content.AbstractThreadedSyncAdapter;
@@ -12,8 +12,8 @@ import android.os.Looper;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-/** Runs the app's sync when Android asks for one, such as after a contact is edited in another app. */
-public final class ContactsSyncAdapter extends AbstractThreadedSyncAdapter {
+/** Runs the app's sync when Android asks for one, such as after something is edited in another app. */
+public final class SyncAdapter extends AbstractThreadedSyncAdapter {
 	/** Runs a sync on the main thread and completes it when it ends. */
 	public interface Listener {
 		void onSync(Completion completion);
@@ -39,7 +39,7 @@ public final class ContactsSyncAdapter extends AbstractThreadedSyncAdapter {
 		listener = value;
 	}
 
-	ContactsSyncAdapter(Context context) {
+	SyncAdapter(Context context) {
 		super(context, false);
 	}
 

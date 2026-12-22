@@ -3,6 +3,7 @@
 	import { format } from '@axium/contacts/client';
 	import { Init, type Address, type Contact, type Custom, type Email, type Phone, type SigDate } from '@axium/contacts/common';
 	import { countries } from '@axium/core';
+	import Field from '@axium/mobile/components/Field';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
@@ -28,7 +29,6 @@
 	import { onDestroy, type Snippet } from 'svelte';
 	import ContactPicker from './ContactPicker.svelte';
 	import DateFields from './DateFields.svelte';
-	import Field from './Field.svelte';
 	import LabelSelect from './LabelSelect.svelte';
 	import { deviceCountry, formatPhone, parsePhone } from './phoneNumbers';
 	import { saveContact, store } from './store.svelte';
@@ -176,8 +176,7 @@
 	}
 
 	async function close(): Promise<void> {
-		if (written() != untouched && !(await confirmAction(text('contacts.mobile.discard_edits'), text('contacts.mobile.discard'))))
-			return;
+		if (written() != untouched && !(await confirmAction(text('mobile.discard_edits'), text('mobile.discard')))) return;
 		onclose();
 	}
 

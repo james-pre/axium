@@ -1,7 +1,7 @@
 import type { Init } from '@axium/contacts/common';
 import { onIntent } from '@axium/mobile/intents';
 import { hasPermissions } from '@axium/mobile/permissions';
-import { query } from './device';
+import { query } from '@axium/mobile/provider';
 import { parsePhone } from './phoneNumbers';
 
 const { Intents } = android.provider.ContactsContract;

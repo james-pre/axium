@@ -11,6 +11,9 @@ dependencies {
 }
 
 android {
+	// Java shared by the apps
+	sourceSets.main.java.srcDir new File(buildscript.sourceFile.canonicalFile.parentFile, '../java')
+
 	defaultConfig {
 		versionName version
 		versionCode Math.max(1, major * 1000000 + minor * 1000 + patch)

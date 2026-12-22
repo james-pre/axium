@@ -1,9 +1,9 @@
-declare namespace app.axium.contacts {
-	class ContactsSyncAdapter {
-		static setListener(listener: ContactsSyncAdapter.Listener): void;
+declare namespace app.axium.sync {
+	class SyncAdapter {
+		static setListener(listener: SyncAdapter.Listener): void;
 	}
 
-	namespace ContactsSyncAdapter {
+	namespace SyncAdapter {
 		class Listener {
 			constructor(implementation: { onSync(completion: Completion): void });
 		}

@@ -81,6 +81,15 @@
 			"battery": "Allow Axium to run in the background",
 			"battery_hint": "Without this, Android may close the connection while your device is idle and notifications arrive late.",
 			"unifiedpush": "Gets notifications through Axium"
+		},
+		"discard": "Discard",
+		"discard_edits": "Discard your changes?",
+		"device_sync": {
+			"heading": "On this phone",
+			"not_now": "Not now",
+			"turn_on": "Turn on",
+			"issues": "Some changes made on this phone could not be saved to Axium:",
+			"unreadable": "Could not read this phone's data"
 		}
 	}
 }

@@ -68,7 +68,7 @@
 
 		<activity android:name="com.tns.ErrorReportActivity" />
 
-		<service android:name="app.axium.contacts.ContactsSyncService" android:exported="true">
+		<service android:name="app.axium.sync.SyncService" android:exported="true">
 			<intent-filter>
 				<action android:name="android.content.SyncAdapter" />
 			</intent-filter>
