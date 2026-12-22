@@ -1,5 +1,5 @@
 {
 	"extends": "@axium/mobile/tsconfig",
-	"include": ["app", "nativescript.config.ts"],
+	"include": ["app", "types", "nativescript.config.ts"],
 	"exclude": ["node_modules", "platforms"]
 }
