@@ -205,12 +205,11 @@
 								{/if}
 								<stackLayout col="1">
 									<label text={detail.text} class={detail.open ? 'link' : ''} textWrap />
-									{const caption = [
-										detail.label,
-										detail.isDefault && section.details.length > 1 && text('contact.default'),
-									]
-										.filter(Boolean)
-										.join(', ')}
+									{const caption = $derived(
+										[detail.label, detail.isDefault && section.details.length > 1 && text('contact.default')]
+											.filter(Boolean)
+											.join(', ')
+									)}
 									{#if caption}
 										<label class="subtle" text={caption} />
 									{/if}
