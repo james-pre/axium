@@ -54,6 +54,10 @@
 			"download_failed": "Could not download the file",
 			"saved": "Saved to Downloads"
 		},
+		"video": {
+			"play": "Play",
+			"pause": "Pause"
+		},
 		"copied": "Copied",
 		"forms": {
 			"copy": "Copy",
