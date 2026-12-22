@@ -84,3 +84,12 @@ declare namespace com.google.android.material.timepicker {
 		build(): MaterialTimePicker;
 	}
 }
+
+declare namespace com.google.android.material.materialswitch {
+	class MaterialSwitch extends android.widget.CompoundButton {
+		constructor(context: android.content.Context);
+		setThumbTintList(colors: android.content.res.ColorStateList): void;
+		setTrackTintList(colors: android.content.res.ColorStateList): void;
+		setTrackDecorationTintList(colors: android.content.res.ColorStateList): void;
+	}
+}

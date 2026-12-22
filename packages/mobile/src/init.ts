@@ -10,6 +10,7 @@ import en from '../locales/en.json' with { type: 'json' };
 import type {} from './.locale';
 import { listenForIntents } from './intents';
 import { loadAccount } from './account';
+import { MaterialSwitch } from './switch';
 
 locales.extend('en', en);
 
@@ -27,6 +28,7 @@ export default function init(root: Component, options: InitOptions = {}): void {
 
 	// native elements shared by Axium apps, such as `<pullToRefresh>`, for use in markup
 	registerNativeViewElement('pullToRefresh', () => PullToRefresh);
+	registerNativeViewElement('switch', () => MaterialSwitch, undefined, {}, { override: true });
 
 	listenForIntents();
 
