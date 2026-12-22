@@ -115,7 +115,7 @@
 					<!-- behind the events instead of around them, since taps on them would also reach this -->
 					<stackLayout ontap={event => create(event as TapGestureEventData, day)} />
 					{#each placed as { occurrence, start, end, column, columns: total } (occurrence.source.id + occurrence.event.start.epochMilliseconds)}
-						{const { event } = occurrence}
+						{const { event } = $derived(occurrence)}
 						{const color = $derived(eventColor(event))}
 						<gridLayout
 							class="event"

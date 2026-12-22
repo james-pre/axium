@@ -77,17 +77,25 @@ export function findEvent(id: string): ZonedEvent | undefined {
 	return events.find(event => event.id == id);
 }
 
+/** Rules out most events quickly, before working out when they happen exactly */
+function mayBeBetween(
+	{ start, end, recurrence }: ZonedEvent,
+	rangeStart: Temporal.ZonedDateTime,
+	rangeEnd: Temporal.ZonedDateTime
+): boolean {
+	return start.epochMilliseconds < rangeEnd.epochMilliseconds && (!!recurrence || end.epochMilliseconds >= rangeStart.epochMilliseconds);
+}
+
 /** Events in shown calendars from `start` up to but not including `end`, by when they start */
 export function occurrencesBetween(start: Temporal.PlainDate, end: Temporal.PlainDate): Occurrence[] {
 	const rangeStart = start.toZonedDateTime(store.timeZone);
 	const rangeEnd = end.toZonedDateTime(store.timeZone);
-
 	return events
-		.filter(event => !hiddenCalendars.has(event.calId))
+		.filter(event => !hiddenCalendars.has(event.calId) && mayBeBetween(event, rangeStart, rangeEnd))
 		.flatMap(event => occurrencesOf(event, rangeStart, rangeEnd))
 		.sort(
 			({ event: first }, { event: second }) =>
-				Temporal.ZonedDateTime.compare(first.start, second.start) || Temporal.ZonedDateTime.compare(second.end, first.end)
+				first.start.epochMilliseconds - second.start.epochMilliseconds || second.end.epochMilliseconds - first.end.epochMilliseconds
 		);
 }
 

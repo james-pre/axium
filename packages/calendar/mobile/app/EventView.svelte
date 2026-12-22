@@ -82,7 +82,7 @@
 			{@render detail(clock, formatEventSpan(event))}
 			{#if event.recurrence}{@render detail(repeat, recurrenceText(source))}{/if}
 			{#if event.location}
-				{const location = event.location}
+				{const location = $derived(event.location)}
 				{@render detail(locationDot, location, () => openMap(location), true)}
 			{/if}
 			{#if event.calendar}{@render detail(calendarIcon, event.calendar.name)}{/if}
