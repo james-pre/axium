@@ -1,7 +1,7 @@
-import { activityResult } from '@axium/mobile/intents';
-import type { Photo } from '@axium/mobile/pictures';
-import { Utils } from '@nativescript/core';
 import { text } from '@james-pre/locales';
+import { Utils } from '@nativescript/core';
+import { activityResult } from './intents';
+import type { Photo } from './pictures';
 
 function read(uri: android.net.Uri): Photo {
 	const resolver = Utils.android.getApplicationContext().getContentResolver();

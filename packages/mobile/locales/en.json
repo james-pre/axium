@@ -8,7 +8,6 @@
 			"open": "Open your Axium account",
 			"missing": "There is no Axium account on this device",
 			"picture": "Profile picture",
-			"picture_failed": "Could not update your profile picture",
 			"add_passkey": "Add a passkey",
 			"offline": "Couldn't reach the server. Tap to try again."
 		},
@@ -47,7 +46,8 @@
 			"sign_out": "Sign out"
 		},
 		"photo": {
-			"unreadable": "Could not read the photo"
+			"unreadable": "Could not read the photo",
+			"update_failed": "Could not update the picture"
 		},
 		"files": {
 			"unreadable": "Could not read the file",

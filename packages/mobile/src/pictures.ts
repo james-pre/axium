@@ -7,37 +7,45 @@ export interface Photo {
 	type: string;
 }
 
-function pictureURL(userId: string): string {
-	return new URL(`/raw/pfp/${userId}`, prefix).href;
+/** The route of a user's picture, for the functions below */
+export function userPicture(userId: string): string {
+	return '/raw/pfp/' + userId;
 }
 
 function authorization(): Record<string, string> {
 	return token ? { Authorization: 'Bearer ' + token } : {};
 }
 
-function cachePath(userId: string): string {
-	return path.join(knownFolders.documents().getFolder('pictures').path, userId);
+/** Where a picture is cached, whether or not it has been downloaded */
+export function picturePath(route: string): string {
+	return path.join(knownFolders.documents().getFolder('pictures').path, route.slice(route.lastIndexOf('/') + 1));
 }
 
-/** A user's picture as it was last downloaded, so it shows offline */
-export function cachedPicture(userId: string): ImageSource | null {
-	const file = cachePath(userId);
+/** Whether the cached picture is the one from `changed` */
+export function isPictureCurrent(route: string, changed: Date): boolean {
+	return new java.io.File(picturePath(route)).lastModified() == changed.getTime();
+}
+
+/** A picture as it was last downloaded, so it shows offline */
+export function cachedPicture(route: string): ImageSource | null {
+	const file = picturePath(route);
 	return File.exists(file) ? ImageSource.fromFileSync(file) : null;
 }
 
 /**
- * Downloads a user's picture and caches it.
- * Resolves with `null` when the user has no picture, or `undefined` when it could not be downloaded, such as offline.
+ * Downloads a picture and caches it.
+ * Resolves with `null` when there is no picture, or `undefined` when it could not be downloaded, such as offline.
+ * @param changed When the picture last changed, for `isPictureCurrent`
  */
-export async function downloadPicture(userId: string): Promise<ImageSource | null | undefined> {
+export async function downloadPicture(route: string, changed?: Date): Promise<ImageSource | null | undefined> {
 	let response: HttpResponse;
 	try {
-		response = await Http.request({ url: pictureURL(userId), method: 'GET', headers: authorization() });
+		response = await Http.request({ url: new URL(route, prefix).href, method: 'GET', headers: authorization() });
 	} catch {
 		return undefined;
 	}
 
-	const file = cachePath(userId);
+	const file = picturePath(route);
 
 	if (response.statusCode == 404) {
 		if (File.exists(file)) File.fromPath(file).removeSync();
@@ -47,12 +55,13 @@ export async function downloadPicture(userId: string): Promise<ImageSource | nul
 	if (response.statusCode >= 400 || !response.content) return undefined;
 
 	response.content.toFile(file);
+	if (changed) new java.io.File(file).setLastModified(changed.getTime());
 	return await response.content.toImage();
 }
 
-async function send(method: 'POST' | 'DELETE', userId: string, photo?: Photo): Promise<void> {
+async function send(method: 'POST' | 'DELETE', route: string, photo?: Photo): Promise<void> {
 	const response = await Http.request({
-		url: pictureURL(userId),
+		url: new URL(route, prefix).href,
 		method,
 		headers: {
 			...authorization(),
@@ -67,13 +76,13 @@ async function send(method: 'POST' | 'DELETE', userId: string, photo?: Photo): P
 	try {
 		message = response.content?.toJSON().message;
 	} catch {}
-	throw new Error(message ?? text('mobile.account.picture_failed'));
+	throw new Error(message ?? text('mobile.photo.update_failed'));
 }
 
-export async function uploadPicture(userId: string, photo: Photo): Promise<void> {
-	await send('POST', userId, photo);
+export async function uploadPicture(route: string, photo: Photo): Promise<void> {
+	await send('POST', route, photo);
 }
 
-export async function removePicture(userId: string): Promise<void> {
-	await send('DELETE', userId);
+export async function removePicture(route: string): Promise<void> {
+	await send('DELETE', route);
 }

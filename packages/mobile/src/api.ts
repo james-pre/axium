@@ -4,6 +4,7 @@ import { Utils } from '@nativescript/core';
 import {
 	accountInfo,
 	addAccount,
+	backgroundToken,
 	currentAccount,
 	hasAuthenticator,
 	invalidateToken,
@@ -46,5 +47,17 @@ export async function connect(): Promise<AccountInfo> {
 	invalidateToken(token);
 	setToken(await requestToken(activity(), account));
 
+	return info;
+}
+
+/** Sets up API requests without showing anything, resolving with `null` when that needs the user to sign in. */
+export async function connectInBackground(): Promise<AccountInfo | null> {
+	const account = currentAccount();
+	const token = account && (await backgroundToken(account));
+	if (!token) return null;
+
+	const info = accountInfo(account);
+	setPrefix(new URL('/api/', info.server).href);
+	setToken(token);
 	return info;
 }

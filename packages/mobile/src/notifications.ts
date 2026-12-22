@@ -1,7 +1,8 @@
 import type { PushNotification } from '@axium/core/notifications';
 import { text } from '@james-pre/locales';
-import { AndroidApplication, Application, ApplicationSettings, Utils } from '@nativescript/core';
+import { ApplicationSettings, Utils } from '@nativescript/core';
 import { accountInfo, currentAccount } from './account';
+import { requestPermissions } from './permissions';
 
 export const channelId = 'notifications';
 
@@ -111,23 +112,9 @@ export function showNotification(notification: PushNotification, fallbackTag: st
 }
 
 /** Asks for permission to show notifications, resolving with whether the app has it. */
-export function requestNotificationPermission(activity: android.app.Activity): Promise<boolean> {
-	const permission = android.Manifest.permission.POST_NOTIFICATIONS;
-	if (android.os.Build.VERSION.SDK_INT < 33) return Promise.resolve(true);
-	if (activity.checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) return Promise.resolve(true);
-
-	const { promise, resolve } = Promise.withResolvers<boolean>();
-	const code = 7101;
-
-	const listener = (event: any) => {
-		if (event.requestCode != code) return;
-		Application.android.off(AndroidApplication.activityRequestPermissionsEvent, listener);
-		resolve(event.grantResults.length > 0 && event.grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED);
-	};
-	Application.android.on(AndroidApplication.activityRequestPermissionsEvent, listener);
-
-	activity.requestPermissions([permission], code);
-	return promise;
+export async function requestNotificationPermission(activity: android.app.Activity): Promise<boolean> {
+	if (android.os.Build.VERSION.SDK_INT < 33) return true;
+	return await requestPermissions(activity, android.Manifest.permission.POST_NOTIFICATIONS);
 }
 
 /** Shows notifications the Axium app received for this app's plugin. Only apps signed like the Axium app can send them. */

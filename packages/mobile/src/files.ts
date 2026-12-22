@@ -1,6 +1,6 @@
 import { token } from '@axium/client/requests';
 import { text } from '@james-pre/locales';
-import { Http, knownFolders, path, Utils } from '@nativescript/core';
+import { File, Http, knownFolders, path, Utils } from '@nativescript/core';
 import { activityResult } from './intents';
 
 /** A file the user picked from the device */
@@ -74,6 +74,20 @@ export async function pickFiles(): Promise<PickedFile[]> {
 	return Array.from({ length: clips.getItemCount() }, (_, i) => pickedFile(clips.getItemAt(i).getUri()));
 }
 
+/** Where a file in the app's cache goes, for passing it to other apps */
+function cachePath(name: string): string {
+	return path.join(knownFolders.temp().getFolder('downloads').path, name.replaceAll('/', '_'));
+}
+
+/** Writes text to a file in the app's cache, returning its path. */
+export function writeCacheFile(name: string, content: string): string {
+	const filePath = cachePath(name);
+	File.fromPath(filePath).writeTextSync(content, error => {
+		throw error;
+	});
+	return filePath;
+}
+
 /** Downloads `url` with the account's session into the app's cache, resolving with the file's path. */
 export async function downloadFile(url: URL, name: string): Promise<string> {
 	const response = await Http.request({
@@ -83,7 +97,7 @@ export async function downloadFile(url: URL, name: string): Promise<string> {
 	});
 	if (response.statusCode >= 400) throw new Error(text('mobile.files.download_failed'));
 
-	const filePath = path.join(knownFolders.temp().getFolder('downloads').path, name);
+	const filePath = cachePath(name);
 	response.content!.toFile(filePath);
 	return filePath;
 }
@@ -124,11 +138,30 @@ export async function saveToDownloads(filePath: string, name: string, type: stri
 	return true;
 }
 
-/** Lets the user open a downloaded file in another app, which needs the app to have a `FileProvider` for its cache. */
+/** Where other apps can read a file in the app's cache, which needs the app to have a `FileProvider` for it */
+function sharedUri(filePath: string): android.net.Uri {
+	const context = Utils.android.getApplicationContext();
+	return androidx.core.content.FileProvider.getUriForFile(context, context.getPackageName() + '.files', new java.io.File(filePath));
+}
+
+/** Lets the user pick another app to receive `intent`, which can read the files in it. */
+function choose(intent: android.content.Intent): void {
+	const { Intent } = android.content;
+	intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+	Utils.android.getApplicationContext().startActivity(Intent.createChooser(intent, null!).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+}
+
+/** Lets the user open a downloaded file in another app. */
 export function openFile(filePath: string, type: string): void {
 	const { Intent } = android.content;
-	const context = Utils.android.getApplicationContext();
-	const uri = androidx.core.content.FileProvider.getUriForFile(context, context.getPackageName() + '.files', new java.io.File(filePath));
-	const viewer = new Intent(Intent.ACTION_VIEW).setDataAndType(uri, type).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-	context.startActivity(Intent.createChooser(viewer, null!).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+	choose(new Intent(Intent.ACTION_VIEW).setDataAndType(sharedUri(filePath), type));
+}
+
+/** Opens the system share sheet with a file. */
+export function shareFile(filePath: string, type: string): void {
+	const { Intent, ClipData } = android.content;
+	const uri = sharedUri(filePath);
+	const intent = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri);
+	intent.setClipData(ClipData.newRawUri(null!, uri));
+	choose(intent);
 }

@@ -1,5 +1,5 @@
-import { setPrefix, setToken } from '@axium/client/requests';
-import { accountInfo, backgroundToken, currentAccount, type AccountInfo } from '@axium/mobile/account';
+import { accountInfo, currentAccount } from '@axium/mobile/account';
+import { connectInBackground } from '@axium/mobile/api';
 import { launchIntent, requestNotificationPermission, showNotification } from '@axium/mobile/notifications';
 import { reminderNotification, reminderTag, reminderTime, TasksPreferences, type ReminderTask, type TaskList } from '@axium/tasks/common';
 import { ApplicationSettings, Utils } from '@nativescript/core';
@@ -137,13 +137,10 @@ function timeout(): Promise<never> {
 }
 
 /** Pulls the latest task lists from the server, returning `null` when they could not be pulled, such as offline. */
-async function pullLists(account: android.accounts.Account, info: AccountInfo): Promise<TaskList[] | null> {
+async function pullLists(): Promise<TaskList[] | null> {
 	try {
-		const token = await Promise.race([backgroundToken(account), timeout()]);
-		if (!token) return null;
-
-		setPrefix(new URL('/api/', info.server).href);
-		setToken(token);
+		const info = await Promise.race([connectInBackground(), timeout()]);
+		if (!info) return null;
 
 		const sync = taskSync(info);
 		await Promise.race([sync.pull(), timeout()]);
@@ -172,7 +169,7 @@ async function remind(taskId: string): Promise<void> {
 	if (!account) return;
 
 	const info = accountInfo(account);
-	const lists = await pullLists(account, info);
+	const lists = await pullLists();
 	const context = savedReminderContext(info.userId);
 	if (lists && context) scheduleReminders(lists, context);
 	if (lists && !isCurrent(reminder, lists)) return;

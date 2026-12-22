@@ -10,7 +10,8 @@
 	import trash from '@axium/mobile/icons/trash';
 	import upload from '@axium/mobile/icons/upload';
 	import type { IconData } from '@axium/mobile/icons';
-	import { removePicture, uploadPicture } from '@axium/mobile/pictures';
+	import { pickPhoto } from '@axium/mobile/photo';
+	import { removePicture, uploadPicture, userPicture } from '@axium/mobile/pictures';
 	import ZodForm from '@axium/mobile/components/ZodForm';
 	import { attempt, confirmAction, errorMessage, promptText, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -19,7 +20,6 @@
 	import Notifications from './Notifications.svelte';
 	import Passkeys from './Passkeys.svelte';
 	import { withElevation } from './passkey';
-	import { pickPhoto } from './photo';
 	import Recovery from './Recovery.svelte';
 	import { rememberedSession, rememberSession, removeAccount, signOut, syncAccount } from './session';
 	import Sessions from './Sessions.svelte';
@@ -104,13 +104,13 @@
 	async function uploadNewPicture(): Promise<void> {
 		const photo = await pickPhoto();
 		if (!photo) return;
-		await uploadPicture(user!.id, photo);
+		await uploadPicture(userPicture(user!.id), photo);
 		toast(text('page.account.pfp.toast_updated'));
 		pictureVersion++;
 	}
 
 	async function removeCurrentPicture(): Promise<void> {
-		await removePicture(user!.id);
+		await removePicture(userPicture(user!.id));
 		toast(text('page.account.pfp.toast_removed'));
 		pictureVersion++;
 	}
