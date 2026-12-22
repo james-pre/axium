@@ -1,1 +1,1 @@
-export * from '@axium/mobile/svelte.config';
+export { default } from '@axium/mobile/svelte.config';

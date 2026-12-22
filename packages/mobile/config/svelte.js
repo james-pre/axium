@@ -51,3 +51,5 @@ function bareAttributesPreprocess() {
 }
 
 export const preprocess = [svelteNativePreprocess(), bareAttributesPreprocess()];
+
+export default { compilerOptions, preprocess };
