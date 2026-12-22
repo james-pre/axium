@@ -2,6 +2,7 @@
 	import type { SyncStore } from '@axium/client/sync';
 	import { accountType, type AccountInfo } from '@axium/mobile/account';
 	import { openApp } from '@axium/mobile/intents';
+	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import type { Snippet } from 'svelte';
 	import SyncIndicator from './SyncIndicator.svelte';
@@ -12,6 +13,7 @@
 		account,
 		sync,
 		refresh,
+		ontitle,
 		children,
 		...rest
 	}: {
@@ -20,6 +22,8 @@
 		sync: SyncStore;
 		/** Runs when the sync status is tapped */
 		refresh?(): unknown;
+		/** Runs when the title is tapped */
+		ontitle?(): unknown;
 		/** Actions shown between the sync status and the user's picture */
 		children?: Snippet;
 		[key: string]: unknown;
@@ -27,7 +31,7 @@
 </script>
 
 <gridLayout rows="auto" columns="*, auto" class="AppHeader" {...rest}>
-	<label col="0" class="app-title" text={title} verticalAlignment="middle" />
+	<label col="0" class="app-title" text={title} verticalAlignment="middle" ontap={() => ontitle && attempt(ontitle)} />
 	<stackLayout col="1" orientation="horizontal">
 		<SyncIndicator store={sync} {refresh} verticalAlignment="middle" />
 		{@render children?.()}

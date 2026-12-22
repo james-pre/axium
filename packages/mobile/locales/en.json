@@ -90,6 +90,9 @@
 			"turn_on": "Turn on",
 			"issues": "Some changes made on this phone could not be saved to Axium:",
 			"unreadable": "Could not read this phone's data"
+		},
+		"color": {
+			"title": "Color"
 		}
 	}
 }
