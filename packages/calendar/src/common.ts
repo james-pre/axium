@@ -1,4 +1,6 @@
-import { $API, AccessControl, pickPermissions, type UserInternal } from '@axium/core';
+import { $API, AccessControl, appPreferences, pickPermissions, type UserInternal } from '@axium/core';
+import type {} from '@axium/core/apps';
+import * as locales from '@james-pre/locales';
 import type { WithRequired } from 'utilium';
 import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
@@ -67,15 +69,20 @@ export function weekDayOfMonth(date: Temporal.PlainDate | Temporal.ZonedDateTime
  * - For users, we want to use the userId as the "key"
  * - Need to check for uniqueness server-side
  */
+export const attendeeStatuses = ['needs-action', 'accepted', 'declined', 'tentative'] as const;
+export const AttendeeStatus = z.literal(attendeeStatuses);
+export type AttendeeStatus = z.infer<typeof AttendeeStatus>;
+
 export const AttendeeInit = z.object({
 	email: z.email(),
 	userId: z.uuid().nullish(),
 	name: z.string().nullish(),
+	/** Ignored for other users, who answer for themselves */
+	status: AttendeeStatus.optional(),
+	/** Whether the event is from this person. Events have at most one organizer. */
+	isOrganizer: z.boolean().optional(),
 });
 export interface AttendeeInit extends z.infer<typeof AttendeeInit> {}
-
-export const AttendeeStatus = z.literal(['needs-action', 'accepted', 'declined', 'tentative']);
-export type AttendeeStatus = z.infer<typeof AttendeeStatus>;
 
 export const Attendee = AttendeeInit.extend({
 	eventId: z.uuid(),
@@ -112,6 +119,25 @@ export function getSpanFilter(span: 'week' | 'month', at: Temporal.ZonedDateTime
 	}
 }
 
+/** Weeks and days only have a length relative to a date */
+const reference = Temporal.PlainDate.from('2024-01-01');
+
+export function totalMinutes(duration: Temporal.Duration): number {
+	return duration.total({ unit: 'minutes', relativeTo: reference });
+}
+
+const reminder = zt.duration({ relativeTo: reference }).max({ weeks: 4 });
+
+/** Reminders that aren't after an event starts */
+export const EarlyReminders = reminder.min({ minutes: 0 }).array().max(5);
+
+/**
+ * How long before an event starts to remind someone of it.
+ * All-day events start at midnight, so times on the day itself are negative.
+ */
+export const Reminders = reminder.min({ hours: -24 }).array().max(5);
+export type Reminders = z.infer<typeof Reminders>;
+
 export const EventData = z.object({
 	calId: z.uuid(),
 	summary: z.string().max(250),
@@ -119,13 +145,15 @@ export const EventData = z.object({
 	start: z.coerce.date(),
 	end: z.coerce.date(),
 	isAllDay: z.coerce.boolean(),
-	description: z.string().max(2000).nullish(),
+	description: z.string().max(10_000).nullish(),
 	color: Color.nullish(),
 	recurrence: z.string().max(1000).nullish(),
 	/** When occurrences that don't happen would start, from {@link occurrenceKey} */
 	recurrenceExcludes: z.string().max(100).array().max(100).nullish(),
 	/** The recurring event this one replaces an occurrence of */
 	recurrenceId: z.uuid().nullish(),
+	/** Only for the current user, or `null` to use their preferences */
+	reminders: Reminders.nullish(),
 });
 export interface EventData extends z.infer<typeof EventData> {}
 
@@ -191,6 +219,27 @@ export const CalendarInit = z.object({
 });
 export interface CalendarInit extends z.infer<typeof CalendarInit> {}
 
+export const CalendarPreferences = z
+	.object({
+		/** How long before events without reminders of their own to be reminded of them */
+		reminders: EarlyReminders.prefault(['PT15M']),
+		/** How long before the day of all-day events to be reminded of them, at `all_day_reminder_time` */
+		all_day_reminders: EarlyReminders.prefault([]),
+		all_day_reminder_time: zt.plainTime().prefault('09:00'),
+		/** Whether to be notified of invitations, changes to events the user is invited to, and answers to their invitations */
+		invitations: z.boolean().default(true),
+	})
+	.register(locales.zod, { prefix: 'calendar.preferences' });
+export interface CalendarPreferences extends z.infer<typeof CalendarPreferences> {}
+
+appPreferences.set('calendar', CalendarPreferences);
+
+declare module '@axium/core/apps' {
+	interface $AppPreferences {
+		calendar: typeof CalendarPreferences;
+	}
+}
+
 export const Calendar = CalendarInit.extend({
 	id: z.uuid(),
 	userId: z.uuid(),
@@ -249,6 +298,12 @@ const CalendarAPI = {
 		GET: Event,
 		PATCH: [EventInit, Event],
 		DELETE: Event,
+	},
+	'events/:id/answer': {
+		PUT: [z.object({ status: AttendeeStatus }), Event],
+	},
+	'events/:id/reminders': {
+		PUT: [z.object({ reminders: Reminders.nullable() }), Event],
 	},
 } as const;
 
@@ -324,17 +379,20 @@ export function eventToICS(event: ZonedEvent): string {
 
 	if (event.attendees) {
 		for (const attendee of event.attendees) {
-			let line = 'ATTENDEE';
-			if (attendee.status) line += ';PARTSTAT=' + attendee.status.toUpperCase();
-			if (attendee.name) line += ';CN=' + attendee.name;
-			if (attendee.role) line += ';ROLE=' + attendee.role;
-			line += ':mailto:' + attendee.email;
-			lines.push(line);
+			const name = attendee.name ? `;CN="${attendee.name.replaceAll('"', "'")}"` : '';
+			if (attendee.isOrganizer) lines.push(`ORGANIZER${name}:mailto:${attendee.email}`);
+			const role = attendee.role ? ';ROLE=' + attendee.role : '';
+			lines.push(`ATTENDEE;PARTSTAT=${attendee.status.toUpperCase()}${name}${role}:mailto:${attendee.email}`);
 		}
 	}
 
 	if (event.recurrence) lines.push('RRULE:' + event.recurrence);
 	if (event.recurrenceExcludes?.length) lines.push(`EXDATE${event.isAllDay ? ';VALUE=DATE' : ''}:` + event.recurrenceExcludes.join(','));
+
+	for (const reminder of event.reminders ?? []) {
+		const description = 'DESCRIPTION:' + escapeICS(event.summary);
+		lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', description, 'TRIGGER:' + reminder.negated().toString(), 'END:VALARM');
+	}
 
 	lines.push('END:VEVENT');
 	lines.push('END:VCALENDAR');

@@ -1,4 +1,4 @@
-import { rrulestr } from 'rrule';
+import { rrulestr } from './rrule.js';
 import { fromRRuleDate, occurrenceKey, toRRuleDate, type ZonedEvent } from '../common.js';
 
 /** One time an event happens */

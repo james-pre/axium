@@ -36,9 +36,16 @@ form {
 }
 
 div.event-times-container,
+div.reminders-container,
 div.attendees-container {
 	display: flex;
 	flex-direction: row;
+	gap: 0.5em;
+}
+
+div.attendee {
+	display: flex;
+	align-items: center;
 	gap: 0.5em;
 }
 
@@ -66,7 +73,7 @@ div.attendees {
 		}
 	}
 
-	:is(input, select, textarea):not(#recurrence-custom *) {
+	:is(input, select, textarea):not(#recurrence-custom *, .Reminders *) {
 		width: 100%;
 	}
 

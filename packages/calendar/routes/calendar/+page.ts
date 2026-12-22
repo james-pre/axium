@@ -21,5 +21,8 @@ export async function load({ parent, url }) {
 		throw prettifyError(e);
 	}
 
-	return { session, filter, firstDay };
+	const linkedTime = Number(url.searchParams.get('at'));
+	if (linkedTime) filter.start = Temporal.Instant.fromEpochMilliseconds(linkedTime);
+
+	return { session, filter, firstDay, linkedEvent: url.searchParams.get('event') };
 }

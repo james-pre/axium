@@ -1,7 +1,18 @@
 import { fetchAPI } from '@axium/client/requests';
 import { schemas, type SyncStore } from '@axium/client/sync';
+import { text } from '@james-pre/locales';
 import { omit, type WithRequired } from 'utilium';
-import { Calendar, Event, type CalendarInit, type EventInit, type ZonedEvent } from '../common.js';
+import {
+	Calendar,
+	Event,
+	toZonedEvent,
+	type Attendee,
+	type AttendeeStatus,
+	type CalendarInit,
+	type EventInit,
+	type Reminders,
+	type ZonedEvent,
+} from '../common.js';
 import { toEventInit, type EventInitProp } from './index.js';
 import { movedExcludes } from './recurrence.js';
 
@@ -30,6 +41,28 @@ export async function pullCalendars(sync: SyncStore, userId: string): Promise<vo
 	else await sync.pull(true);
 }
 
+/** The ID of the calendar that events are shown in when the user is only invited to them */
+export const invitationsId = 'invitations';
+
+/** The user's calendars, along with one for events they are invited to when there are any */
+export function withInvitations(calendars: Calendar[], events: Event[]): Calendar[] {
+	const known = new Set(calendars.map(({ id }) => id));
+	if (events.every(({ calId }) => known.has(calId))) return calendars;
+	const invitations = { id: invitationsId, userId: '', name: text('calendar.invitations'), created: new Date(0), acl: [] };
+	return [...calendars, invitations];
+}
+
+/** @param calendars from {@link withInvitations} */
+export function zonedEvents(events: Event[], calendars: Calendar[], timeZone: string): ZonedEvent[] {
+	const byId = new Map(calendars.map(calendar => [calendar.id, calendar]));
+	return events.map(event => toZonedEvent({ ...event, calendar: byId.get(event.calId) ?? byId.get(invitationsId) }, timeZone));
+}
+
+/** The user's place among an event's attendees, if they are invited */
+export function invitationOf({ attendees }: Pick<Event, 'attendees'>, userId: string): Attendee | undefined {
+	return attendees.find(attendee => attendee.userId == userId);
+}
+
 /* Changes, which are kept once the server has accepted them */
 
 /** Creates an event, or updates the one with `id`. */
@@ -39,6 +72,16 @@ export async function saveEvent(sync: SyncStore, init: EventInit, id?: string): 
 	);
 	sync.put('events', saved);
 	return saved;
+}
+
+/** Answers an invitation. */
+export async function answerEvent(sync: SyncStore, id: string, status: AttendeeStatus): Promise<void> {
+	sync.put('events', await sync.write(() => fetchAPI('PUT', 'events/:id/answer', { status }, id)));
+}
+
+/** Changes when the user is reminded of an event, which goes by their preferences with `null`. */
+export async function setReminders(sync: SyncStore, id: string, reminders: Reminders | null): Promise<void> {
+	sync.put('events', await sync.write(() => fetchAPI('PUT', 'events/:id/reminders', { reminders }, id)));
 }
 
 /** Deletes an event, including when the server already has. */

@@ -40,17 +40,14 @@
 			"ends_before": "The event ends before it starts",
 			"name_missing": "Enter a name",
 			"title_missing": "Enter a title",
-			"status": {
-				"needs-action": "No reply yet",
-				"accepted": "Going",
-				"declined": "Not going",
-				"tentative": "Maybe"
-			},
 			"keep_on_phone": "Add to this phone's calendars",
 			"keep_on_phone_hint": "See your Axium events in other apps and widgets. Changes you make there are saved to Axium.",
 			"permission_denied": "Allow access to your calendar in Android's settings",
 			"discard_changes": "Some events were changed on this phone and could not be saved to Axium. Discard those changes?",
-			"not_allowed": "{name}: you can't change this calendar"
+			"not_allowed": "{name}: you can't change this calendar",
+			"remind_here": "Show reminders from this app",
+			"remind_here_hint": "Turn this off if another calendar app on this phone already reminds you.",
+			"notifications": "Reminders and notifications"
 		},
 		"recurring": {
 			"this_event": "This event",
@@ -58,7 +55,75 @@
 			"edit": "Edit recurring event",
 			"delete": "Delete recurring event",
 			"delete_all_confirm": "Delete every occurrence of this event?"
-		}
+		},
+		"invitations": "Invitations",
+		"answer": {
+			"title": "Going?",
+			"accepted": "Yes",
+			"tentative": "Maybe",
+			"declined": "No"
+		},
+		"status": {
+			"needs-action": "No reply yet",
+			"accepted": "Going",
+			"declined": "Not going",
+			"tentative": "Maybe"
+		},
+		"organizer": "Organizer",
+		"notification": {
+			"invited": "{name} invited you to {event}",
+			"changed": "Changed: {event}",
+			"canceled": "Canceled: {event}",
+			"accepted": "{name} is going",
+			"declined": "{name} is not going",
+			"tentative": "{name} might go",
+			"enable": "Turn on notifications",
+			"enabled": "Notifications are on"
+		},
+		"duration": {
+			"minutes": {
+				"one": "1 minute",
+				"other": "{count} minutes"
+			},
+			"hours": {
+				"one": "1 hour",
+				"other": "{count} hours"
+			},
+			"days": {
+				"one": "1 day",
+				"other": "{count} days"
+			},
+			"weeks": {
+				"one": "1 week",
+				"other": "{count} weeks"
+			}
+		},
+		"reminders": {
+			"title": "Reminders",
+			"add": "Add reminder",
+			"remove": "Remove reminder",
+			"none": "No reminders",
+			"default": "Default reminders",
+			"before": "{duration} before",
+			"after": "{duration} after it starts",
+			"at_start": "When it starts",
+			"same_day": "On the day at {time}",
+			"day_before": "The day before at {time}",
+			"days_before": "{count} days before at {time}",
+			"now": "Now",
+			"today": "Today",
+			"tomorrow": "Tomorrow",
+			"in": "In {duration}",
+			"use_default": "Use default",
+			"days_before_at": "days before at"
+		},
+		"preferences": {
+			"reminders": "Remind me before events",
+			"all_day_reminders": "Remind me before the day of all-day events",
+			"all_day_reminder_time": "Reminder time for all-day events",
+			"invitations": "Notify me about invitations and answers"
+		},
+		"open_missing": "This event no longer exists"
 	},
 	"calendar_init": {
 		"name": "Name",

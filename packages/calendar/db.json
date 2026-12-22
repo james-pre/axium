@@ -117,6 +117,28 @@
 					}
 				}
 			}
+		},
+		{
+			"delta": true,
+			"add_tables": {
+				"event_reminders": {
+					"columns": {
+						"eventId": { "type": "uuid", "primary": true, "required": true, "references": "events.id", "onDelete": "cascade" },
+						"userId": { "type": "uuid", "primary": true, "required": true, "references": "users.id", "onDelete": "cascade" },
+						"reminders": { "type": "text[]", "required": true }
+					}
+				}
+			},
+			"alter_tables": {
+				"attendees": {
+					"add_columns": {
+						"isOrganizer": { "type": "boolean", "required": true, "default": false }
+					}
+				}
+			},
+			"add_indexes": {
+				"event_reminders_userId": { "on": "event_reminders", "columns": ["userId"] }
+			}
 		}
 	],
 	"wipe": ["calendars", "events"]

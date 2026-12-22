@@ -2,6 +2,7 @@
 	import { toEventInit, type EventInitFormData, type EventInitProp } from '@axium/calendar/client';
 	import { occurrencesOf, type Occurrence } from '@axium/calendar/client/occurrences';
 	import {
+		answerEvent,
 		deleteCalendar,
 		deleteEvent,
 		editableEvent,
@@ -10,26 +11,40 @@
 		pullCalendars,
 		saveCalendar,
 		saveEvent,
+		setReminders,
 		syncedTypes,
 		updateEvent,
+		withInvitations,
+		zonedEvents,
 	} from '@axium/calendar/client/sync';
 	import type { Calendar, ZonedEvent } from '@axium/calendar/common';
 	import {
 		CalendarInit,
+		CalendarPreferences,
 		dateRangeFilter,
 		getCalPermissionsInfo,
 		occurrenceKey,
 		startOfWeek,
-		toZonedEvent,
 		weekDaysFor,
 	} from '@axium/calendar/common';
 	import * as Cal from '@axium/calendar/components';
-	import { text } from '@axium/client';
+	import { defaultReminders, remindersOf } from '@axium/calendar/reminders';
+	import { preferences, text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
-	import { AccessControlDialog, ColorPicker, Discovery, discovery, FormDialog, Icon, Popover } from '@axium/client/components';
+	import {
+		AccessControlDialog,
+		AppPreferencesDialog,
+		ColorPicker,
+		Discovery,
+		discovery,
+		FormDialog,
+		Icon,
+		Popover,
+	} from '@axium/client/components';
+	import { fetchAPI } from '@axium/client/requests';
 	import { connect } from '@axium/client/socket';
 	import { toast } from '@axium/client/toast';
-	import { savedSyncStore } from '@axium/client/web';
+	import { push, savedSyncStore } from '@axium/client/web';
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
 	import { useSwipe } from 'svelte-gestures';
 	import { untrack } from 'svelte';
@@ -73,11 +88,12 @@
 	const filter = $derived(dateRangeFilter(weekStart, weekStart.add({ weeks: 1 }), timeZone));
 
 	function render(): void {
-		calendars = sync.get('calendars').map(cal => ({ ...cal, color: cal.color || encodeColor(colorHashHex(cal.name)) }));
-		events = sync.get('events').flatMap(event => {
-			const calendar = calendars.find(cal => cal.id == event.calId);
-			return calendar ? toZonedEvent({ ...event, calendar }, timeZone) : [];
-		});
+		const syncedEvents = sync.get('events');
+		calendars = withInvitations(sync.get('calendars'), syncedEvents).map(cal => ({
+			...cal,
+			color: cal.color || encodeColor(colorHashHex(cal.name)),
+		}));
+		events = zonedEvents(syncedEvents, calendars, timeZone);
 		eventInit.calId ||= defaultCalendar?.id ?? '';
 	}
 
@@ -92,6 +108,45 @@
 		});
 		return () => stops.forEach(stop => stop());
 	});
+
+	let calendarPreferences = $state.raw(CalendarPreferences.parse({}));
+	const loadPreferences = () =>
+		preferences
+			.get(user.id, 'calendar')
+			.then(loaded => (calendarPreferences = loaded))
+			.catch(e => console.warn('Could not load calendar preferences:', e));
+	void loadPreferences();
+
+	let canSubscribe = $state(false);
+
+	/** Offers notifications when this browser can get them from the server but doesn't yet. */
+	async function checkNotifications(): Promise<void> {
+		if (!push.supported || Notification.permission == 'denied') return;
+		if (Notification.permission == 'granted' && (await push.getSubscription())) return;
+		const { publicKey } = await fetchAPI('GET', 'push');
+		canSubscribe = !!publicKey;
+	}
+	checkNotifications().catch(e => console.warn('Could not check for notifications:', e));
+
+	async function enableNotifications(): Promise<void> {
+		await push.subscribe();
+		canSubscribe = false;
+		toast('success', text('calendar.notification.enabled'));
+	}
+
+	function permissionsFor(calendar?: Calendar): { edit: boolean; manage: boolean } {
+		if (calendar?.userId == user.id) return { edit: true, manage: true };
+		if (!calendar?.acl?.length) return { edit: false, manage: false };
+		const { edit, manage } = getCalPermissionsInfo({ ...calendar, acl: calendar.acl }, user).perms;
+		return { edit, manage };
+	}
+
+	/** Whether a link to the page is for this occurrence */
+	function isLinked({ event, source }: Occurrence): boolean {
+		return (
+			source.id == data.linkedEvent && (!source.recurrence || event.start.epochMilliseconds == data.filter.start.epochMilliseconds)
+		);
+	}
 
 	$effect(() => {
 		void weekStart;
@@ -109,7 +164,9 @@
 	let dialogs = $state<Record<string, HTMLDialogElement>>({}),
 		hiddenCalIds = new SvelteSet<string>();
 
-	const defaultCalendar = $derived(calendars.find(cal => cal.userId == user.id && cal.isDefault) ?? calendars[0]);
+	const defaultCalendar = $derived(
+		calendars.find(cal => cal.userId == user.id && cal.isDefault) ?? calendars.find(cal => cal.userId == user.id)
+	);
 
 	const defaultEventInit = $derived<EventInitProp>({
 		summary: '',
@@ -163,6 +220,8 @@
 	}
 
 	function setAllDay(isAllDay: boolean) {
+		// reminders are at another time of day for all-day events
+		eventInit.reminders = null;
 		eventInit.isAllDay = isAllDay;
 		if (isAllDay) {
 			const start = eventInit.start.toPlainDate();
@@ -186,7 +245,7 @@
 	/** Each time an event happens this week */
 	const shownEvents = $derived.by(() => {
 		const range = { start: filter.start.toZonedDateTimeISO(timeZone), end: filter.end.toZonedDateTimeISO(timeZone) };
-		return events.filter(event => !hiddenCalIds.has(event.calId)).flatMap(event => occurrencesOf(event, range.start, range.end));
+		return events.filter(event => !hiddenCalIds.has(event.calendar!.id)).flatMap(event => occurrencesOf(event, range.start, range.end));
 	});
 
 	/** Events overlapping `day`, split into all-day events and ones at a time of day */
@@ -210,6 +269,40 @@
 <svelte:head>
 	<title>{text('app_name.calendar')}</title>
 </svelte:head>
+
+{#snippet visibility(cal: Calendar)}
+	<span
+		class="icon-text"
+		role="checkbox"
+		aria-checked={!hiddenCalIds.has(cal.id)}
+		tabindex="0"
+		onclick={() => {
+			if (hiddenCalIds.has(cal.id)) hiddenCalIds.delete(cal.id);
+			else hiddenCalIds.add(cal.id);
+		}}
+	>
+		<label class="checkbox" style:--cal-color={decodeColor(cal.color || defaultCalColor)}>
+			{#if !hiddenCalIds.has(cal.id)}<Icon i="check" --size="1.3em" />{/if}
+		</label>
+		<span>{cal.name}</span>
+		{#if cal.isDefault && cal.userId == user.id}<span class="subtle">{text('calendar.default')}</span>{/if}
+	</span>
+{/snippet}
+
+{#snippet eventCard(occurrence: Occurrence, day?: Temporal.PlainDate)}
+	{const { edit, manage } = $derived(permissionsFor(occurrence.source.calendar))}
+	<Cal.Event
+		event={occurrence.event}
+		{day}
+		userId={user.id}
+		defaultReminders={remindersOf({ ...occurrence.event, reminders: null }, user.id, calendarPreferences)}
+		isOpen={isLinked(occurrence)}
+		onedit={edit ? () => editEvent(occurrence) : undefined}
+		ondelete={manage ? () => removeEvent(occurrence) : undefined}
+		onanswer={status => answerEvent(sync, occurrence.source.id, status).catch(e => toast('error', e))}
+		onreminders={reminders => setReminders(sync, occurrence.source.id, reminders).catch(e => toast('error', e))}
+	/>
+{/snippet}
 
 <div id="cal-app">
 	<div id="event-init-container" class="mobile-hide">
@@ -271,22 +364,7 @@
 					{ i: 'trash', text: text('generic.delete'), action: () => dialogs['delete:' + cal.id].showModal() }
 				)}
 			>
-				<span
-					class="icon-text"
-					role="checkbox"
-					aria-checked={!hiddenCalIds.has(cal.id)}
-					tabindex="0"
-					onclick={() => {
-						if (hiddenCalIds.has(cal.id)) hiddenCalIds.delete(cal.id);
-						else hiddenCalIds.add(cal.id);
-					}}
-				>
-					<label class="checkbox" style:--cal-color={decodeColor(cal.color || defaultCalColor)}>
-						{#if !hiddenCalIds.has(cal.id)}<Icon i="check" --size="1.3em" />{/if}
-					</label>
-					<span>{cal.name}</span>
-					{#if cal.isDefault}<span class="subtle">{text('calendar.default')}</span>{/if}
-				</span>
+				{@render visibility(cal)}
 				<Popover showToggle="hover">
 					<button
 						class="reset menu-item"
@@ -335,12 +413,24 @@
 				<h4>{text('calendar.list_shared')}</h4>
 			</div>
 			{#each calendars.filter(cal => cal.userId != user.id) as cal (cal.id)}
-				{const { list, icon } = $derived(getCalPermissionsInfo(cal, user))}
-				<dfn title={list}>
-					<Icon i={icon} />
-				</dfn>
+				<div class="cal-sidebar-item">
+					{@render visibility(cal)}
+					{#if cal.acl?.length}
+						{const { list, icon } = $derived(getCalPermissionsInfo({ ...cal, acl: cal.acl }, user))}
+						<dfn title={list}>
+							<Icon i={icon} />
+						</dfn>
+					{/if}
+				</div>
 			{/each}
 		{/if}
+		{#if canSubscribe}
+			<button class="icon-text" onclick={() => enableNotifications().catch(e => toast('error', e))}>
+				<Icon i="bell" />
+				<span>{text('calendar.notification.enable')}</span>
+			</button>
+		{/if}
+		<AppPreferencesDialog appId="calendar" userId={user.id} schema={CalendarPreferences} onsave={loadPreferences} />
 	</div>
 	<div
 		id="cal"
@@ -377,23 +467,14 @@
 						</span>
 						<div class="all-day-events">
 							{#each allDay as occurrence (occurrence.source.id + occurrence.event.start.epochMilliseconds)}
-								<Cal.Event
-									event={occurrence.event}
-									onedit={() => editEvent(occurrence)}
-									ondelete={() => removeEvent(occurrence)}
-								/>
+								{@render eventCard(occurrence)}
 							{/each}
 						</div>
 					</div>
 
 					<div class="day-content">
 						{#each timed as occurrence (occurrence.source.id + occurrence.event.start.epochMilliseconds)}
-							<Cal.Event
-								event={occurrence.event}
-								{day}
-								onedit={() => editEvent(occurrence)}
-								ondelete={() => removeEvent(occurrence)}
-							/>
+							{@render eventCard(occurrence, day)}
 						{/each}
 
 						{#if day.equals(today)}
@@ -484,7 +565,7 @@
 	<div>
 		<label for="eventInit.calId"><Icon i="calendar" /></label>
 		<select id="eventInit.calId" name="calId" required bind:value={eventInit.calId}>
-			{#each calendars.filter(cal => cal.userId == user.id || getCalPermissionsInfo(cal, user).perms.edit) as cal (cal.id)}
+			{#each calendars.filter(cal => permissionsFor(cal).edit) as cal (cal.id)}
 				<option value={cal.id}>{cal.name}</option>
 			{/each}
 		</select>
@@ -498,19 +579,44 @@
 				onSelect={result => {
 					const { id: userId, email } =
 						result.type == 'user' ? result.user : { id: null, email: z.email().safeParse(result.target).data };
+					const name = result.type == 'user' ? result.user.name : null;
 					if (!userId && !email) return toast('error', text('event_init.discovery_invalid', result));
 					if (!email) return toast('info', text('event_init.discovery_unsupported'));
 
 					// @todo supports roles and also contacts
-					eventInit.attendees.push({ userId, email });
+					if (eventInit.attendees.some(attendee => attendee.email == email)) return;
+					eventInit.attendees.push({ userId, email, name });
 				}}
 				sources={[discovery.user, discovery.exact]}
 				placeholder={text('event_init.discovery_placeholder')}
 			/>
 			{#each eventInit.attendees as attendee (attendee.email)}
-				<div class="attendee">{attendee.email}</div>
+				<div class="attendee">
+					<span title={attendee.email}>{attendee.name || attendee.email}</span>
+					{#if attendee.isOrganizer}
+						<span class="subtle">{text('calendar.organizer')}</span>
+					{:else}
+						<button
+							type="button"
+							class="reset"
+							aria-label={text('calendar.mobile.remove')}
+							onclick={() => (eventInit.attendees = eventInit.attendees.filter(({ email }) => email != attendee.email))}
+						>
+							<Icon i="xmark" />
+						</button>
+					{/if}
+				</div>
 			{/each}
 		</div>
+	</div>
+
+	<div class="reminders-container">
+		<Icon i="bell" />
+		<Cal.Reminders
+			bind:reminders={eventInit.reminders}
+			isAllDay={eventInit.isAllDay}
+			defaults={defaultReminders(eventInit.isAllDay, calendarPreferences)}
+		/>
 	</div>
 
 	<div>

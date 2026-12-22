@@ -1,5 +1,5 @@
 import { text } from '@james-pre/locales';
-import { rrulestr } from 'rrule';
+import { rrulestr } from './rrule.js';
 import {
 	byDays,
 	longWeekDay,
