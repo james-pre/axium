@@ -589,7 +589,7 @@ export async function apply(delta: Version, forceAbort: boolean = false): Promis
 			const query = tx.schema.alterTable(tableName);
 
 			for (const constraint of tableDelta.drop_constraints) {
-				await query.dropConstraint(constraint).execute();
+				await query.dropConstraint(constraint).ifExists().execute();
 			}
 
 			for (const [oldName, newName] of Object.entries(tableDelta.rename_constraints)) {
