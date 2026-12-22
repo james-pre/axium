@@ -2,6 +2,7 @@ import * as io from 'ioium/node';
 import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import config from '../config.js';
+import * as secrets from '../secrets.js';
 import type { Schema } from './index.js';
 
 export type Database = Kysely<Schema> & AsyncDisposable;
@@ -15,12 +16,16 @@ declare const globalThis: {
 
 export let database: Database;
 
+function clientConfig(): pg.ClientConfig {
+	return { ...config.db, password: () => config.db.password || secrets.getWithSudo('db.password') || '' };
+}
+
 export function connect(): Database {
 	if (database) return database;
 	if (globalThis[sym]) return (database = globalThis[sym]);
 
 	database = new Kysely<Schema>({
-		dialect: new PostgresDialect({ pool: new pg.Pool(config.db) }),
+		dialect: new PostgresDialect({ pool: new pg.Pool(clientConfig()) }),
 		log(event) {
 			if (event.level != 'error') return;
 			io.error('Query failed:', event.query.sql);
@@ -60,7 +65,7 @@ let notifications: pg.Client | null = null;
 async function connectNotifications(): Promise<pg.Client> {
 	if (notifications) return notifications;
 
-	const client = new pg.Client(config.db);
+	const client = new pg.Client(clientConfig());
 
 	client.on('notification', ({ channel, payload }) => {
 		for (const handler of notificationHandlers.get(channel) || []) {

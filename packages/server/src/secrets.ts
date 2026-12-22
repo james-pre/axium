@@ -143,6 +143,35 @@ export function get(id: string): Secret | undefined {
 	return loaded.get(id);
 }
 
+/**
+ * Get a secret's value, using `sudo` when only the service user can decrypt it.
+ * The user is only asked for their password in a terminal.
+ */
+export function getWithSudo(id: string): string | undefined {
+	const existing = get(id);
+	if (existing || canUseCredentials() || !existsSync(credentialsDir)) return existing?.value;
+
+	const decrypt = [
+		'-u',
+		serviceUser,
+		'systemd-creds',
+		'decrypt',
+		'--no-ask-password',
+		'--uid=' + serviceUser,
+		join(credentialsDir, id),
+		'-',
+	];
+	const result = spawnSync('sudo', process.stdin.isTTY ? decrypt : ['-n', ...decrypt], {
+		encoding: 'utf8',
+		stdio: ['inherit', 'pipe', 'inherit'],
+	});
+	if (result.error) throw result.error;
+	if (result.status) throw new Error(`Could not read the secret "${id}", which needs root or the ${serviceUser} user`);
+
+	loaded.set(id, { value: result.stdout, source: 'systemd' });
+	return result.stdout;
+}
+
 /** Secret IDs that have a value */
 export function ids(): string[] {
 	if (!isLoaded) load();

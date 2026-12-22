@@ -134,17 +134,6 @@ axiumDB
 	.option('-s, --strict', 'Throw errors instead of emitting warnings for most column problems')
 	.option('-C, --use-current', 'Check against the schema currently in use rather than what is expected at runtime')
 	.action(async opt => {
-		io.trackCommand('Checking for sudo', 'which', 'sudo');
-		io.trackCommand('Checking for psql', 'which', 'psql');
-
-		const throwUnlessRows = (text: string) => {
-			if (text.includes('(0 rows)')) throw 'missing.';
-			return text;
-		};
-
-		throwUnlessRows(db._sql(`SELECT 1 FROM pg_database WHERE datname = 'axium'`, 'Checking for database'));
-		throwUnlessRows(db._sql(`SELECT 1 FROM pg_roles WHERE rolname = 'axium'`, 'Checking for user'));
-
 		await using _ = io.track('Connecting to database', db.connect);
 
 		const schemas = await io.track('Getting schema metadata', db.database.introspection.getSchemas());
