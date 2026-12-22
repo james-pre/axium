@@ -32,6 +32,8 @@ export default function init(root: Component, options: InitOptions = {}): void {
 
 	loadAccount();
 	Application.on(Application.resumeEvent, () => loadAccount());
+	// NativeScript resets the system bars' style right after this event
+	Application.on(Application.systemAppearanceChangedEvent, () => setTimeout(loadAccount));
 
 	void svelteNative(root, {});
 }

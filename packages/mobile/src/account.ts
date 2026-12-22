@@ -88,11 +88,25 @@ export function accountInfo(account: android.accounts.Account): AccountInfo {
 	};
 }
 
+/** Matches the system bars' icons to the theme and removes the tint Android adds behind the navigation buttons. */
+function styleSystemBars(theme: string): void {
+	const window = Utils.android.getCurrentActivity()?.getWindow();
+	if (!window) return;
+
+	if (android.os.Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
+	const variables: Record<string, string> = themes[theme as keyof typeof themes] ?? {};
+	const light = variables['color-scheme'] == 'light';
+	const controller = new androidx.core.view.WindowInsetsControllerCompat(window, window.getDecorView());
+	controller.setAppearanceLightStatusBars(light);
+	controller.setAppearanceLightNavigationBars(light);
+}
+
 const themeClasses = ['default', ...Object.keys(themes)].map(theme => 'theme-' + theme);
 
 export function loadAccount(account = currentAccount()): void {
 	if (!account) {
 		console.warn('No account to load');
+		styleSystemBars('default');
 		return;
 	}
 
@@ -106,6 +120,7 @@ export function loadAccount(account = currentAccount()): void {
 		for (const themeClass of themeClasses) CSSUtils.removeSystemCssClass(themeClass);
 		CSSUtils.pushToSystemCssClasses('theme-' + theme);
 	}
+	styleSystemBars(theme);
 }
 
 function isCancellation(error: any): boolean {

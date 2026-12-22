@@ -19,3 +19,11 @@ declare namespace androidx.fragment.app {
 		getDialog(): android.app.Dialog | null;
 	}
 }
+
+declare namespace androidx.core.view {
+	class WindowInsetsControllerCompat {
+		constructor(window: android.view.Window, view: android.view.View);
+		setAppearanceLightStatusBars(light: boolean): void;
+		setAppearanceLightNavigationBars(light: boolean): void;
+	}
+}
