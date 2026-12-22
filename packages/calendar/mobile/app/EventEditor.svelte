@@ -1,13 +1,7 @@
 <script lang="ts">
 	import { toEventInit, type EventInitProp } from '@axium/calendar/client';
-	import {
-		movedExcludes,
-		presetKinds,
-		presetText,
-		recurrenceKind,
-		recurrencePresets,
-		recurrenceText,
-	} from '@axium/calendar/client/recurrence';
+	import { presetKinds, presetText, recurrenceKind, recurrencePresets, recurrenceText } from '@axium/calendar/client/recurrence';
+	import { editableEvent, saveEvent, updateEvent } from '@axium/calendar/client/sync';
 	import { EventInit, type AttendeeInit, type ZonedEvent } from '@axium/calendar/common';
 	import type { SyncStore } from '@axium/client/sync';
 	import type { UserPublic } from '@axium/core';
@@ -31,7 +25,7 @@
 	import { AccessibilityRole } from '@nativescript/core';
 	import { onDestroy, type Snippet } from 'svelte';
 	import RecurrenceEditor from './RecurrenceEditor.svelte';
-	import { calendarColor, defaultCalendar, permissionsFor, replaceOccurrence, saveEvent, store } from './store.svelte';
+	import { calendarColor, defaultCalendar, permissionsFor, store } from './store.svelte';
 
 	const {
 		source,
@@ -61,7 +55,7 @@
 
 	function started(): EventInitProp {
 		if (source) {
-			const { id, created, calendar, ...init } = source;
+			const init = editableEvent(source);
 			if (!occurrence) return init;
 			const start = Temporal.Instant.fromEpochMilliseconds(occurrence.start).toZonedDateTimeISO(store.timeZone);
 			return { ...init, recurrence: null, start, end: start.add(source.start.until(source.end, { largestUnit: 'days' })) };
@@ -176,7 +170,6 @@
 		try {
 			if (!summary.trim()) throw text('calendar.mobile.title_missing');
 			if (Temporal.ZonedDateTime.compare(end, start) < 0) throw text('calendar.mobile.ends_before');
-			const isMoved = source && (!start.equals(source.start) || isAllDay != source.isAllDay);
 			const changed: EventInitProp = {
 				...init,
 				summary: summary.trim(),
@@ -186,7 +179,6 @@
 				start,
 				end,
 				recurrence: recurrence || null,
-				recurrenceExcludes: isMoved ? movedExcludes(source, { start, isAllDay }) : init.recurrenceExcludes,
 				calId: calendarId,
 				color,
 				attendees: $state.snapshot(attendees),
@@ -194,10 +186,7 @@
 			const result = EventInit.safeParse(toEventInit(changed));
 			if (!result.success) throw result.error.issues.map(issue => issue.message).join('\n');
 
-			const saved =
-				source && occurrence
-					? await replaceOccurrence(sync, source, occurrence.key, changed)
-					: await saveEvent(sync, result.data, source?.id);
+			const saved = source ? await updateEvent(sync, source, changed, occurrence?.key) : await saveEvent(sync, result.data);
 			onsave(saved.id, start);
 		} catch (thrown) {
 			error = errorMessage(thrown);

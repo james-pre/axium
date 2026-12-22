@@ -73,10 +73,6 @@
 		return entries;
 	});
 
-	function dayOf(entry: Entry): Temporal.PlainDate {
-		return 'month' in entry ? entry.month : entry.day;
-	}
-
 	/** When an event happens on a day, which may only have its start or end */
 	function timesOn(occurrence: Occurrence, day: Temporal.PlainDate): string {
 		if (isAllDay(occurrence)) return '';
@@ -109,7 +105,7 @@
 				onScroll(_view, first, count, total) {
 					const entry = entries[first];
 					if (!entry) return;
-					const day = dayOf(entry);
+					const day = 'month' in entry ? entry.month : entry.day;
 					if (!visible || !visible.equals(day)) onmonth((visible = day));
 					if (total && first + count >= total - 3 && total == entries.length)
 						setTimeout(() => extraSteps < 20 && total == entries.length && extraSteps++);

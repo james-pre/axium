@@ -1,19 +1,43 @@
 <script lang="ts">
-	import { getEvents, toEventInit, type EventInitFormData, type EventInitProp } from '@axium/calendar/client';
-	import { occurrencesOf } from '@axium/calendar/client/occurrences';
-	import type { Calendar, Event } from '@axium/calendar/common';
-	import { CalendarInit, dateRangeFilter, getCalPermissionsInfo, startOfWeek, toZonedEvent, weekDaysFor } from '@axium/calendar/common';
+	import { toEventInit, type EventInitFormData, type EventInitProp } from '@axium/calendar/client';
+	import { occurrencesOf, type Occurrence } from '@axium/calendar/client/occurrences';
+	import {
+		deleteCalendar,
+		deleteEvent,
+		editableEvent,
+		excludeOccurrence,
+		makeDefault,
+		pullCalendars,
+		saveCalendar,
+		saveEvent,
+		syncedTypes,
+		updateEvent,
+	} from '@axium/calendar/client/sync';
+	import type { Calendar, ZonedEvent } from '@axium/calendar/common';
+	import {
+		CalendarInit,
+		dateRangeFilter,
+		getCalPermissionsInfo,
+		occurrenceKey,
+		startOfWeek,
+		toZonedEvent,
+		weekDaysFor,
+	} from '@axium/calendar/common';
 	import * as Cal from '@axium/calendar/components';
-	import { fetchAPI, text } from '@axium/client';
+	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
 	import { AccessControlDialog, ColorPicker, Discovery, discovery, FormDialog, Icon, Popover } from '@axium/client/components';
+	import { connect } from '@axium/client/socket';
 	import { toast } from '@axium/client/toast';
+	import { savedSyncStore } from '@axium/client/web';
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
 	import { useSwipe } from 'svelte-gestures';
+	import { untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as z from 'zod';
 	import './cal.css';
 	import RecurrenceSelect from './RecurrenceSelect.svelte';
+	import ScopeDialog from './ScopeDialog.svelte';
 
 	const { data } = $props();
 
@@ -40,15 +64,37 @@
 	const defaultStart = $derived(now.round({ smallestUnit: 'minute', roundingIncrement: 30, roundingMode: 'ceil' }));
 
 	let weekStart = $state(startOfWeek(data.filter.start.toZonedDateTimeISO(timeZone).toPlainDate(), firstDay)),
-		calendars = $state(data.calendars),
-		events = $state<Event[]>([]);
+		calendars = $state.raw<Calendar[]>([]),
+		events = $state.raw<ZonedEvent[]>([]);
+
+	const sync = savedSyncStore(user.id, syncedTypes);
 
 	const weekDays = $derived(weekDaysFor(weekStart, firstDay));
 	const filter = $derived(dateRangeFilter(weekStart, weekStart.add({ weeks: 1 }), timeZone));
 
+	function render(): void {
+		calendars = sync.get('calendars').map(cal => ({ ...cal, color: cal.color || encodeColor(colorHashHex(cal.name)) }));
+		events = sync.get('events').flatMap(event => {
+			const calendar = calendars.find(cal => cal.id == event.calId);
+			return calendar ? toZonedEvent({ ...event, calendar }, timeZone) : [];
+		});
+		eventInit.calId ||= defaultCalendar?.id ?? '';
+	}
+
 	$effect(() => {
-		for (const cal of calendars) cal.color ||= encodeColor(colorHashHex(cal.name));
-		getEvents(calendars, filter).then(e => (events = e));
+		untrack(render);
+		const stops = [sync.onChange(render), sync.watch()];
+		connect().catch(e => console.debug('Could not connect for live updates:', e));
+		pullCalendars(sync, user.id).catch(e => {
+			// saved events are still shown, such as when offline
+			if (!sync.ready) return toast('error', e);
+			console.warn('Could not update the calendar:', e);
+		});
+		return () => stops.forEach(stop => stop());
+	});
+
+	$effect(() => {
+		void weekStart;
 		calSidebar?.classList.remove('active');
 	});
 
@@ -77,8 +123,26 @@
 	});
 
 	let eventInit = $state<EventInitProp>(defaultEventInit),
-		eventEditId = $state<string>(),
-		eventEditCalId = $state<string>();
+		/** The event being edited, with only one of its occurrences when there is a key for that */
+		editing = $state.raw<{ source: ZonedEvent; occurrence?: string }>(),
+		scopeDialog = $state<ScopeDialog>()!;
+
+	/** Opens the form to edit an event, or only one time it happens. */
+	async function editEvent({ event, source }: Occurrence): Promise<void> {
+		const scope = source.recurrence ? await scopeDialog.choose(text('calendar.recurring.edit')) : 'all';
+		if (!scope) return;
+		editing = scope == 'one' ? { source, occurrence: occurrenceKey(event) } : { source };
+		eventInit = scope == 'one' ? { ...editableEvent(event), recurrence: null, recurrenceExcludes: [] } : editableEvent(source);
+		document.querySelector<HTMLDialogElement>('#event-init')!.showModal();
+	}
+
+	async function removeEvent({ event, source }: Occurrence): Promise<void> {
+		const scope = source.recurrence ? await scopeDialog.choose(text('calendar.recurring.delete')) : 'all';
+		if (scope == 'one') await excludeOccurrence(sync, source, occurrenceKey(event)).catch(e => toast('error', e));
+		if (scope != 'all') return;
+		editing = { source };
+		document.querySelector<HTMLDialogElement>('#event-delete')!.showModal();
+	}
 
 	/** Text for a date and time input, in the time zone the calendar is shown in */
 	function localText(time: Temporal.ZonedDateTime): string {
@@ -119,12 +183,10 @@
 	let calInit = $state<CalendarInit>(defaultCalInit),
 		calEditId = $state<string>();
 
-	const visibleEvents = $derived(events.filter(event => !hiddenCalIds.has(event.calId)).map(event => toZonedEvent(event, timeZone)));
-
-	/** Each event shown this week with the event to edit for it, which is the first for recurrences */
+	/** Each time an event happens this week */
 	const shownEvents = $derived.by(() => {
 		const range = { start: filter.start.toZonedDateTimeISO(timeZone), end: filter.end.toZonedDateTimeISO(timeZone) };
-		return visibleEvents.flatMap(event => occurrencesOf(event, range.start, range.end));
+		return events.filter(event => !hiddenCalIds.has(event.calId)).flatMap(event => occurrencesOf(event, range.start, range.end));
 	});
 
 	/** Events overlapping `day`, split into all-day events and ones at a time of day */
@@ -140,13 +202,7 @@
 	}
 
 	const defaultCalColor = encodeColor(colorHashHex(user.name));
-	const defaultEventColor = $derived((eventInit.calendar || defaultCalendar)?.color || defaultCalColor);
-
-	async function makeDefault(cal: Calendar) {
-		const result = await fetchAPI('PATCH', 'calendars/:id', { ...cal, isDefault: true }, cal.id);
-		for (const other of calendars) other.isDefault = other.userId == user.id && other.id == cal.id;
-		Object.assign(cal, result);
-	}
+	const defaultEventColor = $derived(calendars.find(cal => cal.id == eventInit.calId)?.color || defaultCalColor);
 
 	let calSidebar = $state<HTMLDivElement>();
 </script>
@@ -195,14 +251,22 @@
 		{#each calendars.filter(cal => cal.userId == user.id) as cal (cal.id)}
 			{const edit = () => {
 				calEditId = cal.id;
-				calInit = cal;
+				calInit = { name: cal.name, color: cal.color };
 				document.querySelector<HTMLDialogElement>('#cal-init')!.showModal();
 			}}
 			<div
 				class="cal-sidebar-item"
 				{@attach contextMenu(
 					{ i: 'pencil', text: text('calendar.edit'), action: edit },
-					...(cal.isDefault ? [] : [{ i: 'star', text: text('calendar.make_default'), action: () => makeDefault(cal) }]),
+					...(cal.isDefault
+						? []
+						: [
+								{
+									i: 'star',
+									text: text('calendar.make_default'),
+									action: () => makeDefault(sync, cal).catch(e => toast('error', e)),
+								},
+							]),
 					{ i: 'user-group', text: text('generic.share'), action: () => dialogs['share:' + cal.id].showModal() },
 					{ i: 'trash', text: text('generic.delete'), action: () => dialogs['delete:' + cal.id].showModal() }
 				)}
@@ -230,14 +294,14 @@
 						commandfor="cal-init"
 						onclick={() => {
 							calEditId = cal.id;
-							calInit = { ...cal };
+							calInit = { name: cal.name, color: cal.color };
 						}}
 					>
 						<Icon i="pencil" />
 						<span>{text('calendar.edit')}</span>
 					</button>
 					{#if !cal.isDefault}
-						<div class="menu-item" onclick={() => makeDefault(cal)}>
+						<div class="menu-item" onclick={() => makeDefault(sync, cal).catch(e => toast('error', e))}>
 							<Icon i="star" />
 							<span>{text('calendar.make_default')}</span>
 						</div>
@@ -256,7 +320,7 @@
 					bind:dialog={dialogs['delete:' + cal.id]}
 					submitText={text('generic.delete')}
 					submitDanger
-					submit={() => fetchAPI('DELETE', 'calendars/:id', null, cal.id).then(() => calendars.splice(calendars.indexOf(cal), 1))}
+					submit={() => deleteCalendar(sync, cal.id)}
 				>
 					<p>
 						<span>{text('calendar.delete_confirm', { name: cal.name })}</span>
@@ -313,15 +377,24 @@
 							<span class={['day-number', day.equals(today) && 'today']}>{day.day}</span>
 						</span>
 						<div class="all-day-events">
-							{#each allDay as { source: initData, event }}
-								<Cal.Event bind:eventEditId bind:eventEditCalId bind:eventInit {event} {initData} />
+							{#each allDay as occurrence (occurrence.source.id + occurrence.event.start.epochMilliseconds)}
+								<Cal.Event
+									event={occurrence.event}
+									onedit={() => editEvent(occurrence)}
+									ondelete={() => removeEvent(occurrence)}
+								/>
 							{/each}
 						</div>
 					</div>
 
 					<div class="day-content">
-						{#each timed as { source: initData, event }}
-							<Cal.Event bind:eventEditId bind:eventEditCalId bind:eventInit {event} {initData} {day} />
+						{#each timed as occurrence (occurrence.source.id + occurrence.event.start.epochMilliseconds)}
+							<Cal.Event
+								event={occurrence.event}
+								{day}
+								onedit={() => editEvent(occurrence)}
+								ondelete={() => removeEvent(occurrence)}
+							/>
 						{/each}
 
 						{#if day.equals(today)}
@@ -334,32 +407,20 @@
 	</div>
 </div>
 
+<ScopeDialog bind:this={scopeDialog} />
+
 <FormDialog
 	id="event-init"
 	clearOnCancel
 	cancel={() => {
 		eventInit = defaultEventInit;
-		eventEditId = undefined;
-		eventEditCalId = undefined;
+		editing = undefined;
 	}}
-	submitText={text(eventEditId ? 'event_init.submit_edit' : 'generic.create')}
+	submitText={text(editing ? 'event_init.submit_edit' : 'generic.create')}
 	submit={async (data: EventInitFormData) => {
 		Object.assign(eventInit, data);
-		const calendar = calendars.find(cal => cal.id == eventInit.calId);
-		if (!calendar) throw 'Invalid calendar';
-		if (!eventEditId) {
-			const event: Event = await fetchAPI('PUT', 'calendars/:id/events', toEventInit(eventInit), eventInit.calId);
-			event.calendar = calendar;
-			events.push(event);
-			return;
-		}
-
-		const event: Event = await fetchAPI('PATCH', 'events/:id', toEventInit(eventInit), eventEditId);
-		event.calendar = calendar;
-		const existing = events.find(e => e.id == eventEditId);
-		if (!existing) console.warn('Could not find event to update');
-		else Object.assign(existing, event);
-		return;
+		if (editing) await updateEvent(sync, editing.source, eventInit, editing.occurrence);
+		else await saveEvent(sync, toEventInit(eventInit));
 	}}
 >
 	<input name="summary" type="text" required placeholder={text('event_init.title_placeholder')} bind:value={eventInit.summary} />
@@ -416,7 +477,7 @@
 				</label>
 				<label for="eventInit.isAllDay:checkbox">{text('event_init.all_day')}</label>
 				<div class="spacing"></div>
-				<RecurrenceSelect bind:eventInit />
+				{#if !editing?.occurrence}<RecurrenceSelect bind:eventInit />{/if}
 			</div>
 		</div>
 	</div>
@@ -478,15 +539,12 @@
 	submitText={text('generic.delete')}
 	submitDanger
 	submit={async () => {
-		if (!eventEditId) throw new Error('No event to delete');
-		await fetchAPI('DELETE', 'events/:id', null, eventEditId);
-		const i = events.findIndex(e => e.id == eventEditId);
-		if (i == -1) console.warn('Could not find event to delete');
-		else events.splice(i, 1);
-		eventEditId = undefined;
+		if (!editing) throw new Error('No event to delete');
+		await deleteEvent(sync, editing.source.id);
+		editing = undefined;
 	}}
 >
-	<p>{text('event_delete.confirm')}</p>
+	<p>{text(editing?.source.recurrence ? 'calendar.recurring.delete_all_confirm' : 'event_delete.confirm')}</p>
 </FormDialog>
 
 <FormDialog
@@ -499,19 +557,12 @@
 	submitText={text(calEditId ? 'calendar_init.submit_edit' : 'generic.create')}
 	submit={async (data: Record<keyof CalendarInit, string>) => {
 		Object.assign(calInit, data);
-
-		if (!calEditId) {
-			const cal = await fetchAPI('PUT', 'users/:id/calendars', calInit, user.id);
-			calendars.push({ ...cal, acl: [] });
-			return;
-		}
-
-		const cal = calendars.find(cal => cal.id == calEditId);
-
-		const result = await fetchAPI('PATCH', 'calendars/:id', calInit, calEditId);
-
-		if (cal) Object.assign(cal, result);
-		else console.warn('Could not find calendar to update');
+		await saveCalendar(
+			sync,
+			user.id,
+			calInit,
+			calendars.find(cal => cal.id == calEditId)
+		);
 	}}
 >
 	<div>

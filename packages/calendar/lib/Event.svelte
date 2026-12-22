@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { EventInitProp } from '@axium/calendar/client';
 	import { recurrenceText } from '@axium/calendar/client/recurrence';
 	import type { ZonedEvent } from '@axium/calendar/common';
 	import { eventToICS, formatEventSpan, formatEventTimes } from '@axium/calendar/common';
@@ -9,21 +8,17 @@
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
 	import { download } from 'utilium/dom';
 
-	let {
+	const {
 		event,
 		day,
-		eventEditId = $bindable(),
-		eventEditCalId = $bindable(),
-		eventInit = $bindable(),
-		initData = event,
+		onedit,
+		ondelete,
 	}: {
 		event: ZonedEvent;
 		/** The day the event is drawn on, or nothing to show it in the all-day row */
 		day?: Temporal.PlainDate;
-		eventInit: EventInitProp;
-		eventEditId?: string;
-		eventEditCalId?: string;
-		initData?: ZonedEvent;
+		onedit(): unknown;
+		ondelete(): unknown;
 	} = $props();
 
 	const id = $props.id();
@@ -49,29 +44,13 @@
 				event.color || event.calendar!.color || encodeColor(colorHashHex(event.calendar!.name), true)
 			)}"
 			{@attach contextMenu(
-				{
-					i: 'pencil',
-					text: text('Event.edit'),
-					action() {
-						eventEditId = event.id;
-						eventEditCalId = event.calId;
-						eventInit = initData;
-						document.querySelector<HTMLDialogElement>('#event-init')!.showModal();
-					},
-				},
+				{ i: 'pencil', text: text('Event.edit'), action: onedit },
 				{
 					i: 'file-export',
 					text: text('Event.export'),
 					action: () => download(event.summary + '.ics', eventToICS(event)),
 				},
-				{
-					i: 'trash-can',
-					text: text('Event.delete'),
-					action() {
-						eventEditId = event.id;
-						document.querySelector<HTMLDialogElement>('#event-delete')!.showModal();
-					},
-				}
+				{ i: 'trash-can', text: text('Event.delete'), action: ondelete }
 			)}
 		>
 			<span>{event.summary}</span>
@@ -80,22 +59,9 @@
 	{/snippet}
 
 	<div class="event-actions">
-		<button
-			class="reset"
-			onclick={() => {
-				eventEditId = event.id;
-				eventEditCalId = event.calId;
-				eventInit = initData;
-			}}
-			command="show-modal"
-			commandfor="event-init"
-		>
-			<Icon i="pencil" />
-		</button>
+		<button class="reset" onclick={onedit}><Icon i="pencil" /></button>
 		<button class="reset" onclick={() => download(event.summary + '.ics', eventToICS(event))}><Icon i="file-export" /></button>
-		<button class="reset" onclick={() => (eventEditId = event.id)} command="show-modal" commandfor="event-delete">
-			<Icon i="trash-can" />
-		</button>
+		<button class="reset" onclick={ondelete}><Icon i="trash-can" /></button>
 		<button class="reset" command="hide-popover" commandfor={id}><Icon i="xmark" /></button>
 	</div>
 

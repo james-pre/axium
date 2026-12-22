@@ -112,7 +112,7 @@
 
 			{#each shown as { day, placed }, i (day.toString())}
 				<gridLayout col={i + 1} class="column">
-					<!-- behind the events instead of around them, since taps on them would also reach this -->
+					<!-- taps on events would also reach this if it were around them -->
 					<stackLayout ontap={event => create(event as TapGestureEventData, day)} />
 					{#each placed as { occurrence, start, end, column, columns: total } (occurrence.source.id + occurrence.event.start.epochMilliseconds)}
 						{const { event } = $derived(occurrence)}

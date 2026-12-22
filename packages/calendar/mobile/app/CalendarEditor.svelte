@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { saveCalendar } from '@axium/calendar/client/sync';
 	import type { Calendar } from '@axium/calendar/common';
 	import type { SyncStore } from '@axium/client/sync';
 	import ColorPicker from '@axium/mobile/components/ColorPicker';
@@ -6,7 +7,7 @@
 	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, focusField } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { calendarColor, saveCalendar } from './store.svelte';
+	import { calendarColor, currentUser } from './store.svelte';
 
 	const {
 		calendar,
@@ -30,7 +31,7 @@
 		saving = true;
 		await attempt(async () => {
 			if (!name.trim()) throw new Error(text('calendar.mobile.name_missing'));
-			await saveCalendar(sync, { name: name.trim(), color }, calendar ?? undefined);
+			await saveCalendar(sync, currentUser().id, { name: name.trim(), color }, calendar ?? undefined);
 			onclose();
 		});
 		saving = false;

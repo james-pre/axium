@@ -94,12 +94,12 @@ export function buildRecurrence(
 
 /** Reads a recurrence rule, or `null` when it has parts that can't be chosen. */
 export function parseRecurrence(recurrence: string, start: Temporal.ZonedDateTime): CustomRecurrence | null {
-	const { FREQ, INTERVAL, BYDAY, BYMONTHDAY, BYMONTH, UNTIL, COUNT, WKST, ...others } = Object.fromEntries(
+	const { FREQ, INTERVAL, BYDAY, BYMONTHDAY, BYMONTH, UNTIL, COUNT, ...others } = Object.fromEntries(
 		recurrence.split(';').map(part => part.split('='))
 	) as Record<string, string | undefined>;
 
 	const frequency = frequencies.find(frequency => frequency == FREQ);
-	if (!frequency || Object.keys(others).length) return null;
+	if (!frequency || Object.keys(others).some(part => part != 'WKST')) return null;
 
 	const days = BYDAY?.split(',') ?? [];
 	const isWeekday = days.length == 1 && days[0] == nthWeekday(start);
@@ -124,7 +124,7 @@ export function parseRecurrence(recurrence: string, start: Temporal.ZonedDateTim
 	};
 }
 
-/** Moves the occurrences an event skips along with its start, so the same ones are still skipped. */
+/** Moves the occurrences an event skips along with its start. */
 export function movedExcludes(
 	{ start, isAllDay, recurrenceExcludes }: Pick<ZonedEvent, 'start' | 'isAllDay' | 'recurrenceExcludes'>,
 	moved: Pick<ZonedEvent, 'start' | 'isAllDay'>

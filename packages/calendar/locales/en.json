@@ -32,11 +32,6 @@
 			},
 			"go_to_date": "Go to a date",
 			"none_yet": "You don't have a calendar yet",
-			"this_event": "This event",
-			"all_events": "All events",
-			"edit_recurring": "Edit recurring event",
-			"delete_recurring": "Delete recurring event",
-			"delete_all_confirm": "Delete every occurrence of this event?",
 			"start": "Starts",
 			"end": "Ends",
 			"repeat": "Repeat",
@@ -56,6 +51,13 @@
 			"permission_denied": "Allow access to your calendar in Android's settings",
 			"discard_changes": "Some events were changed on this phone and could not be saved to Axium. Discard those changes?",
 			"not_allowed": "{name}: you can't change this calendar"
+		},
+		"recurring": {
+			"this_event": "This event",
+			"all_events": "All events",
+			"edit": "Edit recurring event",
+			"delete": "Delete recurring event",
+			"delete_all_confirm": "Delete every occurrence of this event?"
 		}
 	},
 	"calendar_init": {

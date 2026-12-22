@@ -75,21 +75,6 @@
 	/** Where the hours are scrolled to, starting a little before now */
 	const scroll = { offset: Math.max(0, now.hour - 2) * 56, views: new Set<ScrollView>() };
 
-	function alignPages(): void {
-		for (const view of scroll.views) if (view.verticalOffset != scroll.offset) view.scrollToVerticalOffset(scroll.offset, false);
-	}
-
-	function turnPage(direction: number): void {
-		// the pages have to be replaced before the pager puts them back in place
-		flushSync(() => {
-			if (view != 'schedule') date = (view == 'month' ? date.with({ day: 1 }) : date).add({ ...negated(steps[view], direction) });
-		});
-	}
-
-	function negated(step: Record<string, number>, direction: number): Record<string, number> {
-		return Object.fromEntries(Object.entries(step).map(([unit, amount]) => [unit, amount * direction]));
-	}
-
 	function setView(selected: View): void {
 		if (selected == view) {
 			showDay(today);
@@ -102,7 +87,7 @@
 	}
 
 	function showDay(day: Temporal.PlainDate): void {
-		// a new object, so the schedule scrolls to a day that is already selected
+		// the schedule scrolls whenever it gets a new object, even for the same day
 		date = Temporal.PlainDate.from(day.toString());
 		scrolledTo = date;
 	}
@@ -235,7 +220,12 @@
 				</gridLayout>
 			{:else}
 				{#key view}
-					<pager row="2" onswipeStart={alignPages} onpage={event => turnPage(event.direction)}>
+					<!-- `onpage` has to replace the pages before it returns -->
+					<pager
+						row="2"
+						onswipeStart={() => scroll.views.forEach(view => view.scrollToVerticalOffset(scroll.offset, false))}
+						onpage={event => flushSync(() => (date = pages[event.direction + 1]))}
+					>
 						{#each pages as page (page.toString())}
 							<gridLayout>
 								{#if view == 'month'}

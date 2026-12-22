@@ -1,4 +1,5 @@
 import { toEventInit, type EventInitProp } from '@axium/calendar/client';
+import { deleteEvent, excludeOccurrence, replaceOccurrence, saveEvent } from '@axium/calendar/client/sync';
 import { EventInit, toZonedEvent, type AttendeeStatus, type Calendar, type Event, type ZonedEvent } from '@axium/calendar/common';
 import type { SyncStore } from '@axium/client/sync';
 import { builtinColors } from '@axium/core/color';
@@ -18,13 +19,13 @@ import {
 	parseExcludes,
 	type DeviceEvent,
 } from './rows';
-import { calendarPermissions, deleteEvent, excludeOccurrence, replaceOccurrence, saveEvent } from './store.svelte';
+import { calendarPermissions } from './store.svelte';
 import { savedUser } from './sync';
 
 const { Attendees, Calendars, Colors, Events, Reminders } = android.provider.CalendarContract;
 const { ContentProviderOperation } = android.content;
 
-/** Values of Android's columns, which it defines on interfaces that can't be used from here */
+/** Values of columns in Android's calendar tables */
 const attendeeStatuses: Record<AttendeeStatus, string> = { 'needs-action': '3', accepted: '1', declined: '2', tentative: '4' };
 const relationships = { attendee: '1', organizer: '2' };
 const requiredAttendee = '1';
@@ -34,7 +35,7 @@ const eventColorType = '1';
 const reminderMethods = { default: '0', alert: '1' };
 const availableBusy = '0';
 
-/** How many events to write at once, so the app stays responsive in between */
+/** How many events to write at once */
 const batchSize = 50;
 
 /** The scheme of the links that open events in this app from other ones */
@@ -278,7 +279,7 @@ export class DeviceCalendars implements DeviceCopy {
 				await this.pushEntry(entry);
 			} catch (error: any) {
 				if (error?.status == 403) {
-					// The user can't make this change, so the event is written again as it was
+					// `write` puts the event back as it was
 					this.removeEntry(entry.rowId);
 					issues.push(text('calendar.mobile.not_allowed', { name: this.nameOf(entry) }));
 				} else if (error instanceof InvalidEventError) issues.push(error.message);
@@ -325,7 +326,7 @@ export class DeviceCalendars implements DeviceCopy {
 			this.updateEntry(rowId, { _sync_id: saved.id });
 		} else {
 			const current = this.findEvent(eventId);
-			// Deleted on the server, so `write` removes it
+			// `write` removes events that were deleted on the server
 			if (!current) {
 				this.updateEntry(rowId, { dirty: '0' });
 				return;

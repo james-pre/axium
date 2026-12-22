@@ -1,4 +1,5 @@
 import type { EventInitProp } from '@axium/calendar/client';
+import { editableEvent } from '@axium/calendar/client/sync';
 import { movedExcludes } from '@axium/calendar/client/recurrence';
 import { toDate, toDateTime, type AttendeeInit, type ZonedEvent } from '@axium/calendar/common';
 import { builtinColors, colorHashHex, encodeColor } from '@axium/core/color';
@@ -37,11 +38,6 @@ export function colorNumber(encoded: string): number {
 
 export function calendarColorNumber({ color, name }: { color?: string | null; name: string }): number {
 	return colorNumber(color || encodeColor(colorHashHex(name || 'calendar')));
-}
-
-function encodedColor(color: number): string {
-	const hex = (color & 0xffffff).toString(16).padStart(6, '0');
-	return encodeColor(hex, builtinColors.includes('#' + hex));
 }
 
 /* Recurrence */
@@ -154,23 +150,21 @@ function timesOf({ start, length, isAllDay }: DeviceEvent, timeZone: string): Ti
 	return { start: at(start), end: at(start + length), isAllDay };
 }
 
-function sameRecurrence(first: DeviceEvent, second: DeviceEvent): boolean {
-	return first.recurrence === second.recurrence && [...first.excludes].sort().join() === [...second.excludes].sort().join();
-}
-
 function attendeesOf({ attendees }: DeviceEvent): AttendeeInit[] {
 	return attendees.map(({ email, name }) => ({ email, name }));
 }
 
 /** Reads a new event from the way Android stores it. */
 export function initFromDevice(event: DeviceEvent, timeZone: string): EventInitProp {
+	const color = event.color === null ? null : (event.color & 0xffffff).toString(16).padStart(6, '0');
+
 	return {
 		calId: event.calendarId,
 		summary: event.summary,
 		description: event.description,
 		location: event.location,
 		...timesOf(event, timeZone),
-		color: event.color === null ? null : encodedColor(event.color),
+		color: color && encodeColor(color, builtinColors.includes('#' + color)),
 		recurrence: event.recurrence ? fromDeviceRule(event.recurrence, timeZone, event.isAllDay) : null,
 		recurrenceExcludes: event.excludes,
 		attendees: attendeesOf(event),
@@ -184,7 +178,6 @@ export function initFromDevice(event: DeviceEvent, timeZone: string): EventInitP
  * @returns `null` when nothing was changed
  */
 export function mergeEvent(current: ZonedEvent, before: DeviceEvent, after: DeviceEvent): EventInitProp | null {
-	const { id, created, calendar, ...unchanged } = current;
 	const changed = initFromDevice(after, current.start.timeZoneId);
 	const changes: Partial<EventInitProp> = {};
 
@@ -197,7 +190,7 @@ export function mergeEvent(current: ZonedEvent, before: DeviceEvent, after: Devi
 		Object.assign(changes, { start, end, isAllDay, recurrenceExcludes: movedExcludes(current, changed) });
 	}
 
-	if (!sameRecurrence(before, after)) {
+	if (before.recurrence !== after.recurrence || before.excludes.toSorted().join() != after.excludes.toSorted().join()) {
 		const { recurrence, recurrenceExcludes } = changed;
 		Object.assign(changes, { recurrence, recurrenceExcludes });
 	}
@@ -210,7 +203,7 @@ export function mergeEvent(current: ZonedEvent, before: DeviceEvent, after: Devi
 		changes.attendees = [...kept, ...added];
 	}
 
-	return Object.keys(changes).length ? { ...unchanged, ...changes } : null;
+	return Object.keys(changes).length ? { ...editableEvent(current), ...changes } : null;
 }
 
 /** Identifies one time a recurring event happens from when Android says it would have started. */

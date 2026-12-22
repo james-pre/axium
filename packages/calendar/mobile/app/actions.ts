@@ -1,5 +1,5 @@
-import { eventToICS, type Calendar, type ZonedEvent } from '@axium/calendar/common';
-import { occurrenceKey } from '@axium/calendar/common';
+import { deleteCalendar, deleteEvent, excludeOccurrence, makeDefault } from '@axium/calendar/client/sync';
+import { eventToICS, occurrenceKey, type Calendar, type ZonedEvent } from '@axium/calendar/common';
 import type { SyncStore } from '@axium/client/sync';
 import { saveToDownloads, shareFile, writeCacheFile } from '@axium/mobile/files';
 import fileExport from '@axium/mobile/icons/file-export';
@@ -12,7 +12,7 @@ import { confirmAction, showMenu, toast } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 import { Utils } from '@nativescript/core';
 import { screens } from './screens.svelte';
-import { deleteCalendar, deleteEvent, excludeOccurrence, makeDefault, permissionsFor } from './store.svelte';
+import { permissionsFor, setHidden } from './store.svelte';
 
 const calendarType = 'text/calendar';
 
@@ -39,8 +39,8 @@ async function chooseScope(source: ZonedEvent, title: string, one: () => unknown
 	}
 	await showMenu(
 		{ header: title },
-		{ text: text('calendar.mobile.this_event'), action: one },
-		{ text: text('calendar.mobile.all_events'), action: all }
+		{ text: text('calendar.recurring.this_event'), action: one },
+		{ text: text('calendar.recurring.all_events'), action: all }
 	);
 }
 
@@ -48,7 +48,7 @@ async function chooseScope(source: ZonedEvent, title: string, one: () => unknown
 export function editEvent(event: ZonedEvent, source: ZonedEvent): Promise<void> {
 	return chooseScope(
 		source,
-		text('calendar.mobile.edit_recurring'),
+		text('calendar.recurring.edit'),
 		() =>
 			screens.push({
 				kind: 'editor',
@@ -63,13 +63,13 @@ export function editEvent(event: ZonedEvent, source: ZonedEvent): Promise<void> 
 export function removeEvent(sync: SyncStore, event: ZonedEvent, source: ZonedEvent, ondelete: () => void): Promise<void> {
 	return chooseScope(
 		source,
-		text('calendar.mobile.delete_recurring'),
+		text('calendar.recurring.delete'),
 		async () => {
 			await excludeOccurrence(sync, source, occurrenceKey(event));
 			ondelete();
 		},
 		async () => {
-			const question = source.recurrence ? text('calendar.mobile.delete_all_confirm') : text('event_delete.confirm');
+			const question = source.recurrence ? text('calendar.recurring.delete_all_confirm') : text('event_delete.confirm');
 			if (!(await confirmAction(question, text('generic.delete')))) return;
 			await deleteEvent(sync, source.id);
 			ondelete();
@@ -105,7 +105,9 @@ export function calendarMenu(sync: SyncStore, calendar: Calendar, isOwn: boolean
 			danger: true,
 			async action() {
 				const question = `${text('calendar.delete_confirm', { name: calendar.name })}\n${text('generic.action_irreversible')}`;
-				if (await confirmAction(question, text('generic.delete'))) await deleteCalendar(sync, calendar.id);
+				if (!(await confirmAction(question, text('generic.delete')))) return;
+				await deleteCalendar(sync, calendar.id);
+				setHidden(calendar.id, false);
 			},
 		}
 	);
