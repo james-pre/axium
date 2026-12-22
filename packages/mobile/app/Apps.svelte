@@ -2,12 +2,12 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import plus from '@axium/mobile/icons/plus';
-	import { onIntent } from '@axium/mobile/intents';
+	import { onIntent, openApp } from '@axium/mobile/intents';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Application } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
-	import { addToObtainium, hasObtainium, pluginApps, openApp } from './apps';
+	import { addToObtainium, hasObtainium, pluginApps } from './apps';
 
 	const { debug }: { debug: boolean } = $props();
 
@@ -32,7 +32,7 @@
 			rows="auto, auto"
 			columns="auto, *, auto"
 			class="app"
-			ontap={() => attempt(() => (app.version ? openApp(app) : addToObtainium(app)))}
+			ontap={() => attempt(() => (app.version ? openApp(app.package) : addToObtainium(app)))}
 		>
 			<label row="0" col="0" text={app.name} />
 			{#if debug && app.version}

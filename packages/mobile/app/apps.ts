@@ -19,14 +19,6 @@ export function pluginApps(): AppStatus[] {
 	});
 }
 
-export function openApp(app: MobileApp): void {
-	const context = Utils.android.getApplicationContext();
-	const intent = context.getPackageManager().getLaunchIntentForPackage(app.package);
-	if (!intent) return;
-	intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
-	context.startActivity(intent);
-}
-
 function viewIntent(link: string): android.content.Intent {
 	return new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(link)).addFlags(
 		android.content.Intent.FLAG_ACTIVITY_NEW_TASK

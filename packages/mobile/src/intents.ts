@@ -31,6 +31,14 @@ export function onIntent(listener: Listener): () => void {
 	return () => listeners.delete(listener);
 }
 
+/** Opens an installed app like the launcher does. */
+export function openApp(packageName: string): void {
+	const context = Utils.android.getApplicationContext();
+	const intent = context.getPackageManager().getLaunchIntentForPackage(packageName);
+	if (!intent) return;
+	context.startActivity(intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+}
+
 let lastRequestCode = 0x0a40;
 
 /** Starts an activity for its result, resolving with the intent it returns, or `null` if the user backs out. */

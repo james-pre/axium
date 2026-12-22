@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { SyncStore } from '@axium/client/sync';
-	import type { AccountInfo } from '@axium/mobile/account';
+	import { accountType, type AccountInfo } from '@axium/mobile/account';
+	import { openApp } from '@axium/mobile/intents';
+	import { text } from '@james-pre/locales';
 	import type { Snippet } from 'svelte';
 	import SyncIndicator from './SyncIndicator.svelte';
 	import UserPicture from './UserPicture.svelte';
@@ -29,7 +31,15 @@
 	<stackLayout col="1" orientation="horizontal">
 		<SyncIndicator store={sync} {refresh} verticalAlignment="middle" />
 		{@render children?.()}
-		<UserPicture user={{ id: account.userId, name: account.name }} size={34} verticalAlignment="middle" />
+		<UserPicture
+			user={{ id: account.userId, name: account.name }}
+			size={34}
+			verticalAlignment="middle"
+			accessible
+			accessibilityRole="button"
+			accessibilityLabel={text('mobile.account.open')}
+			ontap={() => openApp(accountType)}
+		/>
 	</stackLayout>
 </gridLayout>
 

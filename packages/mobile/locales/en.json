@@ -5,6 +5,7 @@
 			"token_label": "Axium session",
 			"missing_authenticator": "Install Axium to sign in",
 			"sign_in_cancelled": "Sign-in was cancelled",
+			"open": "Open your Axium account",
 			"missing": "There is no Axium account on this device",
 			"picture": "Profile picture",
 			"picture_failed": "Could not update your profile picture",
