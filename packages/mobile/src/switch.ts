@@ -1,11 +1,5 @@
 import { Switch, colorProperty, type Color } from '@nativescript/core';
-
-/** NativeScript doesn't convert arrays of numbers to `int[]`. */
-function intArray(...values: number[]): number[] {
-	const array = Array.create('int', values.length);
-	for (let i = 0; i < values.length; i++) array[i] = values[i];
-	return array;
-}
+import { intArray } from './native';
 
 /** Creates colors for a switch's checked and unchecked states. */
 function stateColors(checked: Color, unchecked: Color): android.content.res.ColorStateList {
@@ -42,7 +36,7 @@ export class MaterialSwitch extends Switch {
 		if (!view || !color || !backgroundColor || !offBackgroundColor) return;
 
 		view.setThumbTintList(stateColors(offBackgroundColor, color));
-		view.setTrackTintList(stateColors(backgroundColor as Color, offBackgroundColor));
-		view.setTrackDecorationTintList(stateColors(backgroundColor as Color, color));
+		view.setTrackTintList(stateColors(backgroundColor, offBackgroundColor));
+		view.setTrackDecorationTintList(stateColors(backgroundColor, color));
 	}
 }

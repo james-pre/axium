@@ -93,3 +93,27 @@ declare namespace com.google.android.material.materialswitch {
 		setTrackDecorationTintList(colors: android.content.res.ColorStateList): void;
 	}
 }
+
+// `android` is `com.google.android` inside the namespace
+import AndroidProgressBar = android.widget.ProgressBar;
+
+declare namespace com.google.android.material.progressindicator {
+	class BaseProgressIndicator extends AndroidProgressBar {
+		constructor(context: android.content.Context);
+		setIndicatorColor(colors: number[]): void;
+		setIndicatorTrackGapSize(size: number): void;
+		setProgressCompat(progress: number, animated: boolean): void;
+		setTrackColor(color: number): void;
+		setTrackCornerRadius(radius: number): void;
+		setTrackThickness(thickness: number): void;
+	}
+
+	class LinearProgressIndicator extends BaseProgressIndicator {
+		setTrackStopIndicatorSize(size: number): void;
+	}
+
+	class CircularProgressIndicator extends BaseProgressIndicator {
+		setIndicatorInset(inset: number): void;
+		setIndicatorSize(size: number): void;
+	}
+}
