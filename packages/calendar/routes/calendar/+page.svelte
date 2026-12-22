@@ -365,7 +365,6 @@
 			{#each hourLabels as label}
 				<span class="hour">{label}</span>
 			{/each}
-			<span class="hour empty"></span>
 		</div>
 		<div class="cal-content week">
 			{#each weekDays as day (day.toString())}

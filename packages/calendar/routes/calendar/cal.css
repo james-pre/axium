@@ -129,6 +129,7 @@ div.attendees {
 	padding: 1em;
 	border-radius: 1em;
 	background-color: var(--bg-menu);
+	--day-header-height: 5.9rem;
 
 	.cal-content {
 		display: flex;
@@ -143,22 +144,26 @@ div.attendees {
 	flex-direction: column;
 	align-items: stretch;
 	text-align: right;
-	justify-content: space-around;
 	overflow-x: visible;
-	margin-top: 5em;
+	margin-top: var(--day-header-height);
 
+	/* Labels are centered on the line at the top of their hour */
 	.hour {
+		flex: 1 1 0;
+		min-height: 0;
+		line-height: 0;
+		white-space: nowrap;
 		position: relative;
 		padding-right: 1em;
 	}
 
-	.hour:not(.empty)::after {
+	.hour::after {
 		content: '';
 		position: absolute;
 		left: calc(100% - 0.5em);
 		width: calc(100vw - 22em);
 		border-bottom: var(--border-accent);
-		top: 50%;
+		top: 0;
 		z-index: 0;
 		pointer-events: none;
 
@@ -183,7 +188,7 @@ div.attendees {
 	justify-content: center;
 	gap: 0.25em;
 	user-select: none;
-	height: 5.9em;
+	height: var(--day-header-height);
 	flex-shrink: 0;
 	min-width: 0;
 }
