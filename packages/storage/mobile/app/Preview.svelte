@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { AccountInfo } from '@axium/mobile/account';
 	import Icon from '@axium/mobile/components/Icon';
+	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import { openFile } from '@axium/mobile/files';
 	import { iconForMime } from '@axium/mobile/icons';
 	import arrowLeft from '@axium/mobile/icons/arrow-left';
@@ -54,7 +55,7 @@
 		<label col="1" class="name" text={item.name} verticalAlignment="middle" />
 		<gridLayout col="2" class="action" ontap={() => !opening && attempt(open)}>
 			{#if opening}
-				<activityIndicator busy width={20} height={20} />
+				<ProgressRing size={20} />
 			{:else}
 				<Icon icon={arrowUpRight} size={18} />
 			{/if}
@@ -68,7 +69,7 @@
 		<label row="1" class="error list-message" text={text('storage.Preview.error_loading')} textWrap verticalAlignment="top" />
 	{:else if kind && !path}
 		<stackLayout row="1" verticalAlignment="middle">
-			<activityIndicator busy />
+			<ProgressRing size={40} horizontalAlignment="center" marginBottom={12} />
 			<label class="subtle" text={text('storage.Preview.loading')} horizontalAlignment="center" />
 		</stackLayout>
 	{:else if kind == 'image' && path}

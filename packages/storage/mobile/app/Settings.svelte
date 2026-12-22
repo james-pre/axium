@@ -2,6 +2,7 @@
 	import type { AccountInfo } from '@axium/mobile/account';
 	import AppPreferences from '@axium/mobile/components/AppPreferences';
 	import Icon from '@axium/mobile/components/Icon';
+	import NumberBar from '@axium/mobile/components/NumberBar';
 	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import { text } from '@james-pre/locales';
 	import { bytes } from 'utilium/format';
@@ -23,16 +24,14 @@
 	<stackLayout class="Settings">
 		<label class="heading" text={text('page.files.usage.heading')} />
 		{#if store.usage}
-			<stackLayout class="usage">
-				<label
-					text={limit
-						? text('page.files.usage.bar_text', { used: bytes(store.usage.usedBytes), total: bytes(limit) })
-						: text('page.files.usage.bar_text_unlimited', { used: bytes(store.usage.usedBytes) })}
-				/>
-				{#if limit}
-					<progress value={Number(store.usage.usedBytes)} maxValue={limit} />
-				{/if}
-			</stackLayout>
+			<NumberBar
+				max={limit}
+				value={Number(store.usage.usedBytes)}
+				text={limit
+					? text('page.files.usage.bar_text', { used: bytes(store.usage.usedBytes), total: bytes(limit) })
+					: text('page.files.usage.bar_text_unlimited', { used: bytes(store.usage.usedBytes) })}
+				margin="8 20"
+			/>
 		{:else}
 			<activityIndicator busy horizontalAlignment="left" marginLeft={20} />
 		{/if}
@@ -55,16 +54,6 @@
 
 	.heading {
 		margin: 20 20 4 20;
-	}
-
-	.usage {
-		padding: 8 20;
-	}
-
-	progress {
-		margin-top: 8;
-		color: var(--fg-accent);
-		background-color: var(--bg-alt);
 	}
 
 	.row {

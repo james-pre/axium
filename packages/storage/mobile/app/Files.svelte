@@ -4,6 +4,7 @@
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
 	import NavigationBar from '@axium/mobile/components/NavigationBar';
+	import ProgressBar from '@axium/mobile/components/ProgressBar';
 	import arrowsRotate from '@axium/mobile/icons/arrows-rotate';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import folders from '@axium/mobile/icons/folders';
@@ -179,7 +180,7 @@
 		{#if store.upload}
 			<stackLayout class="upload">
 				<label class="subtle" text={store.upload.label} />
-				<progress value={store.upload.uploaded} maxValue={store.upload.total || 1} />
+				<ProgressBar value={store.upload.uploaded / (store.upload.total || 1)} marginTop={6} />
 			</stackLayout>
 		{/if}
 	</stackLayout>
@@ -270,11 +271,5 @@
 
 	.upload {
 		padding: 8 20 0 20;
-	}
-
-	progress {
-		margin-top: 4;
-		color: var(--fg-accent);
-		background-color: var(--bg-alt);
 	}
 </style>
