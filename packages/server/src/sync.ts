@@ -35,7 +35,10 @@ export interface ObjectTypeConfig<K extends keyof Schema> {
 		user: Pick<UserInternal, 'id' | 'roles' | 'tags'>
 	): SelectQueryBuilder<Schema, K, any>;
 	userId?: ReferenceExpression<Schema, K>;
-	/** Matches the objects a user can access, instead of the ones they own or that are shared with them */
+	/**
+	 * Matches the objects a user can access, instead of the ones they own or that are shared with them.
+	 * Updated objects that don't match are removed from the user's devices.
+	 */
 	access?(this: void, user: Pick<UserInternal, 'id' | 'roles' | 'tags'>): (eb: ExpressionBuilder<Schema, K>) => Expression<SqlBool>;
 }
 
@@ -100,7 +103,7 @@ export async function getEvents<T extends { id: string }>(
 			if (obj) {
 				ev.object = cfg.parse(obj);
 				events.push(ev);
-			}
+			} else if (cfg.access && ev.op == 'u') events.push({ ...ev, op: 'd' });
 		}
 	}
 

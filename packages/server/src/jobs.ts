@@ -20,6 +20,8 @@ export interface Context {
 	attempt: number;
 	key: string | null;
 	userId: string | null;
+	/** When the job was due, which is earlier than now if it had to wait */
+	runAt: Date;
 }
 
 export interface Definition<Input> {
@@ -278,7 +280,7 @@ async function runJob(job: Job, definition: Definition<any>, signal: AbortSignal
 		return;
 	}
 
-	const context: Context = { signal, attempt: job.attempts, key: job.key, userId: job.userId };
+	const context: Context = { signal, attempt: job.attempts, key: job.key, userId: job.userId, runAt: job.runAt };
 	const maxAttempts = definition.attempts ?? 1;
 
 	let next: Date | void;
