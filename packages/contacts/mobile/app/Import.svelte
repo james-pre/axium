@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NetworkError } from '@axium/client/requests';
 	import type { SyncStore } from '@axium/client/sync';
 	import Icon from '@axium/mobile/components/Icon';
 	import Overlay from '@axium/mobile/components/Overlay';
@@ -21,10 +22,13 @@
 		error = $state<string | null>(null),
 		/** How many contacts have been handled, while importing */
 		progress = $state<number | null>(null),
-		failures = $state<string[]>([]),
+		/** Why contacts couldn't be imported, by ID */
+		failures = $state.raw(new Map<string, string>()),
 		closed = false;
 
-	const entries = $derived(contacts?.map(contact => ({ contact, isSelected: selected.has(contact.id) })) ?? []);
+	const entries = $derived(
+		contacts?.map(contact => ({ contact, isSelected: selected.has(contact.id), failure: failures.get(contact.id) })) ?? []
+	);
 
 	async function load(): Promise<void> {
 		await allowContacts();
@@ -42,25 +46,30 @@
 
 	async function importSelected(): Promise<void> {
 		const wanted = contacts!.filter(contact => selected.has(contact.id));
-		const problems: string[] = [];
+		let imported = 0;
+		failures = new Map();
 		progress = 0;
 
 		for (const contact of wanted) {
 			if (closed) return;
 			try {
 				await importContact(sync, userId, contact);
+				imported++;
 				selected = selected.difference(new Set([contact.id]));
 				contacts = contacts!.map(other => (other.id == contact.id ? { ...other, isKnown: true } : other));
 			} catch (thrown) {
-				problems.push(`${contact.name}: ${errorMessage(thrown)}`);
+				if (thrown instanceof NetworkError) {
+					toast(errorMessage(thrown));
+					break;
+				}
+				failures = new Map(failures).set(contact.id, errorMessage(thrown));
 			}
 			progress++;
 		}
 
 		progress = null;
-		toast(text('contacts.mobile.imported', { count: wanted.length - problems.length }));
-		if (!problems.length) return onclose();
-		failures = problems;
+		if (imported) toast(text('contacts.mobile.imported', { count: imported }));
+		if (imported == wanted.length) onclose();
 	}
 </script>
 
@@ -89,22 +98,20 @@
 				{#if progress !== null}
 					<ProgressBar value={progress / (progress + selected.size || 1)} />
 				{/if}
-				{#each failures as failure}
-					<label class="error" text={failure} textWrap />
-				{/each}
 			</stackLayout>
 			<listView row="1" items={entries} onitemTap={event => toggle(entries[event.index].contact.id)} separatorColor="transparent">
 				<Template>
 					{#snippet children({ item })}
-						{const { contact, isSelected } = $derived(item as (typeof entries)[number])}
+						{const { contact, isSelected, failure } = $derived(item as (typeof entries)[number])}
 						<gridLayout rows="auto" columns="auto, *, auto" class="row">
 							<Picture col="0" route={null} name={contact.name} size={42} marginRight={16} />
 							<stackLayout col="1" verticalAlignment="middle">
 								<label text={contact.name || text('contacts.mobile.unnamed')} />
 								<label
-									class="subtle"
-									text={text('contacts.mobile.already_known')}
-									visibility={contact.isKnown ? 'visible' : 'collapse'}
+									class={failure ? 'error failure' : 'subtle'}
+									text={failure ?? text('contacts.mobile.already_known')}
+									visibility={failure || contact.isKnown ? 'visible' : 'collapse'}
+									textWrap
 								/>
 							</stackLayout>
 							<Icon
@@ -126,6 +133,10 @@
 	.import {
 		padding: 8 16;
 		margin: 0 8;
+	}
+
+	.failure {
+		font-size: 14;
 	}
 
 	.status {

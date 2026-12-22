@@ -128,18 +128,58 @@ export function rowsOf(contact: Init, relatedName: (id: string) => string | unde
 
 type Country = Address['country'];
 
+/** Common ways to write a country that Android has no name for */
+const countryAliases: Record<string, Country> = {
+	america: 'US',
+	'united states of america': 'US',
+	uk: 'GB',
+	'great britain': 'GB',
+	england: 'GB',
+	scotland: 'GB',
+	wales: 'GB',
+	'northern ireland': 'GB',
+	holland: 'NL',
+};
+
+function normalizeCountry(written: string): string {
+	return written.toLowerCase().replaceAll('.', '').replace(/^the /, '').trim();
+}
+
+function threeLetterCode(locale: java.util.Locale): string {
+	try {
+		return locale.getISO3Country();
+	} catch {
+		return '';
+	}
+}
+
+/** Countries by their codes and their names in the device's language, English and their own languages */
+function countryNames(): Map<string, Country> {
+	const names = new Map<string, Country>(Object.entries(countryAliases));
+	const known = new Set<string>(countries);
+
+	const locales = java.util.Locale.getAvailableLocales();
+	for (let i = 0; i < locales.length; i++) {
+		const country = locales[i].getCountry();
+		if (known.has(country)) names.set(normalizeCountry(locales[i].getDisplayCountry(locales[i])), country as Country);
+	}
+
+	for (const country of countries as Country[]) {
+		const locale = new java.util.Locale('', country);
+		for (const name of [country, threeLetterCode(locale), locale.getDisplayCountry(java.util.Locale.ENGLISH), countryName(country)])
+			if (name) names.set(normalizeCountry(name), country);
+	}
+
+	return names;
+}
+
 let countriesByName: Map<string, Country> | undefined;
 
 function parseCountry(written: string | null): Country {
-	countriesByName ??= new Map(
-		(countries as Country[]).flatMap((country): [string, Country][] => [
-			[country.toLowerCase(), country],
-			[new java.util.Locale('', country).getDisplayCountry(java.util.Locale.ENGLISH).toLowerCase(), country],
-			[(countryName(country) ?? country).toLowerCase(), country],
-		])
-	);
-	const country = countriesByName.get((written ?? deviceCountry()).toLowerCase());
-	if (!country) throw new Error(text('contacts.mobile.unknown_country', { country: written ?? deviceCountry() }));
+	countriesByName ??= countryNames();
+	const name = written ?? deviceCountry();
+	const country = countriesByName.get(normalizeCountry(name));
+	if (!country) throw new Error(text('contacts.mobile.unknown_country', { country: name }));
 	return country;
 }
 
