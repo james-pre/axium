@@ -197,6 +197,23 @@ export function impliedPermissions(config: Pick<AccessControlConfig, 'permission
 	return result;
 }
 
+/** The names of the permissions an access control can have */
+export function permissionNames(config: AccessControlConfig | undefined, control: AccessControl): string[] {
+	return Object.keys(config?.permissions ?? pickPermissions(control));
+}
+
+/** The preset that grants exactly what an access control does */
+export function presetOf(config: AccessControlConfig | undefined, control: AccessControl): string | undefined {
+	return Object.entries(config?.presets ?? {}).find(([, granted]) =>
+		permissionNames(config, control).every(name => !!control[name] == granted.includes(name))
+	)?.[0];
+}
+
+/** Whether a permission is granted because another granted permission implies it */
+export function isImplied(config: AccessControlConfig, permissions: Record<string, unknown>, name: string): boolean {
+	return Object.keys(permissions).some(other => other != name && permissions[other] && impliedPermissions(config, other).has(name));
+}
+
 /** Get a permission and every permission that implies it, directly or indirectly. */
 export function implyingPermissions(config: Pick<AccessControlConfig, 'permissions'>, name: string): Set<string> {
 	return new Set(Object.keys(config.permissions).filter(other => impliedPermissions(config, other).has(name)));

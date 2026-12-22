@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { addToACL, getACL, removeFromACL, text, updateACL, userInfo } from '@axium/client';
 	import type { AccessControl, AccessControllable, UserPublic } from '@axium/core';
-	import { checkAndMatchACL, getTarget, impliedPermissions, pickPermissions, resolvePermissions } from '@axium/core';
+	import { checkAndMatchACL, getTarget, isImplied, permissionNames, presetOf, resolvePermissions } from '@axium/core';
 	import { getAccessControlConfig } from '@axium/core/plugins';
 	import type { HTMLDialogAttributes } from 'svelte/elements';
 	import Discovery, * as discovery from './Discovery.svelte';
@@ -31,22 +31,6 @@
 		customizing = $state<AccessControl>(),
 		draft = $state<Record<string, boolean>>({});
 
-	function permissionNames(control: AccessControl): string[] {
-		return Object.keys(config?.permissions ?? pickPermissions(control));
-	}
-
-	function presetOf(control: AccessControl): string | undefined {
-		return Object.entries(config?.presets ?? {}).find(([, granted]) =>
-			permissionNames(control).every(name => !!control[name] == granted.includes(name))
-		)?.[0];
-	}
-
-	/** Whether a permission is granted because another granted permission implies it */
-	function isImplied(permissions: Record<string, unknown>, name: string): boolean {
-		if (!config) return false;
-		return Object.keys(permissions).some(other => other != name && permissions[other] && impliedPermissions(config, other).has(name));
-	}
-
 	function permissionText(name: string): string {
 		return text(`permission.${itemType}.${name}`, { $default: name });
 	}
@@ -56,9 +40,9 @@
 	}
 
 	function summary(control: AccessControl): string {
-		const preset = presetOf(control);
+		const preset = presetOf(config, control);
 		if (preset) return presetText(preset);
-		const granted = permissionNames(control).filter(name => control[name]);
+		const granted = permissionNames(config, control).filter(name => control[name]);
 		return granted.length ? granted.map(permissionText).join(', ') : text('AccessControlDialog.no_access');
 	}
 
@@ -68,7 +52,7 @@
 
 	function customize(control: AccessControl) {
 		customizing = control;
-		draft = Object.fromEntries(permissionNames(control).map(name => [name, !!control[name]]));
+		draft = Object.fromEntries(permissionNames(config, control).map(name => [name, !!control[name]]));
 		customDialog?.showModal();
 	}
 </script>
@@ -97,7 +81,7 @@
 		</div>
 
 		{#each acl as control (getTarget(control))}
-			{const preset = $derived(presetOf(control))}
+			{const preset = $derived(presetOf(config, control))}
 			<div class="AccessControl">
 				<div class="target">
 					{#if control.userId}
@@ -139,10 +123,10 @@
 							try {
 								await update(
 									control,
-									Object.fromEntries(permissionNames(control).map(name => [name, granted.includes(name)]))
+									Object.fromEntries(permissionNames(config, control).map(name => [name, granted.includes(name)]))
 								);
 							} catch (error) {
-								select.value = presetOf(control) ?? '';
+								select.value = presetOf(config, control) ?? '';
 								await toast('error', error);
 							}
 						}}
@@ -245,7 +229,7 @@
 	<div class="permissions">
 		{#each Object.keys(draft) as name}
 			{const id = `${item.id}.custom.${name}`}
-			{const implied = $derived(isImplied(draft, name))}
+			{const implied = $derived(!!config && isImplied(config, draft, name))}
 			<span class="icon-text">
 				<input
 					{id}

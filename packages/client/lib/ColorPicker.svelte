@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { decodeColor, encodeColor } from '@axium/core/color';
+	import { builtinColors, decodeColor, encodeColor } from '@axium/core/color';
 	import Icon from './Icon.svelte';
 	import Popover from './Popover.svelte';
 
@@ -12,20 +12,6 @@
 	} = $props();
 
 	const id = $props.id();
-
-	const builtinColors = [
-		'#ff0000', // red
-		'#ff7f00', // orange
-		'#ffff00', // yellow
-		'#bfff00', // lime green
-		'#00ff00', // green
-		'#00ff7f', // spring green
-		'#00ffff', // cyan
-		'#007fff', // sky blue
-		'#0000ff', // blue
-		'#7f00ff', // violet
-		'#ff00ff', // magenta
-	];
 
 	const builtinEncoded = builtinColors.map(col => encodeColor(col, true));
 
