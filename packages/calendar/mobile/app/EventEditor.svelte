@@ -22,10 +22,10 @@
 	import repeat from '@axium/mobile/icons/regular/repeat';
 	import userGroup from '@axium/mobile/icons/regular/user-group';
 	import xmark from '@axium/mobile/icons/xmark';
-	import { attempt, confirmAction, errorMessage, focusField, onBack, pickDate, pickTime } from '@axium/mobile/ui';
+	import { attempt, confirmAction, errorMessage, focusField, pickDate, pickTime } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
-	import { onDestroy, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import RecurrenceEditor from './RecurrenceEditor.svelte';
 	import Reminders from './Reminders.svelte';
 	import { calendarColor, currentUser, defaultCalendar, permissionsFor, preferences, store } from './store.svelte';
@@ -218,14 +218,6 @@
 		if (written() != untouched && !(await confirmAction(text('mobile.discard_edits'), text('mobile.discard')))) return;
 		onclose();
 	}
-
-	onDestroy(
-		onBack(() => {
-			if (customizing) customizing = false;
-			else void close();
-			return true;
-		})
-	);
 
 	function dateText(date: Temporal.PlainDate): string {
 		const isThisYear = date.year == Temporal.Now.plainDateISO().year;

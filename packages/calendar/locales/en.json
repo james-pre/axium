@@ -23,14 +23,12 @@
 			"until": "Until {time}",
 			"default": "Default",
 			"no_events": "Nothing planned",
-			"no_app": "No app on this phone can open this",
 			"views": {
 				"schedule": "Schedule",
 				"day": "Day",
 				"week": "Week",
 				"month": "Month"
 			},
-			"go_to_date": "Go to a date",
 			"none_yet": "You don't have a calendar yet",
 			"start": "Starts",
 			"end": "Ends",
@@ -102,8 +100,6 @@
 			"title": "Reminders",
 			"add": "Add reminder",
 			"remove": "Remove reminder",
-			"none": "No reminders",
-			"default": "Default reminders",
 			"before": "{duration} before",
 			"after": "{duration} after it starts",
 			"at_start": "When it starts",

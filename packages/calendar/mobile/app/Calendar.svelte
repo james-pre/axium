@@ -8,6 +8,7 @@
 	import DeviceSyncOffer from '@axium/mobile/components/DeviceSyncOffer';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import IconButton from '@axium/mobile/components/IconButton';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import NavigationBar from '@axium/mobile/components/NavigationBar';
 	import Sharing from '@axium/mobile/components/Sharing';
 	import plus from '@axium/mobile/icons/plus';
@@ -16,9 +17,10 @@
 	import calendarWeek from '@axium/mobile/icons/regular/calendar-week';
 	import calendars from '@axium/mobile/icons/regular/calendars';
 	import list from '@axium/mobile/icons/regular/list-ul';
+	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import * as userPreferences from '@axium/client/preferences';
-	import { errorMessage, onBack, pickDate, toast } from '@axium/mobile/ui';
+	import { errorMessage, pickDate, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, Application, ApplicationSettings, type ScrollView } from '@nativescript/core';
 	import { flushSync, onDestroy, untrack } from 'svelte';
@@ -54,9 +56,7 @@
 		now = $state.raw(Temporal.Now.zonedDateTimeISO(store.timeZone)),
 		date = $state.raw(Temporal.Now.plainDateISO()),
 		/** The day the schedule is scrolled to */
-		scrolledTo = $state.raw(Temporal.Now.plainDateISO()),
-		loading = $state(false),
-		error = $state<string | null>(null);
+		scrolledTo = $state.raw(Temporal.Now.plainDateISO());
 
 	const today = $derived(now.toPlainDate());
 	const shownDate = $derived(view == 'schedule' ? scrolledTo : view == 'week' ? startOfWeek(date, firstDay) : date);
@@ -132,19 +132,11 @@
 	}
 
 	/** Brings the calendars up to date, keeping the saved ones when that fails, such as offline. */
-	async function load(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			await Promise.all([pullCalendars(account), loadPreferences()]);
-			shown.refresh();
-			await deviceSync.run(sync);
-		} catch (thrown) {
-			error = errorMessage(thrown);
-		} finally {
-			loading = false;
-		}
-	}
+	const loader = new Loader(async () => {
+		await Promise.all([pullCalendars(account), loadPreferences()]);
+		shown.refresh();
+		await deviceSync.run(sync);
+	});
 
 	function close(): void {
 		screens.pop();
@@ -174,7 +166,7 @@
 
 	/** Gets an event a link opened, which may be newer than the last sync. */
 	async function loadLinked(id: string): Promise<void> {
-		await load();
+		await loader.run();
 		if (!findEvent(id)) toast(text('calendar.open_missing'));
 	}
 
@@ -202,7 +194,7 @@
 	/** Closes an event or calendar that was deleted, such as on another device. */
 	$effect(() => {
 		const top = screens.at(-1);
-		if (!top || !store.ready || loading) return;
+		if (!top || !store.ready || loader.loading) return;
 		if (top.kind == 'event' && !findEvent(top.id)) close();
 		if (top.kind == 'sharing' && !store.calendars.some(calendar => calendar.id == top.id)) close();
 	});
@@ -223,20 +215,12 @@
 	onDestroy(() => clearTimeout(reminderTimer));
 	Application.on(Application.resumeEvent, resume);
 	onDestroy(() => Application.off(Application.resumeEvent, resume));
-	onDestroy(
-		onBack(() => {
-			// the editor handles this itself, asking about unsaved changes
-			if (!screens.length || screens.at(-1)?.kind == 'editor') return false;
-			close();
-			return true;
-		})
-	);
-	void load();
+	void loader.run();
 </script>
 
 <gridLayout class="Calendar" rows="*, auto">
 	<gridLayout row="0" rows="auto, auto, *">
-		<AppHeader row="0" {title} {account} {sync} refresh={load} ontitle={chooseDay}>
+		<AppHeader row="0" {title} {account} {sync} refresh={loader.run} ontitle={chooseDay}>
 			<gridLayout
 				class="today"
 				verticalAlignment="middle"
@@ -261,7 +245,14 @@
 
 			{#if view == 'schedule'}
 				<gridLayout row="2">
-					<Schedule {date} {today} refreshing={loading} onrefresh={load} onopen={open} onmonth={day => (scrolledTo = day)} />
+					<Schedule
+						{date}
+						{today}
+						refreshing={loader.loading}
+						onrefresh={loader.run}
+						onopen={open}
+						onmonth={day => (scrolledTo = day)}
+					/>
 				</gridLayout>
 			{:else}
 				{#key view}
@@ -292,10 +283,8 @@
 			{/if}
 
 			<FloatingButton row="2" icon={plus} accessibilityLabel={text('calendar.new_event')} ontap={create} />
-		{:else if error}
-			<label row="2" class="error list-message" text={error} textWrap verticalAlignment="top" />
 		{:else}
-			<activityIndicator row="2" busy verticalAlignment="top" marginTop={32} />
+			<LoadStatus row="2" error={loader.error} onretry={loader.run} />
 		{/if}
 	</gridLayout>
 

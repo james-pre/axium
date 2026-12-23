@@ -8,9 +8,8 @@ import star from '@axium/mobile/icons/star';
 import shareNodes from '@axium/mobile/icons/share-nodes';
 import trash from '@axium/mobile/icons/trash';
 import userGroup from '@axium/mobile/icons/user-group';
-import { confirmAction, showMenu, toast } from '@axium/mobile/ui';
+import { confirmAction, openLink, showMenu } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
-import { Utils } from '@nativescript/core';
 import { screens } from './screens.svelte';
 import { permissionsFor, setHidden } from './store.svelte';
 
@@ -23,12 +22,11 @@ function eventFile(event: ZonedEvent): { path: string; name: string } {
 
 async function exportEvent(event: ZonedEvent): Promise<void> {
 	const { path, name } = eventFile(event);
-	if (await saveToDownloads(path, name, calendarType)) toast(text('mobile.files.saved'));
+	await saveToDownloads(path, name, calendarType);
 }
 
 export function openMap(location: string): void {
-	const isLink = /^https?:\/\//i.test(location);
-	if (!Utils.openUrl(isLink ? location : 'geo:0,0?q=' + encodeURIComponent(location))) throw new Error(text('calendar.mobile.no_app'));
+	openLink(/^https?:\/\//i.test(location) ? location : 'geo:0,0?q=' + encodeURIComponent(location));
 }
 
 /** Runs `one` or `all` depending on which events the user means, asking only for recurring ones. */

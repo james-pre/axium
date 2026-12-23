@@ -7,9 +7,10 @@
 	import type { Occurrence } from '@axium/calendar/client/occurrences';
 	import { formatEventTimes } from '@axium/calendar/common';
 	import { backgroundColor, textColor } from '@axium/mobile/color';
+	import { clearFloatingButton } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
-	import { Utils, type ListView } from '@nativescript/core';
+	import type { EventData, ListView } from '@nativescript/core';
 	import { isAllDay, isOn } from './layout';
 	import { answerStyle, eventColor, occurrencesBetween } from './store.svelte';
 
@@ -97,9 +98,9 @@
 		(list?.android as android.widget.ListView | undefined)?.setSelection(position);
 	}
 
-	function setup(listView: ListView): void {
-		list = listView;
-		const view = listView.android as android.widget.ListView;
+	function setup(event: EventData): void {
+		list = event.object as ListView;
+		const view = list.android as android.widget.ListView;
 		view.setOnScrollListener(
 			new android.widget.AbsListView.OnScrollListener({
 				onScroll(_view, first, count, total) {
@@ -113,9 +114,7 @@
 				onScrollStateChanged() {},
 			})
 		);
-		// keeps the last events clear of the floating button
-		view.setClipToPadding(false);
-		view.setPadding(0, 0, 0, Utils.layout.toDevicePixels(96));
+		clearFloatingButton(event);
 		scrollTo(date);
 	}
 
@@ -135,7 +134,7 @@
 		items={entries}
 		itemTemplateSelector={(entry: Entry) => ('month' in entry ? 'month' : 'event')}
 		onitemTap={event => open(event.index)}
-		onloaded={event => setup(event.object as ListView)}
+		onloaded={setup}
 		separatorColor="transparent"
 	>
 		<Template key="month">
