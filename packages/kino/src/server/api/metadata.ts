@@ -9,6 +9,7 @@ import type { KinoUpload } from '../../common.js';
 import { getEpisode, getMovie, getSeason, getTv } from '../db.js';
 import * as downloads from '../downloads.js';
 import { episodePath, moviePath, removeMedia } from '../media.js';
+import * as remux from '../remux.js';
 
 /**
  * Deleting an upload throws away data for everyone, so it is restricted to administrators
@@ -67,7 +68,7 @@ addRoute({
 
 		if (!upload) error(404, 'This movie has not been uploaded');
 
-		await downloads.stop({ type: 'movie', id });
+		await Promise.all([downloads.stop({ type: 'movie', id }), remux.cancel({ type: 'movie', id })]);
 
 		// The row is gone either way; a file we can't remove would only waste space
 		const removed = removeMedia(moviePath(id));
@@ -178,7 +179,8 @@ addRoute({
 
 		if (!upload) error(404, 'This episode has not been uploaded');
 
-		await downloads.stop({ type: 'episode', id, season, episode });
+		const target = { type: 'episode' as const, id, season, episode };
+		await Promise.all([downloads.stop(target), remux.cancel(target)]);
 
 		const removed = removeMedia(episodePath(id, season, episode));
 		io.info(`Kino: deleted episode ${id} S${season}E${episode} (${removed.length} file(s))`);

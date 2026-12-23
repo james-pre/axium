@@ -3,9 +3,10 @@
 	import { FormDialog, Icon } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import type { User } from '@axium/core';
-	import type { KinoDownloadTarget, KinoUpload } from '@axium/kino/common';
+	import type { KinoMediaTarget, KinoUpload } from '@axium/kino/common';
 	import { bytes as formatBytes } from 'utilium/format';
 	import AddToLibrary from './AddToLibrary.svelte';
+	import FailedRemux from './FailedRemux.svelte';
 
 	interface Props {
 		/** The upload backing this movie/episode, or nullish when nothing has been uploaded */
@@ -15,7 +16,7 @@
 		/** The `/raw` URL the file is downloaded from */
 		dataURL: string;
 		/** The movie or episode, for downloading it */
-		target: KinoDownloadTarget;
+		target: KinoMediaTarget;
 		user?: Pick<User, 'id' | 'isAdmin'>;
 		/** Whether the current user may delete the upload */
 		canDelete?: boolean;
@@ -61,6 +62,9 @@
 		<span class="subtle">
 			{text('kino.uploaded_detail', { date: upload.uploadedAt.toLocaleDateString(), size: formatBytes(upload.size) })}
 		</span>
+		{#if user?.isAdmin}
+			<FailedRemux {target} />
+		{/if}
 	{:else}
 		<AddToLibrary
 			{target}

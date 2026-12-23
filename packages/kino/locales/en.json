@@ -103,6 +103,11 @@
 			"upload": "Upload a file",
 			"magnet": "Download from a magnet link"
 		},
+		"remux_failed": {
+			"message": "This couldn't be prepared for playback, so it might not play.",
+			"retry": "Try again",
+			"retrying": "Trying again"
+		},
 		"magnet": {
 			"title": "Download from a magnet link",
 			"label": "Magnet link",

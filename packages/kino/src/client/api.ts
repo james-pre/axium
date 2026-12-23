@@ -9,6 +9,8 @@ import type {
 	KinoDownload,
 	KinoDownloadInit,
 	KinoEpisode,
+	KinoFailedRemux,
+	KinoMediaTarget,
 	KinoMovie,
 	KinoSearchPick,
 	KinoSearchResults,
@@ -18,7 +20,7 @@ import type {
 	KinoViewFilter,
 	KinoViewInit,
 } from '../common.js';
-import { KinoUpload } from '../common.js';
+import { KinoUpload, targetsOverlap } from '../common.js';
 import { mediaTypeOf, type UploadFile } from './files.js';
 
 /** Build an absolute URL for one of kino's `/raw` endpoints */
@@ -262,6 +264,17 @@ export async function startDownload(init: KinoDownloadInit): Promise<KinoDownloa
 /** Cancel a download, stop seeding it, or dismiss its failure */
 export async function cancelDownload(hash: string): Promise<KinoDownload> {
 	return await fetchAPI('DELETE', 'kino/downloads/:hash', undefined, hash);
+}
+
+/** The error that stopped a file from being remuxed for playback, if it failed. Administrators only. */
+export async function getFailedRemux(target: KinoMediaTarget): Promise<KinoFailedRemux | undefined> {
+	const failed = await fetchAPI('GET', 'kino/remux');
+	return failed.find(remux => targetsOverlap(remux.target, target));
+}
+
+/** Try a failed remux again. Administrators only. */
+export async function retryRemux(target: KinoMediaTarget): Promise<void> {
+	await fetchAPI('POST', 'kino/remux', target);
 }
 
 /** Pick which media file to download, when a torrent has more than one */

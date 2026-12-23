@@ -288,6 +288,17 @@ export const KinoDownloadTarget = z.discriminatedUnion('type', [
 ]);
 export type KinoDownloadTarget = z.infer<typeof KinoDownloadTarget>;
 
+/** A single movie or episode */
+export const KinoMediaTarget = z.discriminatedUnion('type', [KinoDownloadTarget.options[0], KinoDownloadTarget.options[2]]);
+export type KinoMediaTarget = z.infer<typeof KinoMediaTarget>;
+
+/** A file that couldn't be remuxed for playback */
+export const KinoFailedRemux = z.object({
+	target: KinoMediaTarget,
+	error: z.string().nullable(),
+});
+export interface KinoFailedRemux extends z.infer<typeof KinoFailedRemux> {}
+
 /** Whether two targets include any of the same movie or episodes */
 export function targetsOverlap(a: KinoDownloadTarget, b: KinoDownloadTarget): boolean {
 	if (a.id != b.id || (a.type == 'movie') != (b.type == 'movie')) return false;
@@ -404,6 +415,12 @@ const KinoAPI = {
 	},
 	'kino/downloads/:hash/select': {
 		POST: [KinoDownloadSelect, KinoDownload],
+	},
+	'kino/remux': {
+		/** Lists failed remuxes. Administrators only. */
+		GET: KinoFailedRemux.array(),
+		/** Tries a failed remux again. Administrators only. */
+		POST: [KinoMediaTarget, z.object({})],
 	},
 	'kino/movies': {
 		GET: KinoMovie.array(),

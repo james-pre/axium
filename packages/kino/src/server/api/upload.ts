@@ -10,7 +10,8 @@ import { dirname } from 'node:path';
 import { omit, pick } from 'utilium';
 import { KinoMovieUploadInit, KinoTvUploadInit } from '../../common.js';
 import { getEpisode, getMovie } from '../db.js';
-import { applyMetadata, episodePath, extensionForType, moviePath, remuxUpload } from '../media.js';
+import { applyMetadata, episodePath, extensionForType, moviePath } from '../media.js';
+import * as remux from '../remux.js';
 import { tmdb } from '../tmdb.js';
 import { ID } from './metadata.js';
 
@@ -77,10 +78,9 @@ movieUploads.addEndpoint('/raw/kino/movies/upload', async upload => {
 
 		await applyMetadata(base + ext, ext, upload.data);
 
-		await tx.commit().execute();
+		await remux.start({ type: 'movie', id: upload.data.id }, tx);
 
-		// Runs in the background; until it finishes the original is served
-		void remuxUpload(base);
+		await tx.commit().execute();
 
 		return item;
 	} catch (error: any) {
@@ -148,9 +148,9 @@ tvUploads.addEndpoint('/raw/kino/tv/:id/upload', async upload => {
 
 		await applyMetadata(base + ext, ext, upload.data);
 
-		await tx.commit().execute();
+		await remux.start({ type: 'episode', id, season: season_number, episode: episode_number }, tx);
 
-		void remuxUpload(base);
+		await tx.commit().execute();
 
 		return item;
 	} catch (error: any) {

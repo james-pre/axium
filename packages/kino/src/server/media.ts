@@ -3,7 +3,7 @@ import * as io from 'ioium/node';
 import * as kt from 'kinotool';
 import { existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { mediaExtensions, mediaTypes, type MediaExt } from '../common.js';
+import { mediaExtensions, mediaTypes, type KinoMediaTarget, type MediaExt } from '../common.js';
 
 export { extensionForType, mediaExtensions, mediaTypes, type MediaExt } from '../common.js';
 
@@ -15,6 +15,11 @@ export function moviePath(id: number): string {
 /** Path of an episode's files, without an extension */
 export function episodePath(id: number, season: number, episode: number): string {
 	return join(getConfig('@axium/kino').data_dir, 'tv', id.toString(), season.toString(), episode.toString());
+}
+
+/** Path of a movie or episode's files, without an extension */
+export function mediaPath(target: KinoMediaTarget): string {
+	return target.type == 'movie' ? moviePath(target.id) : episodePath(target.id, target.season, target.episode);
 }
 
 export interface ResolvedMedia {
@@ -52,38 +57,6 @@ export function removeMedia(base: string): string[] {
 	const files = mediaFiles(base);
 	for (const file of files) rmSync(file, { force: true });
 	return files;
-}
-
-/**
- * Remux a freshly uploaded MKV to MP4, if the config asks for it.
- * Until it finishes, `resolveMedia` keeps serving the MKV.
- */
-export async function remuxUpload(base: string): Promise<void> {
-	const { remux } = getConfig('@axium/kino');
-	if (remux == 'original') return;
-
-	const input = base + '.mkv',
-		output = base + '.mp4';
-
-	// Nothing to do for files that were uploaded as MP4 or have already been remuxed
-	if (!existsSync(input) || existsSync(output)) return;
-
-	io.info('Kino: remuxing', input);
-
-	try {
-		await kt.remux.run(input, output);
-	} catch (e: any) {
-		io.warn(`Kino: could not remux ${input}:`, io.errorText(e));
-		return;
-	}
-
-	io.info('Kino: remuxed', input);
-
-	/**
-	 * Deleting the original is safe while it is being read: the inode survives until every
-	 * open handle is closed, and new requests resolve to the MP4.
-	 */
-	if (getConfig('@axium/kino').remux == 'replace') rmSync(input, { force: true });
 }
 
 /**

@@ -7,10 +7,19 @@ import type { Selectable } from 'kysely';
 import { rmSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { pick } from 'utilium';
-import type { KinoDownload, KinoDownloadChoice, KinoDownloadInit, KinoDownloadState, KinoDownloadTarget, MediaExt } from '../common.js';
+import type {
+	KinoDownload,
+	KinoDownloadChoice,
+	KinoDownloadInit,
+	KinoDownloadState,
+	KinoDownloadTarget,
+	KinoMediaTarget,
+	MediaExt,
+} from '../common.js';
 import { mediaExtensions, mediaTypes, targetsOverlap } from '../common.js';
 import { getEpisode, getMovie, getSeason } from './db.js';
-import { applyMetadata, episodePath, moviePath, remuxUpload } from './media.js';
+import { applyMetadata, mediaPath } from './media.js';
+import * as remux from './remux.js';
 
 type DownloadRow = Selectable<Schema['kino_downloads']>;
 
@@ -68,8 +77,7 @@ function matchEpisodes(files: kt.torrent.File[], episodes: kt.Episode[]): kt.Epi
 
 interface Placement {
 	file: kt.torrent.File;
-	/** Library path, without an extension */
-	base: string;
+	target: KinoMediaTarget;
 	ext: MediaExt;
 	data: kt.Movie | kt.Episode;
 }
@@ -211,7 +219,7 @@ class LibraryDownload {
 
 			return files.map((file, i) => ({
 				file,
-				base: episodePath(target.id, target.season, matched[i].episode_number),
+				target: { type: 'episode', id: target.id, season: target.season, episode: matched[i].episode_number },
 				ext: extensionOf(file),
 				data: matched[i],
 			}));
@@ -221,11 +229,11 @@ class LibraryDownload {
 		const [file] = files;
 
 		return target.type == 'movie'
-			? [{ file, base: moviePath(target.id), ext: extensionOf(file), data: await getMovie(target.id) }]
+			? [{ file, target, ext: extensionOf(file), data: await getMovie(target.id) }]
 			: [
 					{
 						file,
-						base: episodePath(target.id, target.season, target.episode),
+						target,
 						ext: extensionOf(file),
 						data: await getEpisode(target.id, target.season, target.episode),
 					},
@@ -262,10 +270,10 @@ class LibraryDownload {
 							.execute();
 				}
 
-				await download.move(new Map(placements.map(({ file, base, ext }) => [file.index, base + ext])));
+				await download.move(new Map(placements.map(({ file, target, ext }) => [file.index, mediaPath(target) + ext])));
 			});
 
-			io.info('Kino: downloaded', placements.map(({ base, ext }) => base + ext).join(', '));
+			io.info('Kino: downloaded', placements.map(({ target, ext }) => mediaPath(target) + ext).join(', '));
 
 			if (seed) {
 				this.row.seeding = true;
@@ -275,12 +283,13 @@ class LibraryDownload {
 				await this.forget();
 			}
 
-			for (const { base, ext, data } of placements) {
+			for (const { target, ext, data } of placements) {
+				const path = mediaPath(target) + ext;
 				// Seeding needs the file to stay exactly as it was downloaded
-				if (seed) io.info('Kino: not writing metadata to', base + ext, 'since it is being seeded');
-				else await applyMetadata(base + ext, ext, data);
+				if (seed) io.info('Kino: not writing metadata to', path, 'since it is being seeded');
+				else await applyMetadata(path, ext, data);
 
-				void remuxUpload(base);
+				await remux.start(target);
 			}
 		} catch (error) {
 			await this.fail(error);

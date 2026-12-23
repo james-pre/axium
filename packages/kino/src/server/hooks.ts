@@ -5,6 +5,7 @@ import '../common.js';
 import './api/downloads.js';
 import './api/metadata.js';
 import './api/raw.js';
+import './api/remux.js';
 import './api/search.js';
 import './api/stats.js';
 import './api/upload.js';

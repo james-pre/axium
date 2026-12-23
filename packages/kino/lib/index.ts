@@ -2,6 +2,7 @@ export { default as AddToLibrary } from './AddToLibrary.svelte';
 export { default as DownloadStatus } from './DownloadStatus.svelte';
 export { default as DropZone } from './DropZone.svelte';
 export { default as EpisodeList } from './EpisodeList.svelte';
+export { default as FailedRemux } from './FailedRemux.svelte';
 export { default as MediaActions } from './MediaActions.svelte';
 export { default as MediaCard } from './MediaCard.svelte';
 export { default as MediaDetail } from './MediaDetail.svelte';
