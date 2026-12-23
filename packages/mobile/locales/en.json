@@ -56,7 +56,12 @@
 		},
 		"video": {
 			"play": "Play",
-			"pause": "Pause"
+			"pause": "Pause",
+			"skip_back": "Go back {seconds} seconds",
+			"skip_forward": "Go forward {seconds} seconds",
+			"skipped_back": "-{seconds} seconds",
+			"skipped_forward": "+{seconds} seconds",
+			"picture_in_picture": "Picture in picture"
 		},
 		"back": "Back",
 		"more": "More",

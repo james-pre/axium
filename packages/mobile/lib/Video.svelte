@@ -1,11 +1,24 @@
+<!--
+	@component
+	Shows a video with controls over it, which hide while it plays.
+	Tapping shows or hides them, and double tapping either side skips.
+-->
+
 <script lang="ts">
-	import { token } from '@axium/client/requests';
+	import arrowRotateLeft from '@axium/mobile/icons/arrow-rotate-left';
 	import arrowRotateRight from '@axium/mobile/icons/arrow-rotate-right';
 	import pause from '@axium/mobile/icons/pause';
 	import play from '@axium/mobile/icons/play';
+	import { skipDuration, VideoPlayback } from '@axium/mobile/playback.svelte';
 	import { text } from '@james-pre/locales';
-	import type { CreateViewEventData } from '@nativescript/core';
-	import { onDestroy } from 'svelte';
+	import {
+		AccessibilityRole,
+		type CreateViewEventData,
+		type TapGestureEventData,
+		type TouchGestureEventData,
+		type View,
+	} from '@nativescript/core';
+	import { onDestroy, type Snippet } from 'svelte';
 	import { duration as formatDuration } from 'utilium/format';
 	import Icon from './Icon.svelte';
 	import ProgressRing from './ProgressRing.svelte';
@@ -13,164 +26,205 @@
 	const {
 		src,
 		onerror,
+		playback = new VideoPlayback({ src: src!, onerror }),
+		hideControls = false,
+		top,
+		actions,
 		...rest
 	}: {
-		/** Played as it downloads, using the account's session */
-		src: string;
+		/** Played as it downloads, using the account's session. Not needed with `playback`. */
+		src?: string;
 		/** Runs when the video can't be played */
 		onerror?(): void;
+		/** Plays the video, for controlling it from outside. It is closed along with this component. */
+		playback?: VideoPlayback;
+		/** Shows only the video */
+		hideControls?: boolean;
+		/** Shown at the top along with the controls */
+		top?: Snippet;
+		/** Shown next to the timeline */
+		actions?: Snippet;
 		[key: string]: unknown;
 	} = $props();
 
-	/** How long the controls stay over a playing video, in milliseconds */
-	const hideDelay = 3000;
+	/** How long the controls stay over a playing video */
+	const hideDelay = Temporal.Duration.from({ seconds: 3 });
 
-	let video: android.widget.VideoView | undefined, hideTimer: ReturnType<typeof setTimeout> | undefined;
+	/** How long a skip is shown for */
+	const skipDelay = Temporal.Duration.from({ milliseconds: 700 });
 
-	let ready = $state(false),
-		buffering = $state(false),
-		playing = $state(false),
-		ended = $state(false),
-		controls = $state(true),
-		/** In milliseconds */
-		position = $state(0),
-		/** In milliseconds */
-		duration = $state(0);
+	let hideTimer: ReturnType<typeof setTimeout> | undefined, skipTimer: ReturnType<typeof setTimeout> | undefined;
 
-	function create(event: CreateViewEventData): void {
-		const { MediaPlayer } = android.media;
-		video = new android.widget.VideoView(event.context);
+	let controls = $state(true),
+		/** Where the timeline is being dragged to, in seconds */
+		dragged = $state<number | null>(null),
+		/** How far double taps in a row skipped, in seconds */
+		skipped = $state(0),
+		/** The space for the video, in device-independent pixels */
+		space = $state({ width: 0, height: 0 });
 
-		video.setOnPreparedListener(
-			new MediaPlayer.OnPreparedListener({
-				onPrepared() {
-					duration = Math.max(video!.getDuration(), 0);
-					ready = true;
-					// Seeking shows a frame before the video plays
-					video!.seekTo(position || 1);
-				},
-			})
-		);
-		video.setOnInfoListener(
-			new MediaPlayer.OnInfoListener({
-				onInfo(_, what) {
-					if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) buffering = true;
-					if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) buffering = false;
-					return false;
-				},
-			})
-		);
-		video.setOnCompletionListener(
-			new MediaPlayer.OnCompletionListener({
-				onCompletion() {
-					position = duration;
-					playing = false;
-					ended = true;
-					showControls();
-				},
-			})
-		);
-		video.setOnErrorListener(
-			new MediaPlayer.OnErrorListener({
-				onError() {
-					onerror?.();
-					return true;
-				},
-			})
-		);
+	const shown = $derived(!hideControls && (controls || !playback.playing));
+	const loading = $derived(!playback.failed && (!playback.ready || (playback.buffering && playback.playing)));
+	const position = $derived(dragged ?? playback.position);
 
-		const headers = new java.util.HashMap<string, string>();
-		if (token) headers.put('Authorization', 'Bearer ' + token);
-		video.setVideoURI(android.net.Uri.parse(src), headers);
-		event.view = video;
-	}
+	/** How much to scale the video by so it fills the space */
+	const scale = $derived(playback.width ? Math.min(space.width / playback.width, space.height / playback.height) : 0);
 
 	function showControls(): void {
 		controls = true;
 		clearTimeout(hideTimer);
-		if (playing) hideTimer = setTimeout(() => (controls = false), hideDelay);
+		hideTimer = setTimeout(() => dragged === null && (controls = false), hideDelay.total('milliseconds'));
 	}
 
+	/** Keeps the controls for a moment after the video starts, ends or stops. */
+	$effect(() => {
+		void playback.playing;
+		showControls();
+	});
+
 	function toggleControls(): void {
-		if (!controls || !playing) return showControls();
+		// The second tap of a double tap is also reported by itself
+		if (skipped) return;
+		if (!shown) return showControls();
 		clearTimeout(hideTimer);
 		controls = false;
 	}
 
-	function togglePlaying(): void {
-		if (!video || !ready) return;
-		if (playing) video.pause();
-		else {
-			if (ended) video.seekTo(0);
-			video.start();
+	function skip(by: number): void {
+		playback.skip(by);
+		if (controls) showControls();
+	}
+
+	function skipSide(event: TapGestureEventData): void {
+		if (!playback.ready) return;
+		const back = event.getX() < (event.object as View).getActualSize().width / 2;
+		const by = back ? -skipDuration.seconds : skipDuration.seconds;
+
+		playback.skip(by);
+		skipped = Math.sign(skipped) == Math.sign(by) ? skipped + by : by;
+		clearTimeout(skipTimer);
+		skipTimer = setTimeout(() => (skipped = 0), skipDelay.total('milliseconds'));
+	}
+
+	/** Seeks once the timeline is let go of, since each seek has to load that part of the video. */
+	function drag({ action }: TouchGestureEventData): void {
+		if (action == 'down') {
+			clearTimeout(hideTimer);
+			dragged = playback.position;
 		}
-		playing = !playing;
-		ended = false;
-		showControls();
+		if ((action != 'up' && action != 'cancel') || dragged === null) return;
+		// The slider reports its last value after this event
+		setTimeout(() => {
+			if (dragged !== null) playback.seek(dragged);
+			dragged = null;
+			showControls();
+		});
 	}
 
 	/** The slider also reports the positions it is given while the video plays. */
-	function seek(value: number): void {
-		const target = Math.round(value);
-		if (!video || !ready || target == position) return;
-		position = target;
-		ended = false;
-		video.seekTo(target);
-		showControls();
+	function slide(value: number): void {
+		if (dragged !== null) dragged = value / 1000;
+		else if (Math.abs(value / 1000 - playback.position) > 1) playback.seek(value / 1000);
 	}
 
-	const ticking = setInterval(() => {
-		if (!video) return;
-		// Android stops the video when the app goes to the background
-		playing = video.isPlaying();
-		if (playing) position = Math.min(video.getCurrentPosition(), duration);
-		else if (!controls) showControls();
-	}, 250);
-
 	onDestroy(() => {
-		clearInterval(ticking);
 		clearTimeout(hideTimer);
-		video?.stopPlayback();
+		clearTimeout(skipTimer);
+		playback.close();
 	});
 </script>
 
-<gridLayout {...rest} class="Video">
-	<placeholder oncreatingView={create} horizontalAlignment="center" verticalAlignment="middle" />
-	<gridLayout class="surface" ontap={toggleControls} />
+{#snippet round(col: number, icon: typeof play, size: number, label: string, ontap: () => void, amount?: number)}
+	<gridLayout
+		{col}
+		class="round"
+		width={size}
+		height={size}
+		borderRadius={size / 2}
+		horizontalAlignment="center"
+		verticalAlignment="middle"
+		accessible
+		accessibilityRole={AccessibilityRole.Button}
+		accessibilityLabel={label}
+		{ontap}
+	>
+		<Icon {icon} size={amount ? 28 : 26} horizontalAlignment="center" verticalAlignment="middle" />
+		{#if amount}
+			<label class="amount" text={String(amount)} horizontalAlignment="center" verticalAlignment="middle" />
+		{/if}
+	</gridLayout>
+{/snippet}
 
-	{#if !ready || buffering}
-		<ProgressRing size={48} horizontalAlignment="center" verticalAlignment="middle" />
-	{:else if controls}
-		<gridLayout
-			class="toggle"
-			horizontalAlignment="center"
+<gridLayout {...rest} class="Video" onlayoutChanged={event => (space = (event.object as View).getActualSize())}>
+	<placeholder
+		width={scale ? playback.width * scale : '100%'}
+		height={scale ? playback.height * scale : '100%'}
+		oncreatingView={(event: CreateViewEventData) => (event.view = playback.createView(event.context))}
+		horizontalAlignment="center"
+		verticalAlignment="middle"
+	/>
+	<gridLayout class="surface" ontap={toggleControls} ondoubleTap={skipSide} />
+
+	{#if skipped && !hideControls}
+		<label
+			class="skipped"
+			text={text(skipped < 0 ? 'mobile.video.skipped_back' : 'mobile.video.skipped_forward', { seconds: Math.abs(skipped) })}
+			horizontalAlignment={skipped < 0 ? 'left' : 'right'}
 			verticalAlignment="middle"
-			accessible
-			accessibilityRole="button"
-			accessibilityLabel={text(playing ? 'mobile.video.pause' : 'mobile.video.play')}
-			ontap={togglePlaying}
-		>
-			<Icon
-				icon={ended ? arrowRotateRight : playing ? pause : play}
-				size={26}
-				horizontalAlignment="center"
-				verticalAlignment="middle"
-			/>
+			isUserInteractionEnabled={false}
+		/>
+	{/if}
+
+	{#if loading}
+		<ProgressRing size={48} horizontalAlignment="center" verticalAlignment="middle" />
+	{:else if shown && playback.ready}
+		<gridLayout rows="auto" columns="auto, 124, auto" horizontalAlignment="center" verticalAlignment="middle">
+			{@render round(
+				0,
+				arrowRotateLeft,
+				52,
+				text('mobile.video.skip_back', { seconds: skipDuration.seconds }),
+				() => skip(-skipDuration.seconds),
+				skipDuration.seconds
+			)}
+			{@render round(
+				1,
+				playback.ended ? arrowRotateRight : playback.playing ? pause : play,
+				68,
+				text(playback.playing ? 'mobile.video.pause' : 'mobile.video.play'),
+				() => playback.toggle()
+			)}
+			{@render round(
+				2,
+				arrowRotateRight,
+				52,
+				text('mobile.video.skip_forward', { seconds: skipDuration.seconds }),
+				() => skip(skipDuration.seconds),
+				skipDuration.seconds
+			)}
 		</gridLayout>
 	{/if}
 
-	{#if ready && controls}
-		<gridLayout class="timeline" rows="auto" columns="auto, *, auto" verticalAlignment="bottom">
-			<label col="0" class="time" text={formatDuration(position / 1000)} verticalAlignment="middle" />
+	{#if shown || playback.failed}
+		{@render top?.()}
+	{/if}
+
+	{#if shown && playback.ready}
+		<gridLayout class="timeline" rows="auto" columns="auto, *, auto, auto" verticalAlignment="bottom">
+			<label col="0" class="time" text={formatDuration(position)} verticalAlignment="middle" />
 			<slider
 				col="1"
 				minValue={0}
-				maxValue={duration || 1}
-				value={position}
-				onvalueChange={event => seek(event.object.value)}
+				maxValue={Math.round(playback.duration * 1000) || 1}
+				value={Math.round(position * 1000)}
+				onvalueChange={event => slide(event.object.value)}
+				ontouch={drag}
 				verticalAlignment="middle"
 			/>
-			<label col="2" class="time" text={formatDuration(duration / 1000)} verticalAlignment="middle" />
+			<label col="2" class="time" text={formatDuration(playback.duration)} verticalAlignment="middle" />
+			<stackLayout col="3" orientation="horizontal" verticalAlignment="middle">
+				{@render actions?.()}
+			</stackLayout>
 		</gridLayout>
 	{/if}
 </gridLayout>
@@ -180,10 +234,19 @@
 		background-color: transparent;
 	}
 
-	.toggle {
-		width: 64;
-		height: 64;
-		border-radius: 32;
+	.round {
+		background-color: var(--bg-elevated);
+	}
+
+	.amount {
+		font-size: 10;
+		font-weight: bold;
+	}
+
+	.skipped {
+		margin: 0 48;
+		padding: 10 16;
+		border-radius: 20;
 		background-color: var(--bg-elevated);
 	}
 

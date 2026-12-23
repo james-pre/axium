@@ -25,5 +25,38 @@ declare namespace androidx.core.view {
 		constructor(window: android.view.Window, view: android.view.View);
 		setAppearanceLightStatusBars(light: boolean): void;
 		setAppearanceLightNavigationBars(light: boolean): void;
+		static BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE: number;
+		setSystemBarsBehavior(behavior: number): void;
+		hide(types: number): void;
+		show(types: number): void;
+	}
+
+	namespace WindowInsetsCompat {
+		class Type {
+			static systemBars(): number;
+		}
+	}
+}
+
+declare namespace androidx.core.util {
+	class Consumer<T> {
+		constructor(implementation: { accept(value: T): void });
+	}
+}
+
+declare namespace androidx.core.app {
+	class PictureInPictureModeChangedInfo {
+		isInPictureInPictureMode(): boolean;
+	}
+}
+
+declare namespace androidx.activity {
+	class ComponentActivity extends android.app.Activity {
+		addOnPictureInPictureModeChangedListener(
+			listener: androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo>
+		): void;
+		removeOnPictureInPictureModeChangedListener(
+			listener: androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo>
+		): void;
 	}
 }

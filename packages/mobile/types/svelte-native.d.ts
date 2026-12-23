@@ -1,4 +1,4 @@
-import type { EventData, View } from '@nativescript/core';
+import type { CoreTypes, EventData, View } from '@nativescript/core';
 import type {} from '@nativescript-community/svelte-native/jsx/svelte-native-jsx-nativescript-core';
 
 type Core = typeof import('@nativescript/core');
@@ -43,6 +43,10 @@ interface MissingAttributes {
 	textField: EditableTextEvents & { onreturnPress?: (args: EventData) => void };
 	textView: EditableTextEvents;
 	label: { maxLines?: number };
+	listView: { onlayoutChanged?: (args: EventData) => void };
+	gridLayout: { onlayoutChanged?: (args: EventData) => void; androidOverflowEdge?: CoreTypes.AndroidOverflow };
+	stackLayout: { androidOverflowEdge?: CoreTypes.AndroidOverflow };
+	page: { androidOverflowEdge?: CoreTypes.AndroidOverflow };
 	actionItem: ActionItemPlatformAttributes;
 	navigationButton: ActionItemPlatformAttributes;
 }

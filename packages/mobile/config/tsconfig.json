@@ -20,6 +20,7 @@
 		"../types/androidx.d.ts",
 		"../types/globals.d.ts",
 		"../types/material.d.ts",
+		"../types/media.d.ts",
 		"../types/modules.d.ts",
 		"../types/svelte-native.d.ts",
 		"../types/sync.d.ts"
