@@ -19,7 +19,7 @@ Documents are stored as Tiptap's JSON document model. `@axium/rich-text` has the
 - `preset`: `document` (the default) or `email`, which leaves out task lists.
 - `delay`: how long after the last edit `onchange` is called, in milliseconds.
 - `editor.flush()` calls `onchange` immediately with changes still waiting for the delay. The editor also flushes when it is destroyed.
-- Replacing `content` resets the editor. Use `updateNodes` to change custom nodes in place.
+- Replacing `content` resets the editor. Passing back the document from `onchange` doesn't, so a saved copy can be used even if more was typed since. Use `updateNodes` to change custom nodes in place.
 
 ## Custom nodes
 

@@ -3,7 +3,7 @@
 	import { emptyDocument, type RichTextDocument } from '@axium/rich-text';
 	import { Editor, Extension } from '@tiptap/core';
 	import { BubbleMenu } from '@tiptap/extension-bubble-menu';
-	import type { Mark } from '@tiptap/pm/model';
+	import { Node, type Mark } from '@tiptap/pm/model';
 	import type { EditorState } from '@tiptap/pm/state';
 	import { mount, unmount, untrack } from 'svelte';
 	import { formattingActions, type RichTextAction, type RichTextContext, type WrapOptions } from './actions.js';
@@ -22,7 +22,10 @@
 		onchange,
 		class: className,
 	}: {
-		/** Replacing the document resets the editor and discards changes not yet passed to `onchange`. */
+		/**
+		 * Replacing the document resets the editor and discards changes not yet passed to `onchange`.
+		 * Documents equal to the current one or the last one passed to `onchange` don't replace it.
+		 */
 		content?: RichTextDocument;
 		/** Only read when the editor is created. */
 		preset?: RichTextPreset;
@@ -44,6 +47,8 @@
 
 	let emitted: RichTextDocument | undefined;
 	let pendingContent: RichTextDocument | undefined;
+	/** The last document passed to `onchange`, until it is passed back */
+	let flushed: Node | undefined;
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	function createContext(instance: Editor): RichTextContext {
@@ -98,7 +103,7 @@
 
 			const instance = new Editor({
 				element,
-				content,
+				content: $state.snapshot(content) as RichTextDocument,
 				editable,
 				extensions: [
 					...createExtensions(preset, nodes),
@@ -151,13 +156,36 @@
 		});
 	}
 
-	$effect(() => {
-		const next = content;
-		if (!editor || next === emitted) return;
+	function parse(document: RichTextDocument): Node | undefined {
+		try {
+			return Node.fromJSON(editor!.schema, document);
+		} catch {
+			return;
+		}
+	}
+
+	/** Show a document from outside the editor, unless it is one the editor already has or had saved. */
+	function receive(next: RichTextDocument): void {
+		const document = parse(next);
+		if (document?.eq(editor!.state.doc)) return;
+
+		if (pendingContent && flushed && document?.eq(flushed)) {
+			flushed = undefined;
+			content = emitted = pendingContent;
+			return;
+		}
+
 		emitted = next;
 		pendingContent = undefined;
+		flushed = undefined;
 		clearTimeout(timer);
-		untrack(() => editor!.commands.setContent(next, { emitUpdate: false }));
+		editor!.commands.setContent(next, { emitUpdate: false });
+	}
+
+	$effect(() => {
+		if (!editor || content === emitted) return;
+		const next = $state.snapshot(content) as RichTextDocument;
+		untrack(() => receive(next));
 	});
 
 	$effect(() => {
@@ -171,6 +199,7 @@
 		if (!pendingContent) return;
 		const changed = pendingContent;
 		pendingContent = undefined;
+		flushed = editor && parse(changed);
 		onchange?.(changed);
 	}
 
