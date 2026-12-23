@@ -455,6 +455,80 @@ class PluralRules {
 	}
 }
 
+interface NumberFormatOptions {
+	style?: 'decimal' | 'percent';
+	notation?: 'standard' | 'compact';
+	minimumFractionDigits?: number;
+	maximumFractionDigits?: number;
+	useGrouping?: boolean;
+}
+
+const numberFormatOptions = new Set(['style', 'notation', 'minimumFractionDigits', 'maximumFractionDigits', 'useGrouping']);
+
+class NumberFormat {
+	readonly #format: android.icu.text.NumberFormat;
+
+	constructor(locales?: string | readonly string[], options: NumberFormatOptions = {}) {
+		for (const [name, value] of Object.entries(options)) {
+			if (value !== undefined && !numberFormatOptions.has(name)) throw new UnsupportedIntlError(`Intl.NumberFormat with ${name}`);
+		}
+		const { style = 'decimal', notation = 'standard' } = options;
+		if (style != 'decimal' && style != 'percent') throw new UnsupportedIntlError(`Intl.NumberFormat of style ${String(style)}`);
+		if (notation != 'standard' && notation != 'compact')
+			throw new UnsupportedIntlError(`Intl.NumberFormat with ${String(notation)} notation`);
+		if (style == 'percent' && notation == 'compact') throw new UnsupportedIntlError('Intl.NumberFormat of compact percentages');
+
+		const locale = resolveLocale(locales);
+		const { CompactDecimalFormat, NumberFormat } = android.icu.text;
+		if (notation == 'compact') this.#format = CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.SHORT);
+		else this.#format = style == 'percent' ? NumberFormat.getPercentInstance(locale) : NumberFormat.getInstance(locale);
+
+		const { minimumFractionDigits: minimum, maximumFractionDigits: maximum, useGrouping } = options;
+		if (maximum !== undefined) this.#format.setMaximumFractionDigits(maximum);
+		if (minimum !== undefined) this.#format.setMinimumFractionDigits(minimum);
+		if (useGrouping !== undefined) this.#format.setGroupingUsed(useGrouping);
+	}
+
+	format(value: number | bigint): string {
+		return typeof value == 'bigint' ? this.#format.format(new java.math.BigInteger(String(value))) : this.#format.format(Number(value));
+	}
+}
+
+interface Segment {
+	segment: string;
+	index: number;
+	input: string;
+	/** Whether the segment has letters or numbers, only for words */
+	isWordLike?: boolean;
+}
+
+class Segmenter {
+	readonly #locale: ULocale;
+	readonly #granularity: 'grapheme' | 'word' | 'sentence';
+
+	constructor(locales?: string | readonly string[], options: { granularity?: 'grapheme' | 'word' | 'sentence' } = {}) {
+		this.#locale = resolveLocale(locales);
+		this.#granularity = options.granularity ?? 'grapheme';
+	}
+
+	*segment(input: string): Generator<Segment> {
+		const { BreakIterator } = android.icu.text;
+		const isWord = this.#granularity == 'word';
+		const breaks = isWord
+			? BreakIterator.getWordInstance(this.#locale)
+			: this.#granularity == 'sentence'
+				? BreakIterator.getSentenceInstance(this.#locale)
+				: BreakIterator.getCharacterInstance(this.#locale);
+		breaks.setText(input);
+
+		for (let start = breaks.first(), end = breaks.next(); end != BreakIterator.DONE; start = end, end = breaks.next()) {
+			const segment: Segment = { segment: input.slice(start, end), index: start, input };
+			if (isWord) segment.isWordLike = breaks.getRuleStatus() >= BreakIterator.WORD_NONE_LIMIT;
+			yield segment;
+		}
+	}
+}
+
 class Locale {
 	readonly #locale: ULocale;
 
@@ -486,10 +560,10 @@ function installIntl(): void {
 		DisplayNames,
 		ListFormat,
 		PluralRules,
-		NumberFormat: unsupportedConstructor('NumberFormat'),
+		NumberFormat: callable(NumberFormat),
 		Collator: unsupportedConstructor('Collator'),
 		RelativeTimeFormat: unsupportedConstructor('RelativeTimeFormat'),
-		Segmenter: unsupportedConstructor('Segmenter'),
+		Segmenter,
 		Locale,
 		supportedValuesOf,
 		getCanonicalLocales(): never {
@@ -505,6 +579,16 @@ function installIntl(): void {
 			return new DateTimeFormat(locales, options, required, defaults).format(this);
 		};
 	}
+
+	const numberMethod = {
+		value: function (this: number | bigint, locales?: string | readonly string[], options?: NumberFormatOptions): string {
+			return new NumberFormat(locales, options).format(this);
+		},
+		writable: true,
+		configurable: true,
+	};
+	Object.defineProperty(Number.prototype, 'toLocaleString', numberMethod);
+	Object.defineProperty(BigInt.prototype, 'toLocaleString', numberMethod);
 
 	Object.defineProperties(Date.prototype, {
 		toLocaleString: { value: localeMethod('any', 'all'), writable: true, configurable: true },
