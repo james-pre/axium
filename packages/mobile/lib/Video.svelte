@@ -30,6 +30,7 @@
 		hideControls = false,
 		top,
 		actions,
+		captions,
 		...rest
 	}: {
 		/** Played as it downloads, using the account's session. Not needed with `playback`. */
@@ -44,6 +45,8 @@
 		top?: Snippet;
 		/** Shown next to the timeline */
 		actions?: Snippet;
+		/** Shown over the video, given whether the controls are there too */
+		captions?: Snippet<[hasControls: boolean]>;
 		[key: string]: unknown;
 	} = $props();
 
@@ -163,6 +166,7 @@
 		horizontalAlignment="center"
 		verticalAlignment="middle"
 	/>
+	{@render captions?.(shown && playback.ready)}
 	<gridLayout class="surface" ontap={toggleControls} ondoubleTap={skipSide} />
 
 	{#if skipped && !hideControls}

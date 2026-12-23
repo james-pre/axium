@@ -221,6 +221,19 @@ export class VideoPlayback {
 		this.seek(this.position + by, by > 0 && !isNearEnd);
 	}
 
+	/** @param index Which of the video's sound tracks to play, in the file's order */
+	selectAudio(index: number): void {
+		if (!this.player || !this.ready) return;
+		const { MEDIA_TRACK_TYPE_AUDIO } = android.media.MediaPlayer.TrackInfo;
+		const tracks = Array.from(this.player.getTrackInfo());
+		const track = tracks.findIndex(
+			(info, i) =>
+				info.getTrackType() == MEDIA_TRACK_TYPE_AUDIO &&
+				tracks.slice(0, i).filter(other => other.getTrackType() == MEDIA_TRACK_TYPE_AUDIO).length == index
+		);
+		if (track != -1 && track != this.player.getSelectedTrack(MEDIA_TRACK_TYPE_AUDIO)) this.player.selectTrack(track);
+	}
+
 	private changeFocus(change: number): void {
 		const { AUDIOFOCUS_GAIN, AUDIOFOCUS_LOSS, AUDIOFOCUS_LOSS_TRANSIENT } = android.media.AudioManager;
 
