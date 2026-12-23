@@ -464,7 +464,8 @@ interface NumberFormatOptions {
 	notation?: 'standard' | 'compact';
 	minimumFractionDigits?: number;
 	maximumFractionDigits?: number;
-	useGrouping?: boolean;
+	/** Other values are converted to a boolean */
+	useGrouping?: boolean | number;
 }
 
 const numberFormatOptions = new Set(['style', 'notation', 'minimumFractionDigits', 'maximumFractionDigits', 'useGrouping']);
@@ -490,7 +491,8 @@ class NumberFormat {
 		const { minimumFractionDigits: minimum, maximumFractionDigits: maximum, useGrouping } = options;
 		if (maximum !== undefined) this.#format.setMaximumFractionDigits(maximum);
 		if (minimum !== undefined) this.#format.setMinimumFractionDigits(minimum);
-		if (useGrouping !== undefined) this.#format.setGroupingUsed(useGrouping);
+		if (useGrouping !== undefined) this.#format.setGroupingUsed(!!useGrouping);
+		this.#format.setRoundingMode(android.icu.math.BigDecimal.ROUND_HALF_UP);
 	}
 
 	format(value: number | bigint): string {
@@ -596,7 +598,8 @@ function installIntl(): void {
 
 	const numberMethod = {
 		value: function (this: number | bigint, locales?: string | readonly string[], options?: NumberFormatOptions): string {
-			return new NumberFormat(locales, options).format(this);
+			// `fullwide` isn't a language, and is only given to write numbers with the digits 0 to 9
+			return new NumberFormat(locales == 'fullwide' ? 'en' : locales, options).format(this);
 		},
 		writable: true,
 		configurable: true,
