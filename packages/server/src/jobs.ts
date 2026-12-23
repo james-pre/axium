@@ -1,5 +1,5 @@
 import * as io from 'ioium';
-import { sql, type Selectable } from 'kysely';
+import { sql, type Kysely, type Selectable } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import * as z from 'zod';
@@ -48,6 +48,8 @@ export interface EnqueueOptions {
 	at?: Date;
 	/** Replace an existing job with the same key instead of keeping it. Failed jobs are always replaced. */
 	replace?: boolean;
+	/** Queue the job only if this transaction commits */
+	transaction?: Kysely<Schema>;
 }
 
 export interface ListFilter {
@@ -100,8 +102,8 @@ function after(duration: Temporal.DurationLike) {
 	return sql<Date>`now() + ${Temporal.Duration.from(duration).toString()}::interval`;
 }
 
-async function notify(payload: string, notificationChannel: string = channel): Promise<void> {
-	await sql`SELECT pg_notify(${notificationChannel}, ${payload})`.execute(database);
+async function notify(payload: string, notificationChannel: string = channel, connection: Kysely<Schema> = database): Promise<void> {
+	await sql`SELECT pg_notify(${notificationChannel}, ${payload})`.execute(connection);
 }
 
 export function define<Input>(kind: string, definition: Definition<Input>): Kind<Input> {
@@ -129,7 +131,9 @@ export async function enqueue(kind: string, input: unknown, options: EnqueueOpti
 	const definition = definitions.get(kind);
 	if (definition?.input) input = definition.input.parse(input);
 
-	await database
+	const connection = options.transaction ?? database;
+
+	await connection
 		.insertInto('jobs')
 		.values({
 			kind,
@@ -153,7 +157,7 @@ export async function enqueue(kind: string, input: unknown, options: EnqueueOpti
 		)
 		.execute();
 
-	await notify(kind);
+	await notify(kind, channel, connection);
 }
 
 /** Remove a job, aborting it if it is running */

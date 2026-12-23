@@ -21,7 +21,17 @@ export const MxConfig = z.object({
 });
 export interface MxConfig extends z.infer<typeof MxConfig> {}
 
-function transporterFor(exchange: MxConfig): Transporter {
+export interface Exchange extends MxConfig {
+	/** Whether encryption is only used when possible, without checking who the server is */
+	opportunistic?: boolean;
+}
+
+/** A delivery that will not succeed by trying again */
+export class PermanentDeliveryError extends Error {
+	name = 'PermanentDeliveryError';
+}
+
+function transporterFor(exchange: Exchange): Transporter {
 	const { key_file, selector: keySelector } = config.email.dkim;
 
 	let dkimOptions;
@@ -34,34 +44,54 @@ function transporterFor(exchange: MxConfig): Transporter {
 	}
 
 	return createTransport({
-		...pick(exchange, 'host', 'port', 'secure', 'auth'),
+		...pick(exchange, 'host', 'port', 'secure'),
+		auth: exchange.auth?.user ? exchange.auth : undefined,
 		name: hostname(),
 		dkim: dkimOptions,
+		connectionTimeout: 30_000,
+		tls: { rejectUnauthorized: !exchange.opportunistic },
 	});
 }
 
-export async function sendMail(to: string, email: SendMailOptions) {
-	const { relay } = config.email;
-
-	let transports: Transporter[];
-	if (relay.host) transports = [transporterFor(relay)];
-	else {
-		const domain = to.split('@').at(-1)!;
-		const mx = await resolveMx(domain);
-		if (!mx.length) throw new Error(`No MX records for ${domain}`);
-		transports = mx
-			.sort((a, b) => a.priority - b.priority)
-			.slice(0, 3)
-			.map(({ exchange: host }) => transporterFor({ host, port: 25, secure: false }));
+/** The servers that receive mail for a domain, in the order they should be tried */
+export async function exchangesFor(domain: string): Promise<string[]> {
+	try {
+		const records = await resolveMx(domain);
+		if (records.length == 1 && !records[0].exchange) throw new PermanentDeliveryError(`${domain} does not accept email`);
+		if (records.length) return records.sort((a, b) => a.priority - b.priority).map(record => record.exchange);
+	} catch (error: any) {
+		if (error.code == 'ENOTFOUND') throw new PermanentDeliveryError(`The domain ${domain} does not exist`);
+		if (error.code != 'ENODATA') throw error;
 	}
 
+	return [domain];
+}
+
+/** Whether a server refused the message itself, rather than the connection */
+function isRefusal(error: any): boolean {
+	return error?.responseCode >= 500 && ['MAIL FROM', 'RCPT TO', 'DATA'].includes(error.command);
+}
+
+/**
+ * Send a message to a single recipient, using the relay or the recipient's mail servers.
+ * `email` can be a function if it has streams, since those can only be used for one attempt.
+ * @throws a {@link PermanentDeliveryError} if the message was refused
+ */
+export async function sendMail(to: string, email: SendMailOptions | (() => SendMailOptions)): Promise<void> {
+	const { relay } = config.email;
+
+	const exchanges: Exchange[] = relay.host
+		? [relay]
+		: (await exchangesFor(to.split('@').at(-1)!)).slice(0, 3).map(host => ({ host, port: 25, secure: false, opportunistic: true }));
+
 	let lastError: unknown;
-	for (const transport of transports) {
+	for (const exchange of exchanges) {
 		try {
-			await transport.sendMail(email);
+			await transporterFor(exchange).sendMail(typeof email == 'function' ? email() : email);
 			return;
-		} catch (e) {
-			lastError = e;
+		} catch (error) {
+			if (isRefusal(error)) throw new PermanentDeliveryError(io.errorText(error), { cause: error });
+			lastError = error;
 		}
 	}
 	throw lastError;
