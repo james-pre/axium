@@ -1,8 +1,8 @@
 import { getConfig } from '@axium/core';
 import * as io from 'ioium/node';
 import * as kt from 'kinotool';
-import { existsSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { mediaExtensions, mediaTypes, type KinoMediaTarget, type MediaExt } from '../common.js';
 
 export { extensionForType, mediaExtensions, mediaTypes, type MediaExt } from '../common.js';
@@ -20,6 +20,11 @@ export function episodePath(id: number, season: number, episode: number): string
 /** Path of a movie or episode's files, without an extension */
 export function mediaPath(target: KinoMediaTarget): string {
 	return target.type == 'movie' ? moviePath(target.id) : episodePath(target.id, target.season, target.episode);
+}
+
+/** Identifies a movie or episode, such as for a job */
+export function targetKey(target: KinoMediaTarget): string {
+	return target.type == 'movie' ? `movie/${target.id}` : `tv/${target.id}/${target.season}/${target.episode}`;
 }
 
 export interface ResolvedMedia {
@@ -47,9 +52,14 @@ export function resolveMedia(base: string, download: boolean = false): ResolvedM
 	return null;
 }
 
-/** Every file belonging to an item, including a partial remux left behind by a crash */
+/** Every file belonging to an item, including what a crash left behind */
 export function mediaFiles(base: string): string[] {
-	return [...mediaExtensions.map(ext => base + ext), base + '.mp4.part'].filter(existsSync);
+	const files = [...mediaExtensions.map(ext => base + ext), base + '.mp4.part'].filter(existsSync);
+
+	const directory = dirname(base);
+	if (!existsSync(directory)) return files;
+	const subtitles = readdirSync(directory).filter(name => name.startsWith(basename(base) + '.') && /\.vtt(\.part)?$/.test(name));
+	return [...files, ...subtitles.map(name => join(directory, name))];
 }
 
 /** Remove all of an item's files. Returns the paths that were removed. */

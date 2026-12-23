@@ -1,4 +1,4 @@
-import { serverConfigs } from '@axium/core';
+import { appPreferences, serverConfigs } from '@axium/core';
 import { $API } from '@axium/core/api';
 import { addServerToClient, type ParseFunctions } from '@axium/core/socket';
 import type {} from '@axium/core/plugins';
@@ -299,6 +299,66 @@ export const KinoFailedRemux = z.object({
 });
 export interface KinoFailedRemux extends z.infer<typeof KinoFailedRemux> {}
 
+/** Subtitles of a movie or episode, either from its file or added by a user */
+export const KinoSubtitles = z.object({
+	id: z.uuid(),
+	/** Who added them, or null when they came with the file */
+	userId: z.uuid().nullable(),
+	/** As a BCP 47 tag, or null when it isn't known */
+	language: z.string().nullable(),
+	title: z.string().nullable(),
+	/** Whether they only translate what is said in other languages */
+	forced: z.boolean(),
+	/** Whether they describe sounds for people who can't hear them */
+	hearing_impaired: z.boolean(),
+	/** Whether they can be shown, which isn't possible when they are pictures */
+	available: z.boolean(),
+});
+export interface KinoSubtitles extends z.infer<typeof KinoSubtitles> {}
+
+/** A sound track in a movie or episode's playback file, in the file's order */
+export const KinoAudioTrack = z.object({
+	/** As a BCP 47 tag, or null when it isn't known */
+	language: z.string().nullable(),
+	title: z.string().nullable(),
+});
+export interface KinoAudioTrack extends z.infer<typeof KinoAudioTrack> {}
+
+export const KinoSubtitlesInit = z.object({
+	target: KinoMediaTarget,
+	/** The contents of a SubRip or WebVTT file */
+	content: z.string().nonempty().max(5_000_000),
+	language: z.string().refine(tag => {
+		try {
+			return !!Intl.getCanonicalLocales(tag).length;
+		} catch {
+			return false;
+		}
+	}, 'Invalid language'),
+	title: z.string().max(200).nullable().default(null),
+	forced: z.boolean().default(false),
+	hearing_impaired: z.boolean().default(false),
+});
+export interface KinoSubtitlesInit extends z.input<typeof KinoSubtitlesInit> {}
+
+export const KinoPreferences = z
+	.object({
+		/** The language of the subtitles last chosen, or null for none */
+		subtitles: z.string().nullable().default(null),
+		/** Whether the subtitles last chosen describe sounds */
+		hearing_impaired: z.boolean().default(false),
+	})
+	.register(locales.zod, { prefix: 'kino.preferences' });
+export interface KinoPreferences extends z.infer<typeof KinoPreferences> {}
+
+appPreferences.set('kino', KinoPreferences);
+
+declare module '@axium/core/apps' {
+	interface $AppPreferences {
+		kino: typeof KinoPreferences;
+	}
+}
+
 /** Whether two targets include any of the same movie or episodes */
 export function targetsOverlap(a: KinoDownloadTarget, b: KinoDownloadTarget): boolean {
 	if (a.id != b.id || (a.type == 'movie') != (b.type == 'movie')) return false;
@@ -415,6 +475,18 @@ const KinoAPI = {
 	},
 	'kino/downloads/:hash/select': {
 		POST: [KinoDownloadSelect, KinoDownload],
+	},
+	'kino/audio': {
+		GET: [KinoMediaTarget, KinoAudioTrack.array()],
+	},
+	'kino/subtitles': {
+		GET: [KinoMediaTarget, KinoSubtitles.array()],
+		/** Adds a subtitle file for everyone */
+		PUT: [KinoSubtitlesInit, KinoSubtitles],
+	},
+	'kino/subtitles/:id': {
+		/** Only for whoever added them and administrators */
+		DELETE: z.object({}),
 	},
 	'kino/remux': {
 		/** Lists failed remuxes. Administrators only. */

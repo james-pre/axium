@@ -8,16 +8,19 @@ import './api/raw.js';
 import './api/remux.js';
 import './api/search.js';
 import './api/stats.js';
+import './api/subtitles.js';
 import './api/upload.js';
 import './api/views.js';
 import * as downloads from './downloads.js';
 import './images.js';
+import * as subtitles from './subtitles.js';
 
 export async function load() {
 	const { data_dir, images } = getConfig('@axium/kino');
 	mkdirSync(data_dir, { recursive: true });
 	mkdirSync(images.cache.directory, { recursive: true });
 	await downloads.update();
+	await subtitles.saveMissing();
 }
 
 export async function configChanged() {

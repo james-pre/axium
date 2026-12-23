@@ -140,6 +140,35 @@
 		{
 			"delta": true,
 			"scripts": [{ "when": "after", "path": "db-scripts/release_days.sql" }]
+		},
+		{
+			"delta": true,
+			"add_tables": {
+				"kino_subtitles": {
+					"columns": {
+						"id": { "type": "uuid", "primary": true, "required": true },
+						"type": { "type": "text", "required": true },
+						"mediaId": { "type": "integer", "required": true },
+						"season_number": { "type": "integer" },
+						"episode_number": { "type": "integer" },
+						"userId": { "type": "uuid", "references": "users.id", "onDelete": "set null" },
+						"language": { "type": "text" },
+						"title": { "type": "text" },
+						"forced": { "type": "boolean", "required": true, "default": false },
+						"hearing_impaired": { "type": "boolean", "required": true, "default": false },
+						"available": { "type": "boolean", "required": true, "default": true },
+						"position": { "type": "integer", "required": true },
+						"createdAt": { "type": "timestamptz", "required": true, "default": "now()" }
+					}
+				}
+			},
+			"add_indexes": {
+				"kino_subtitles_media": { "on": "kino_subtitles", "columns": ["type", "mediaId", "season_number", "episode_number"] }
+			},
+			"alter_tables": {
+				"kino_movie_uploads": { "add_columns": { "subtitlesSaved": { "type": "boolean", "required": true, "default": false } } },
+				"kino_tv_uploads": { "add_columns": { "subtitlesSaved": { "type": "boolean", "required": true, "default": false } } }
+			}
 		}
 	],
 	"wipe": []
