@@ -18,10 +18,12 @@
 	},
 	"files": [
 		"../types/androidx.d.ts",
+		"../types/audio.d.ts",
 		"../types/globals.d.ts",
 		"../types/material.d.ts",
 		"../types/media.d.ts",
 		"../types/modules.d.ts",
+		"../types/richText.d.ts",
 		"../types/svelte-native.d.ts",
 		"../types/sync.d.ts",
 		"../types/transfer.d.ts"
