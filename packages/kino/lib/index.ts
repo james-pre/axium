@@ -11,4 +11,5 @@ export { default as Poster } from './Poster.svelte';
 export { default as RecentGrid } from './RecentGrid.svelte';
 export { default as SearchBar } from './SearchBar.svelte';
 export { default as SeasonList } from './SeasonList.svelte';
+export { default as SubtitlesMenu } from './SubtitlesMenu.svelte';
 export { default as TvWatchButton } from './TvWatchButton.svelte';

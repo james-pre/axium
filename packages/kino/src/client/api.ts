@@ -45,6 +45,11 @@ export function imageURL(path: string | null | undefined, type: ImageType, size?
 	return url.href;
 }
 
+/** The URL of subtitles as a WebVTT file */
+export function subtitlesURL(id: string): string {
+	return raw('subtitles/' + id).href;
+}
+
 /**
  * The URL a movie's file is served from.
  * `download` asks for the original upload as an attachment rather than the playback copy.

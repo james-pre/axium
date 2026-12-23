@@ -26,7 +26,8 @@
 		"./components": "./lib/index.js",
 		"./components/*": "./lib/*.svelte",
 		"./watch": "./lib/watch.svelte.js",
-		"./downloads": "./lib/downloads.svelte.js"
+		"./downloads": "./lib/downloads.svelte.js",
+		"./subtitles": "./lib/subtitles.svelte.js"
 	},
 	"files": [
 		"dist",

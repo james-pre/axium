@@ -103,6 +103,29 @@
 			"upload": "Upload a file",
 			"magnet": "Download from a magnet link"
 		},
+		"subtitles": {
+			"title": "Subtitles",
+			"off": "Off",
+			"unknown": "Unknown language",
+			"forced": "{name} (forced)",
+			"hearing_impaired": "{name} (SDH)",
+			"unavailable": "Not available, since these are pictures",
+			"add": "Add subtitles",
+			"file": "File (.srt or .vtt)",
+			"language": "Language",
+			"describes_sounds": "Describes sounds",
+			"delete": "Delete subtitles",
+			"load_failed": "Couldn't load the subtitles",
+			"wrong_type": "Only .srt and .vtt files can be added"
+		},
+		"audio": {
+			"title": "Sound",
+			"unknown": "Track {number}"
+		},
+		"preferences": {
+			"subtitles": "Subtitles language",
+			"hearing_impaired": "Prefer subtitles that describe sounds"
+		},
 		"remux_failed": {
 			"message": "This couldn't be prepared for playback, so it might not play.",
 			"retry": "Try again",

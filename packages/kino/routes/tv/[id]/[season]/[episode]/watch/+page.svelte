@@ -2,9 +2,10 @@
 	import { text } from '@axium/client';
 	import { Boundary, Icon, Video } from '@axium/client/components';
 	import { MediaState } from '@axium/client/reactive';
-	import { episodeDataURL } from '@axium/kino/client';
+	import { episodeDataURL, subtitlesURL } from '@axium/kino/client';
 	import type { KinoEpisode } from '@axium/kino/common';
-	import { Poster } from '@axium/kino/components';
+	import { Poster, SubtitlesMenu } from '@axium/kino/components';
+	import { SubtitlesState } from '@axium/kino/subtitles';
 	import { trackWatch } from '@axium/kino/watch';
 
 	const { data } = $props();
@@ -14,6 +15,11 @@
 	const code = $derived(text('kino.episode_code', { season, episode: episode.episode_number }));
 
 	const media = new MediaState();
+	const subtitles = new SubtitlesState(
+		{ type: 'episode', id: data.show.id, season: data.season, episode: data.episode.episode_number },
+		data.session!.userId
+	);
+	const { selected } = $derived(subtitles);
 
 	trackWatch({
 		media,
@@ -69,8 +75,10 @@
 		type={upload.type}
 		name={episode.name}
 		{autoplay}
+		subtitles={selected && { src: subtitlesURL(selected.id), label: subtitles.labels.get(selected) ?? '', language: selected.language }}
 	>
 		{#snippet extraControls()}
+			<SubtitlesMenu {subtitles} user={data.session!.user} />
 			<Boundary inline>
 				{const { previous, next } = await adjacent}
 				{@render nav('previous', previous)}
