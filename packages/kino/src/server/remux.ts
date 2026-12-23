@@ -35,7 +35,7 @@ const remuxes = jobs.define('kino.remux', {
 
 		io.info('Kino: remuxing', input);
 
-		const { args, temp } = kt.remux.plan(input, output);
+		const { args, temp } = kt.remux.plan(input, output, { audioTracks: 'all' });
 
 		try {
 			await runFFmpeg(args, signal);
