@@ -1,242 +1,357 @@
 import type { User } from '@axium/core';
-import { hostname } from '@axium/server/config';
-import { database } from '@axium/server/database';
-import { sendMail } from '@axium/server/email';
+import { getConfig } from '@axium/core/plugins';
+import { config, hostname } from '@axium/server/config';
+import { database, type Schema } from '@axium/server/database';
+import { PermanentDeliveryError, sendMail } from '@axium/server/email';
 import * as jobs from '@axium/server/jobs';
-import { notify } from '@axium/server/notifications';
-import { error, withError } from '@axium/server/requests';
-import { io as socketServer } from '@axium/server/socket';
+import { error, isResponseError, withError } from '@axium/server/requests';
 import * as io from 'ioium/node';
+import { sql, type Kysely } from 'kysely';
+import { Readable } from 'node:stream';
 import { encodeUTF8, pick } from 'utilium';
 import * as z from 'zod';
-import type { Email, EmailFolder, EmailInit, Mailbox } from '../common.js';
-import { splitQuoted } from '../common.js';
-import './db.js';
+import type { Email, EmailInit, Mailbox } from '../common.js';
+import { readAttachment } from './attachments.js';
+import { composeBody, draftText } from './compose.js';
+import { deliveryOptions } from './filters.js';
+import {
+	addressFor,
+	addressOwner,
+	copyAttachments,
+	deliver,
+	getEmail,
+	makeSnippet,
+	notifyReceived,
+	parseLocalAddress,
+	recipientsOf,
+	threadFor,
+	type MessageData,
+} from './mailbox.js';
+import { isMailboxFull } from './smtp.js';
 
-/** The address of a user on this server */
-export function addressFor(user: Pick<User, 'username'>): string | null {
-	return user.username ? `${user.username}@${hostname()}` : null;
+type Sender = Pick<User, 'id' | 'name' | 'username' | 'isAdmin'>;
+
+/** Whether a user may send as an address: their own, or for admins, any at this server that nobody has */
+async function canSendAs(user: Pick<Sender, 'id' | 'isAdmin'>, address: string): Promise<boolean> {
+	if (!parseLocalAddress(address)) return false;
+	const owner = await addressOwner(address);
+	return owner ? owner == user.id : user.isAdmin;
 }
 
-/** Make a list snippet from a body, excluding quoted replies */
-export function makeSnippet(text?: string | null): string | null {
-	if (!text) return null;
-	return splitQuoted(text).content.replaceAll(/\s+/g, ' ').trim().slice(0, 160) || null;
+async function senderMailbox(sender: Sender, address?: string | null): Promise<Mailbox> {
+	if (!address) return { name: sender.name, address: addressFor(sender) };
+	if (!(await canSendAs(sender, address))) error(403, `You can't send messages as ${address}`);
+	return { name: sender.name, address: address.toLowerCase() };
 }
 
-/** Resolve the user an address belongs to, if it is local to this server */
-export async function localUser(address: string): Promise<{ id: string } | null> {
-	const [local, domain] = address.toLowerCase().split('@');
-	if (domain != hostname()) return null;
-	const user = await database.selectFrom('users').select('id').where('username', '=', local).executeTakeFirst();
-	return user ?? null;
+async function referencesFor(userId: string, inReplyTo?: string | null): Promise<string[]> {
+	if (!inReplyTo) return [];
+	const replied = await database
+		.selectFrom('emails')
+		.select('references')
+		.where('userId', '=', userId)
+		.where('messageId', '=', inReplyTo)
+		.executeTakeFirst();
+	return [...(replied?.references ?? []), inReplyTo];
 }
 
-/** Find the thread a reply belongs to in a user's mailbox */
-export async function threadFor(userId: string, inReplyTo?: string | null): Promise<string> {
-	if (inReplyTo) {
-		const ref = await database
-			.selectFrom('emails')
-			.select('threadId')
-			.where('userId', '=', userId)
-			.where('messageId', '=', inReplyTo)
-			.orderBy('received', 'desc')
-			.executeTakeFirst();
-		if (ref) return ref.threadId;
-	}
-	return crypto.randomUUID();
+/** The stored form of the parts of a message that are the same for drafts and sent messages */
+function composedColumns(data: MessageData, init: EmailInit) {
+	return {
+		...pick(data, 'messageId', 'inReplyTo', 'references', 'subject', 'text', 'html', 'date', 'size'),
+		received: data.date,
+		from: JSON.stringify(data.from),
+		to: JSON.stringify(data.to),
+		cc: JSON.stringify(data.cc),
+		bcc: JSON.stringify(data.bcc),
+		content: init.content ? JSON.stringify(init.content) : null,
+		quote: init.quote ? JSON.stringify(init.quote) : null,
+		snippet: makeSnippet(draftText(init)),
+	};
 }
 
-export interface MessageData {
-	messageId: string;
-	inReplyTo?: string | null;
-	references?: string[];
-	from: Mailbox;
-	to: Mailbox[];
-	cc: Mailbox[];
-	bcc: Mailbox[];
-	subject: string;
-	text?: string | null;
-	html?: string | null;
-	date: Date;
-	size: number;
-}
+/** Store a composed message, replacing its draft if there is one so that its attachments are kept */
+async function store(db: Kysely<Schema>, userId: string, folder: 'drafts' | 'sent', data: MessageData, init: EmailInit): Promise<string> {
+	const columns = composedColumns(data, init);
 
-export interface IncomingAttachment {
-	filename: string;
-	contentType: string;
-	content: Uint8Array<ArrayBuffer>;
-}
-
-/** Store a message in a user's mailbox */
-export async function deliver(
-	userId: string,
-	folder: EmailFolder,
-	data: MessageData,
-	attachments: IncomingAttachment[] = []
-): Promise<Email> {
-	const row = await database
-		.insertInto('emails')
-		.values({
-			userId,
-			folder,
-			...data,
-			// jsonb columns must be serialized since node-postgres treats plain arrays as Postgres arrays
-			from: JSON.stringify(data.from),
-			to: JSON.stringify(data.to),
-			cc: JSON.stringify(data.cc),
-			bcc: JSON.stringify(data.bcc),
-			threadId: await threadFor(userId, data.inReplyTo),
-			snippet: makeSnippet(data.text),
-			read: folder == 'sent' || folder == 'drafts',
-		})
-		.returningAll()
-		.executeTakeFirstOrThrow();
-
-	const stored = { ...row, attachments: [] as Email['attachments'] };
-
-	for (const attachment of attachments) {
-		// eslint-disable-next-line @typescript-eslint/no-unused-vars
-		const { content: _, ...meta } = await database
-			.insertInto('email_attachments')
-			.values({
-				emailId: row.id,
-				filename: attachment.filename,
-				contentType: attachment.contentType,
-				size: BigInt(attachment.content.byteLength),
-				content: attachment.content,
-			})
-			.returningAll()
+	if (!init.draftId) {
+		const { id } = await db
+			.insertInto('emails')
+			.values({ ...columns, userId, folder, read: true, threadId: await threadFor(db, userId, data) })
+			.returning('id')
 			.executeTakeFirstOrThrow();
-		stored.attachments.push(meta);
+		return id;
 	}
 
-	return stored;
+	const updated = await db
+		.updateTable('emails')
+		.set({ ...columns, folder, moved: sql<Date>`now()` })
+		.where('id', '=', init.draftId)
+		.where('userId', '=', userId)
+		.where('folder', '=', 'drafts')
+		.returning('id')
+		.executeTakeFirst();
+
+	return updated?.id ?? error(409, 'This draft was already sent or deleted');
+}
+
+async function saveDraft(sender: Sender, init: EmailInit): Promise<Email> {
+	const { attachmentsFrom } = init;
+
+	const data: MessageData = {
+		...pick(init, 'inReplyTo', 'to', 'cc', 'bcc', 'subject'),
+		messageId: `<${crypto.randomUUID()}@${hostname()}>`,
+		references: await referencesFor(sender.id, init.inReplyTo),
+		from: await senderMailbox(sender, init.from),
+		text: draftText(init),
+		date: new Date(),
+		size: 0,
+	};
+
+	const id = await database.transaction().execute(async tx => {
+		const id = await store(tx, sender.id, 'drafts', data, init);
+		if (!attachmentsFrom || init.draftId) return id;
+
+		const source = await tx
+			.selectFrom('emails')
+			.select('id')
+			.where('id', '=', attachmentsFrom)
+			.where('userId', '=', sender.id)
+			.executeTakeFirst();
+		if (!source) error(404, 'The forwarded message does not exist');
+
+		await copyAttachments(tx, source.id, id);
+		await tx.deleteFrom('email_attachments').where('emailId', '=', id).where('inline', '=', true).execute();
+		return id;
+	});
+
+	return await getEmail(id);
+}
+
+/** Store or send a message composed by a user */
+export async function save(sender: Sender, init: EmailInit): Promise<Email> {
+	try {
+		return init.isDraft ? await saveDraft(sender, init) : await send(sender, init);
+	} catch (e: any) {
+		if (isResponseError(e)) throw e;
+		throw withError('Could not save message')(e);
+	}
 }
 
 /**
- * Send a message composed by a local user: store the sender's copy,
- * deliver to local recipients, and queue delivery to external recipients.
+ * Send a message composed by a user.
+ * The sender's copy, the copies of recipients on this server, and deliveries to other servers are stored together.
  */
-export async function send(sender: User, init: EmailInit): Promise<Email> {
-	const address = addressFor(sender);
-	if (!address) error(409, 'You need a username to use email');
+async function send(sender: Sender, init: EmailInit): Promise<Email> {
+	const recipients = [...new Set([...init.to, ...init.cc, ...init.bcc].map(({ address }) => address.toLowerCase()))];
+	if (!recipients.length) error(400, 'The message has no recipients');
 
-	const data: MessageData = {
-		messageId: `<${crypto.randomUUID()}@${hostname()}>`,
-		...pick(init, 'inReplyTo', 'to', 'cc', 'bcc', 'subject', 'text'),
-		references: [],
-		from: { name: sender.name, address },
-		date: new Date(),
-		size: encodeUTF8(init.text ?? '').byteLength,
-	};
+	const localRecipients = new Map<string, string>();
+	const externalRecipients: string[] = [];
 
-	if (init.inReplyTo) {
-		const ref = await database
-			.selectFrom('emails')
-			.select('references')
-			.where('userId', '=', sender.id)
-			.where('messageId', '=', init.inReplyTo)
-			.executeTakeFirst();
-		data.references = [...(ref?.references ?? []), init.inReplyTo];
-	}
-
-	if (init.draftId) {
-		await database
-			.deleteFrom('emails')
-			.where('id', '=', init.draftId)
-			.where('userId', '=', sender.id)
-			.where('folder', '=', 'drafts')
-			.execute()
-			.catch(withError('Could not consume draft'));
-	}
-
-	if (init.isDraft) return await deliver(sender.id, 'drafts', data);
-
-	const sent = await deliver(sender.id, 'sent', data);
-
-	const delivered = new Set<string>();
-	const external = new Set<string>();
-
-	for (const recipient of [...init.to, ...init.cc, ...init.bcc]) {
-		const local = await localUser(recipient.address);
-		if (!local) {
-			external.add(recipient.address.toLowerCase());
+	for (const address of recipients) {
+		if (!parseLocalAddress(address)) {
+			externalRecipients.push(address);
 			continue;
 		}
-		if (delivered.has(local.id)) continue;
-		delivered.add(local.id);
-		// recipients must not see who was bcc'd
-		notifyReceived(await deliver(local.id, 'inbox', { ...data, bcc: [] }));
+		const userIds = await recipientsOf(address);
+		if (!userIds.length) error(400, `There is no mailbox for ${address}`);
+		for (const userId of userIds) if (!localRecipients.has(userId)) localRecipients.set(userId, address);
 	}
 
-	for (const recipient of external) {
-		await deliveries.enqueue({ emailId: sent.id, recipient }, { key: `${sent.id}:${recipient}`, userId: sender.id });
+	if (externalRecipients.length && !config.email.enabled) error(503, 'This server does not send messages to other servers');
+
+	const { text, html, shown } = await composeBody(sender.id, init);
+
+	const { attachmentsSize, attachmentCount } = await database
+		.selectFrom('email_attachments')
+		.select(eb => [eb.fn.sum('size').as('attachmentsSize'), eb.fn.countAll().filterWhere('inline', '=', false).as('attachmentCount')])
+		.where('emailId', '=', init.draftId ?? null)
+		.executeTakeFirstOrThrow();
+
+	const data: MessageData = {
+		...pick(init, 'inReplyTo', 'to', 'cc', 'bcc', 'subject'),
+		messageId: `<${crypto.randomUUID()}@${hostname()}>`,
+		references: await referencesFor(sender.id, init.inReplyTo),
+		from: await senderMailbox(sender, init.from),
+		text,
+		html,
+		date: new Date(),
+		size: encodeUTF8(text).byteLength + encodeUTF8(html ?? '').byteLength + Number(attachmentsSize ?? 0),
+	};
+
+	for (const [userId, address] of localRecipients) {
+		if (await isMailboxFull(userId, data.size)) error(507, `The mailbox of ${address} is full`);
 	}
 
-	return sent;
-}
+	const options = await Promise.all(
+		localRecipients
+			.entries()
+			.map(async ([userId, deliveredTo]) => {
+				const received = { ...data, bcc: [], deliveredTo };
+				return { userId, received, options: await deliveryOptions(userId, received, Number(attachmentCount) > 0, false) };
+			})
+			.toArray()
+	);
 
-/** Push a message to its mailbox owner over the socket */
-export function notifyReceived(email: Email): void {
-	socketServer?.to(`user:${email.userId}`).emit('email.received', email);
+	const { sentId, receivedIds } = await database.transaction().execute(async tx => {
+		const sentId = await store(tx, sender.id, 'sent', data, init);
 
-	if (email.folder != 'inbox') return;
+		await tx
+			.deleteFrom('email_attachments')
+			.where('emailId', '=', sentId)
+			.where('inline', '=', true)
+			.$if(shown.length > 0, qb => qb.where('contentId', 'not in', shown))
+			.execute();
+		if (init.quote && shown.length) await copyAttachments(tx, init.quote.emailId, sentId, shown);
 
-	void notify(email.userId, {
-		title: email.from.name || email.from.address,
-		body: email.subject || email.snippet || undefined,
-		url: `/email/inbox/${email.id}`,
-		tag: 'email:' + email.id,
+		const receivedIds: string[] = [];
+		for (const { userId, received, options: deliverOptions } of options) {
+			const id = await deliver(tx, userId, received, deliverOptions);
+			if (!id) continue;
+			await copyAttachments(tx, sentId, id);
+			receivedIds.push(id);
+		}
+
+		for (const recipient of externalRecipients) {
+			await deliveries.enqueue({ emailId: sentId, recipient }, { key: `${sentId}:${recipient}`, userId: sender.id, transaction: tx });
+		}
+
+		return { sentId, receivedIds };
 	});
+
+	for (const id of receivedIds) {
+		void notifyReceived(id).catch(e => io.warn('email: could not notify about a message:', io.errorText(e)));
+	}
+
+	return await getEmail(sentId);
 }
 
-/** Deliver a failure notice to the sender */
-async function bounce(email: Pick<Email, 'userId' | 'messageId' | 'from'>, recipient: string, reason: string): Promise<void> {
-	notifyReceived(
-		await deliver(email.userId, 'inbox', {
+/** Tell the sender of a message that it could not be delivered */
+async function bounce(emailId: string, recipient: string, reason: string): Promise<void> {
+	const email = await database
+		.selectFrom('emails')
+		.select(['userId', 'messageId', 'from', 'subject', 'references'])
+		.where('id', '=', emailId)
+		.executeTakeFirst();
+	if (!email) return;
+
+	const id = await deliver(
+		database,
+		email.userId,
+		{
 			messageId: `<${crypto.randomUUID()}@${hostname()}>`,
 			inReplyTo: email.messageId,
-			references: [email.messageId],
-			from: { name: 'Mail Delivery', address: `mailing@${hostname()}` },
+			references: [...email.references, email.messageId],
+			from: { name: 'Mail Delivery', address: `postmaster@${hostname()}` },
 			to: [email.from],
 			cc: [],
 			bcc: [],
-			subject: 'Delivery Failed',
-			text: `Your message to ${recipient} could not be delivered:\n\n${reason}`,
+			subject: 'Delivery failed',
+			text: `Your message "${email.subject}" could not be delivered to ${recipient}.\n\nReason: ${reason}`,
 			date: new Date(),
 			size: 0,
-		})
+		},
+		{ folder: 'inbox' }
 	);
+	if (id) await notifyReceived(id);
 }
 
-/** Deliveries of sent messages to external recipients */
+function toHeader({ name, address }: Mailbox) {
+	return { name: name ?? '', address };
+}
+
+async function deliverExternally(emailId: string, recipient: string): Promise<void> {
+	const email = await database.selectFrom('emails').selectAll().where('id', '=', emailId).executeTakeFirst();
+	if (!email) return;
+
+	const sender = await database.selectFrom('users').select(['id', 'isAdmin']).where('id', '=', email.userId).executeTakeFirstOrThrow();
+	if (!(await canSendAs(sender, email.from.address)))
+		throw new PermanentDeliveryError(`You can no longer send messages as ${email.from.address}`);
+
+	const attachments = await database
+		.selectFrom('email_attachments')
+		.select(['id', 'filename', 'contentType', 'contentId', 'inline', 'size'])
+		.where('emailId', '=', emailId)
+		.execute();
+
+	await sendMail(recipient, () => ({
+		...pick(email, 'subject', 'date', 'messageId', 'references'),
+		inReplyTo: email.inReplyTo ?? undefined,
+		envelope: { from: email.from.address, to: [recipient] },
+		from: toHeader(email.from),
+		to: email.to.map(toHeader),
+		cc: email.cc.map(toHeader),
+		text: email.text ?? '',
+		html: email.html ? `<div style="font-family: Arial, Helvetica, sans-serif">${email.html}</div>` : undefined,
+		attachments: attachments.map(({ id, filename, contentType, contentId, inline, size }) => ({
+			filename,
+			contentType,
+			cid: contentId ?? undefined,
+			contentDisposition: inline ? 'inline' : 'attachment',
+			content: Readable.from(readAttachment(id, size), { objectMode: false }),
+		})),
+	}));
+}
+
+/** Deliveries of sent messages to recipients on other servers, which are retried for about 3 and a half days */
 export const deliveries = jobs.define('email.deliver', {
 	input: z.object({ emailId: z.uuid(), recipient: z.string() }),
 	concurrency: 4,
-	attempts: 8,
+	attempts: 10,
 	backoff: { minutes: 10 },
 	async run({ emailId, recipient }) {
-		const email = await database.selectFrom('emails').selectAll().where('id', '=', emailId).executeTakeFirst();
-		if (!email) return;
-
-		await sendMail(recipient, {
-			...pick(email, 'subject', 'date', 'read', 'messageId'),
-			envelope: { from: email.from.address, to: [recipient] },
-			from: { name: email.from.name ?? '', address: email.from.address },
-			to: email.to.map(mailbox => ({ name: mailbox.name ?? '', address: mailbox.address })),
-			cc: email.cc.map(mailbox => ({ name: mailbox.name ?? '', address: mailbox.address })),
-			text: email.text ?? undefined,
-			html: email.html ?? undefined,
-			inReplyTo: email.inReplyTo ?? undefined,
-		});
+		try {
+			await deliverExternally(emailId, recipient);
+		} catch (e) {
+			if (!(e instanceof PermanentDeliveryError)) throw e;
+			await bounce(emailId, recipient, e.message);
+		}
 	},
-	async failed({ emailId, recipient }, error) {
-		const email = await database
-			.selectFrom('emails')
-			.select(['userId', 'messageId', 'from'])
-			.where('id', '=', emailId)
+	async failed({ emailId, recipient }, e) {
+		await bounce(emailId, recipient, io.errorText(e));
+	},
+});
+
+/** Throws if any of the messages are still being delivered to other servers */
+export async function requireDelivered(ids: string[]): Promise<void> {
+	const pending = await database
+		.selectFrom('jobs')
+		.select('id')
+		.where('kind', '=', deliveries.name)
+		.where('state', '!=', 'failed')
+		.where(sql<string>`input->>'emailId'`, 'in', ids)
+		.limit(1)
+		.executeTakeFirst();
+
+	if (pending) error(409, 'A message that is still being delivered can not be deleted forever');
+}
+
+/** Permanently deletes messages that have been in trash or spam for long enough */
+export const expired = jobs.define('email.expired', {
+	every: { hours: 1 },
+	async run() {
+		const { trash_duration } = getConfig('@axium/email');
+		if (trash_duration.blank) return;
+
+		const { numDeletedRows } = await database
+			.deleteFrom('emails')
+			.where('folder', 'in', ['trash', 'spam'])
+			.where('moved', '<', sql<Date>`now() - ${trash_duration.toString()}::interval`)
+			.where(eb =>
+				eb.not(
+					eb.exists(
+						eb
+							.selectFrom('jobs')
+							.select('jobs.id')
+							.where('kind', '=', deliveries.name)
+							.where('state', '!=', 'failed')
+							.where(sql<boolean>`input->>'emailId' = emails.id::text`)
+					)
+				)
+			)
 			.executeTakeFirst();
-		if (email) await bounce(email, recipient, io.errorText(error));
+
+		if (numDeletedRows) io.info(`email: deleted ${numDeletedRows} messages from trash and spam`);
 	},
 });
