@@ -3,5 +3,5 @@ export function isTyping(event: KeyboardEvent): boolean {
 	if (event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return true;
 	if (document.querySelector('dialog:modal')) return true;
 	const { target } = event;
-	return target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'));
+	return target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select, dialog'));
 }

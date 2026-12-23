@@ -8,6 +8,9 @@ export interface EmailApp {
 	readonly settings: EmailSettings;
 	/** The layout's Composer instance */
 	composer(): ReturnType<typeof Composer> | undefined;
+	/** Search the opened folder, or stop searching it if `value` is empty */
+	search(value: string): void;
+	focusSearch(): void;
 	toggleSidebar(): void;
 	updateSettings(changes: Partial<EmailSettings>): Promise<void>;
 	refreshCounts(): Promise<void>;

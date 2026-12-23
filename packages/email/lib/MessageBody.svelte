@@ -18,12 +18,12 @@
 	/** Elements that mail clients put the replied message in */
 	const quoteSelector = '.axium_quote, .gmail_quote_container, .gmail_quote, .protonmail_quote, .yahoo_quoted, blockquote[type="cite"]';
 
-	let container = $state<HTMLDivElement>();
-	let frame = $state<HTMLIFrameElement>();
-	let height = $state(0);
-	let imagesAllowed = $state(false);
-	let quote = $state.raw<HTMLElement>();
-	let showQuoted = $state(false);
+	let container = $state<HTMLDivElement>(),
+		frame = $state<HTMLIFrameElement>(),
+		height = $state(0),
+		imagesAllowed = $state(false),
+		quote = $state.raw<HTMLElement>(),
+		showQuoted = $state(false);
 
 	const body = $derived(splitQuoted(email.text ?? ''));
 	const visibleHTML = $derived(showQuoted ? (email.html ?? '') : beforeQuote(email.html ?? ''));

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { afterNavigate, refreshAll } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon, TopBarContent } from '@axium/client/components';
@@ -11,16 +11,23 @@
 
 	const { data, children } = $props();
 
-	let composer = $state<ReturnType<typeof Composer>>();
-	let sidebar = $state<HTMLDivElement>();
-	let settings = $derived(data.settings);
-	let counts = $derived(data.counts);
+	let composer = $state<ReturnType<typeof Composer>>(),
+		sidebar = $state<HTMLDivElement>(),
+		searchInput = $state<HTMLInputElement>(),
+		settings = $derived(data.settings),
+		counts = $derived(data.counts);
 
 	const user = $derived(data.session.user);
 	const current = $derived(page.params.folder);
+	const searched = $derived(page.url.searchParams.get('search') ?? '');
 
 	async function refreshCounts() {
 		counts = await fetchAPI('GET', 'users/:id/email/counts', {}, user.id);
+	}
+
+	function search(value: string) {
+		const query = value.trim() && '?search=' + encodeURIComponent(value.trim());
+		void goto(`/email/${current ?? 'inbox'}${query}`, { reset: false });
 	}
 
 	setContext<EmailApp>(emailApp, {
@@ -31,11 +38,24 @@
 			return settings;
 		},
 		composer: () => composer,
+		search,
+		focusSearch: () => searchInput?.focus(),
 		toggleSidebar: () => sidebar?.classList.toggle('active'),
 		async updateSettings(changes) {
 			settings = await fetchAPI('PATCH', 'users/:id/email/settings', changes, user.id);
 		},
 		refreshCounts,
+	});
+
+	beforeNavigate(async ({ to, willUnload, cancel }) => {
+		if (willUnload) {
+			if (composer?.hasUnsavedChanges()) cancel();
+			return;
+		}
+
+		if (!to || to.url.pathname.startsWith('/email') || !composer?.isOpen()) return;
+		cancel();
+		if (await composer.close()) await goto(to.url);
 	});
 
 	afterNavigate(() => sidebar?.classList.remove('active'));
@@ -51,7 +71,27 @@
 	] as const;
 </script>
 
-<TopBarContent name={text('app_name.email')} icon="envelope" href="/email" />
+<TopBarContent name={text('app_name.email')} icon="envelope" href="/email">
+	<form
+		id="email-search"
+		role="search"
+		onsubmit={event => {
+			event.preventDefault();
+			search(searchInput?.value ?? '');
+		}}
+	>
+		<Icon i="magnifying-glass" />
+		<input
+			bind:this={searchInput}
+			type="search"
+			placeholder={text('email.search')}
+			aria-label={text('email.search')}
+			title={text('email.search_help')}
+			value={searched}
+			oninput={event => !event.currentTarget.value && searched && search('')}
+		/>
+	</form>
+</TopBarContent>
 
 <div id="email-app">
 	<div id="email-sidebar" bind:this={sidebar}>

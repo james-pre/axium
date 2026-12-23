@@ -26,6 +26,7 @@
 	import type { RichTextDocument } from '@axium/rich-text';
 	import { defineNode, RichText } from '@axium/rich-text/components';
 	import { errorText } from 'ioium';
+	import { tick } from 'svelte';
 	import AddressChips from './AddressChips.svelte';
 	import AttachmentList from './AttachmentList.svelte';
 	import FilePicker from './FilePicker.svelte';
@@ -64,34 +65,35 @@
 	/** How long after the last change a draft is saved */
 	const saveDelay = Temporal.Duration.from({ milliseconds: 1500 });
 
-	let dialog = $state<HTMLDialogElement>();
-	let editor = $state<ReturnType<typeof RichText>>();
-	let addressFields = $state<Record<'to' | 'cc' | 'bcc', ReturnType<typeof AddressChips> | undefined>>({
-		to: undefined,
-		cc: undefined,
-		bcc: undefined,
-	});
-	let fileInput = $state<HTMLInputElement>();
-	let imageInput = $state<HTMLInputElement>();
+	let dialog = $state<HTMLDialogElement>(),
+		editor = $state<ReturnType<typeof RichText>>(),
+		addressFields = $state<Record<'to' | 'cc' | 'bcc', ReturnType<typeof AddressChips> | undefined>>({
+			to: undefined,
+			cc: undefined,
+			bcc: undefined,
+		}),
+		fileInput = $state<HTMLInputElement>(),
+		imageInput = $state<HTMLInputElement>();
 
-	let composition = $state.raw<Composition>(newMessage(user));
-	let uploads = $state<Upload[]>([]);
-	let showCc = $state(false);
-	let showBcc = $state(false);
-	let showFrom = $state(false);
-	let picking = $state(false);
-	let sending = $state(false);
-	let status = $state<'saving' | 'saved' | 'error'>();
-	let draggedOver = $state(false);
+	let composition = $state.raw<Composition>(newMessage(user)),
+		uploads = $state<Upload[]>([]),
+		showCc = $state(false),
+		showBcc = $state(false),
+		showFrom = $state(false),
+		picking = $state(false),
+		sending = $state(false),
+		status = $state<'saving' | 'saved' | 'error'>(),
+		draggedOver = $state(false),
+		openCount = $state(0);
 
 	/** What is saved on the server */
-	let saved = '';
-	/** What the message was when it was opened, to tell whether the user changed anything */
-	let opened = '';
-	let attachmentsChanged = false;
-	let isNewDraft = false;
-	let timer: ReturnType<typeof setTimeout> | undefined;
-	let saving: Promise<unknown> = Promise.resolve();
+	let saved = '',
+		/** What the message was when it was opened, to tell whether the user changed anything */
+		opened = '',
+		attachmentsChanged = false,
+		isNewDraft = false,
+		timer: ReturnType<typeof setTimeout> | undefined,
+		saving: Promise<unknown> = Promise.resolve();
 
 	function serialize({ attachments: _, ...content }: Composition): string {
 		return JSON.stringify(content);
@@ -146,7 +148,14 @@
 		return draftId;
 	}
 
-	function open(next: Composition) {
+	/** On small screens the composer covers everything, so it is modal */
+	function show() {
+		if (matchMedia('(width < 700px)').matches) dialog?.showModal();
+		else dialog?.show();
+	}
+
+	async function open(next: Composition) {
+		if (dialog?.open && !(await finish())) return;
 		composition = next;
 		saved = next.draftId ? serialize(next) : '';
 		opened = serialize({ ...next, draftId: null, attachmentsFrom: null });
@@ -156,26 +165,29 @@
 		showCc = !!next.cc.length;
 		showBcc = !!next.bcc.length;
 		showFrom = next.from != newMessage(user).from;
-		dialog?.showModal();
+		openCount++;
+		if (!dialog?.open) show();
 		if (next.attachmentsFrom) void save().catch(error => toast('error', error));
+		await tick();
 		if (next.to.length) editor?.getEditor()?.commands.focus('start');
 		else document.getElementById(`${id}-to`)?.focus();
 	}
 
 	export function compose() {
-		open(newMessage(user, signature));
+		void open(newMessage(user, signature));
 	}
 
 	export function editDraft(draft: Email) {
-		open(fromDraft(user, draft));
+		if (dialog?.open && composition.draftId == draft.id) return editor?.getEditor()?.commands.focus();
+		void open(fromDraft(user, draft));
 	}
 
 	export function reply(email: Email, all: boolean = false) {
-		open(replyTo(user, email, all, signature));
+		void open(replyTo(user, email, all, signature));
 	}
 
 	export function forward(email: Email) {
-		open(forwardOf(user, email, signature));
+		void open(forwardOf(user, email, signature));
 	}
 
 	/** Pass on what was typed but not added to the message yet */
@@ -184,20 +196,57 @@
 		return [addressFields.to, addressFields.cc, addressFields.bcc].every(field => field?.commit() ?? true);
 	}
 
-	async function onclose() {
+	/** Save or drop the message, returning whether it can be closed */
+	async function finish(): Promise<boolean> {
 		commitFields();
 		clearTimeout(timer);
-		if (isEmpty(composition, signature)) return;
-
-		if (isNewDraft && isUntouched()) {
-			await saving;
-			if (composition.draftId) await deleteEmails(user.id, [composition.draftId]);
-			onDraftChanged?.();
-			return;
+		if (isEmpty(composition, signature)) return true;
+		if (sending) return false;
+		if (uploads.length) {
+			void toast('warning', text('Composer.uploads_running'));
+			return false;
 		}
 
-		if (serialize(composition) == saved) return;
-		await toastStatus(save(), text('email.toast_draft_saved'));
+		try {
+			if (isNewDraft && isUntouched()) {
+				await saving;
+				if (composition.draftId) await deleteEmails(user.id, [composition.draftId]);
+				onDraftChanged?.();
+			} else if (serialize(composition) != saved) {
+				await save();
+				void toast('success', text('email.toast_draft_saved'));
+			}
+		} catch (error) {
+			void toast('error', error);
+			return false;
+		}
+
+		composition = newMessage(user, signature);
+		return true;
+	}
+
+	/** Returns false if the message could not be saved, in which case it stays open */
+	export async function close(): Promise<boolean> {
+		if (!dialog?.open) return true;
+		if (!(await finish())) return false;
+		dialog?.close();
+		return true;
+	}
+
+	export function isOpen(): boolean {
+		return !!dialog?.open;
+	}
+
+	export function hasUnsavedChanges(): boolean {
+		if (!dialog?.open) return false;
+		editor?.flush();
+		if (uploads.length) return true;
+		return !isEmpty(composition, signature) && serialize(composition) != saved && !(isNewDraft && isUntouched());
+	}
+
+	async function onclose() {
+		if (dialog?.open) return;
+		if (!(await finish())) show();
 	}
 
 	async function send() {
@@ -224,6 +273,7 @@
 	}
 
 	async function discard() {
+		commitFields();
 		clearTimeout(timer);
 		for (const { controller } of uploads) controller.abort();
 		await saving;
@@ -251,6 +301,7 @@
 					signal: controller.signal,
 					onProgress: uploaded => (progress.uploaded = uploaded),
 				});
+				if (composition.draftId != draftId) continue;
 				composition = { ...composition, attachments: [...composition.attachments, attachment] };
 				if (inline) insertImage(attachment);
 			} catch (error) {
@@ -270,7 +321,9 @@
 		picking = false;
 		attachmentsChanged = true;
 		try {
-			const attached = await attachFiles(await requireDraft(), items);
+			const draftId = await requireDraft();
+			const attached = await attachFiles(draftId, items);
+			if (composition.draftId != draftId) return;
 			composition = { ...composition, attachments: [...composition.attachments, ...attached] };
 		} catch (error) {
 			void toast('error', error);
@@ -380,7 +433,7 @@
 		{#if status}
 			<span class={['subtle', status == 'error' && 'failed']} role="status">{text(`Composer.status_${status}`)}</span>
 		{/if}
-		<button type="button" class="reset" title={text('Composer.close')} onclick={() => dialog?.close()}>
+		<button type="button" class="reset" title={text('Composer.close')} disabled={sending} onclick={close}>
 			<Icon i="xmark" />
 		</button>
 	</div>
@@ -391,9 +444,11 @@
 			<input id="{id}-from" type="email" value={composition.from} onchange={event => change({ from: event.currentTarget.value })} />
 		</div>
 	{/if}
-	{@render addressField('to')}
-	{#if showCc}{@render addressField('cc')}{/if}
-	{#if showBcc}{@render addressField('bcc')}{/if}
+	{#key openCount}
+		{@render addressField('to')}
+		{#if showCc}{@render addressField('cc')}{/if}
+		{#if showBcc}{@render addressField('bcc')}{/if}
+	{/key}
 	<div class="field">
 		<label for="{id}-subject">{text('Composer.subject')}</label>
 		<input
@@ -508,10 +563,15 @@
 	dialog.Composer {
 		flex-direction: column;
 		gap: 0.5em;
-		width: min(48em, calc(100% - 2em));
-		height: min(44em, 92dvh);
+		position: fixed;
+		inset: auto 1em 1em auto;
+		z-index: 10;
+		margin: 0;
+		width: min(38em, calc(100% - 2em));
+		height: min(38em, calc(100dvh - var(--top-bar-height, 0px) - 2em));
+		box-shadow: 0 0.5em 2em #0006;
 
-		&:modal {
+		&[open] {
 			display: flex;
 		}
 	}
@@ -649,12 +709,18 @@
 
 	@media (width < 700px) {
 		dialog.Composer {
+			inset: 0;
 			width: 100%;
 			height: 100dvh;
 			max-width: none;
 			max-height: none;
 			border: none;
 			border-radius: 0;
+
+			&:not(:modal) {
+				top: var(--top-bar-height, 0px);
+				height: auto;
+			}
 		}
 
 		.toolbar {

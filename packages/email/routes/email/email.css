@@ -5,6 +5,26 @@
 	inset: var(--top-bar-height, 0px) 0 0;
 }
 
+#email-search {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	width: min(30em, 100%);
+	padding: 0.5em 0.75em;
+	border: var(--border-accent);
+	border-radius: 0.5em;
+	background-color: var(--bg-alt);
+
+	input {
+		flex: 1;
+		min-width: 0;
+		padding: 0;
+		border: none;
+		outline: none;
+		background: none;
+	}
+}
+
 #email-sidebar {
 	display: flex;
 	flex-direction: column;
@@ -82,26 +102,6 @@
 			.mobile-only {
 				display: none;
 			}
-		}
-	}
-
-	.search {
-		display: flex;
-		align-items: center;
-		gap: 0.5em;
-		flex: 0 1 22em;
-		min-width: 0;
-		padding: 0.25em 0.75em;
-		border: var(--border-accent);
-		border-radius: 1em;
-		font-weight: normal;
-
-		input {
-			flex: 1;
-			min-width: 0;
-			padding: 0.1em 0;
-			border: none;
-			background: none;
 		}
 	}
 

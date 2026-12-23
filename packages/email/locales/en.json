@@ -90,7 +90,7 @@
 		"selected": "{count} selected",
 		"sent": "Sent",
 		"settings": {
-			"$title": "Email settings",
+			"$title": "Settings",
 			"filter_actions": "Then",
 			"filter_add": "Add filter",
 			"filter_attachment": "Has an attachment",

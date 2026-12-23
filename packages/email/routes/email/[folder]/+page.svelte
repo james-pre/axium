@@ -20,7 +20,6 @@
 	let emails = $state.raw<Email[]>([]);
 	let hasMore = $state(false);
 	let loading = $state(false);
-	let searchInput = $state<HTMLInputElement>();
 	let list = $state<HTMLDivElement>();
 	let shown = '';
 
@@ -125,11 +124,6 @@
 		}
 	}
 
-	function search(value: string) {
-		const query = value.trim() && '?search=' + encodeURIComponent(value.trim());
-		void goto(`/email/${data.folder}${query}`, { reset: false });
-	}
-
 	function focusRow(step: number) {
 		const rows = [...(list?.querySelectorAll<HTMLElement>('.MessageRow') ?? [])];
 		const current = rows.indexOf(document.activeElement as HTMLElement);
@@ -155,7 +149,7 @@
 			Delete: () => remove(targets),
 			Escape: () => selection.clear(),
 			c: () => app.composer()?.compose(),
-			'/': () => searchInput?.focus(),
+			'/': () => app.focusSearch(),
 		};
 
 		if (!Object.hasOwn(actions, event.key)) return;
@@ -209,18 +203,6 @@
 				<Icon i="bars" />
 			</button>
 			<span class="label">{title}</span>
-			<div class="search">
-				<Icon i="magnifying-glass" --size="14px" />
-				<input
-					bind:this={searchInput}
-					type="search"
-					placeholder={text('email.search')}
-					aria-label={text('email.search')}
-					title={text('email.search_help')}
-					value={data.search ?? ''}
-					onchange={event => search(event.currentTarget.value)}
-				/>
-			</div>
 			<button type="button" class="reset" onclick={() => refreshAll()} title={text('email.refresh')}>
 				<Icon i="rotate-right" --size="16px" />
 			</button>
@@ -234,7 +216,7 @@
 	{#if data.search}
 		<div class="search-note subtle">
 			<span>{text('email.search_results', { search: data.search })}</span>
-			<button type="button" class="reset" onclick={() => search('')}><u>{text('email.clear_search')}</u></button>
+			<button type="button" class="reset" onclick={() => app.search('')}><u>{text('email.clear_search')}</u></button>
 		</div>
 	{/if}
 

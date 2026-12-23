@@ -94,6 +94,7 @@
 			u: () => change({ read: false }),
 			s: () => change({ starred: !focused.starred }),
 			c: () => app.composer()?.compose(),
+			'/': () => app.focusSearch(),
 			'#': remove,
 			Delete: remove,
 			Escape: () => goto(back),
