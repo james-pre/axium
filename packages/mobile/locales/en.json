@@ -1,6 +1,7 @@
 {
 	"mobile": {
 		"not_foreground": "The app is not in the foreground",
+		"no_app": "No app on this phone can open this",
 		"account": {
 			"token_label": "Axium session",
 			"missing_authenticator": "Install Axium to sign in",
@@ -53,6 +54,7 @@
 			"unreadable": "Could not read the file",
 			"download_failed": "Could not download the file",
 			"saved": "Saved to Downloads",
+			"save_failed": "Could not save the file",
 			"camera_failed": "Could not open a camera app"
 		},
 		"video": {

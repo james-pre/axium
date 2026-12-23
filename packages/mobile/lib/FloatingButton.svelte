@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { IconData } from '@axium/mobile/icons';
 	import { attempt } from '@axium/mobile/ui';
+	import { AccessibilityRole } from '@nativescript/core';
 	import Icon from './Icon.svelte';
 
 	const {
@@ -21,7 +22,7 @@
 	horizontalAlignment="right"
 	verticalAlignment="bottom"
 	accessible
-	accessibilityRole="button"
+	accessibilityRole={AccessibilityRole.Button}
 	{...rest}
 	ontap={() => attempt(ontap)}
 >

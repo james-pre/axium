@@ -4,6 +4,7 @@ import { File, Http, knownFolders, path, Utils } from '@nativescript/core';
 import { activityResult } from './intents';
 import { stringArray } from './native';
 import { requestPermissions } from './permissions';
+import { toast } from './ui';
 
 /** A file the user picked from the device */
 export interface PickedFile {
@@ -122,6 +123,19 @@ export async function takePhoto(): Promise<PickedFile[]> {
 	return File.exists(filePath) && File.fromPath(filePath).size ? [pickedFile(uri)] : [];
 }
 
+function rethrow(error: unknown): never {
+	throw error;
+}
+
+/** Reads a JSON file, resulting in nothing when it doesn't exist. */
+export function readJSON(filePath: string): unknown {
+	return File.exists(filePath) ? JSON.parse(File.fromPath(filePath).readTextSync(rethrow)) : null;
+}
+
+export function writeJSON(filePath: string, value: unknown): void {
+	File.fromPath(filePath).writeTextSync(JSON.stringify(value), rethrow);
+}
+
 /** Where a file in the app's cache goes, for passing it to other apps */
 function cachePath(name: string): string {
 	return path.join(knownFolders.temp().getFolder('downloads').path, name.replaceAll('/', '_'));
@@ -130,9 +144,7 @@ function cachePath(name: string): string {
 /** Writes text to a file in the app's cache, returning its path. */
 export function writeCacheFile(name: string, content: string): string {
 	const filePath = cachePath(name);
-	File.fromPath(filePath).writeTextSync(content, error => {
-		throw error;
-	});
+	File.fromPath(filePath).writeTextSync(content, rethrow);
 	return filePath;
 }
 
@@ -193,22 +205,19 @@ async function pickDestination(name: string, type: string): Promise<android.net.
 	return (await activityResult(picker))?.getData() ?? null;
 }
 
-/**
- * Copies a downloaded file into the device's Downloads, or where the user picks on Android 9 and earlier.
- * @returns whether the file was saved
- */
-export async function saveToDownloads(filePath: string, name: string, type: string): Promise<boolean> {
+/** Copies a file into the device's Downloads, or where the user picks on Android 9 and earlier, and tells them once it is saved. */
+export async function saveToDownloads(filePath: string, name: string, type: string): Promise<void> {
 	const destination = android.os.Build.VERSION.SDK_INT >= 29 ? downloadsEntry(name, type) : await pickDestination(name, type);
-	if (!destination) return false;
+	if (!destination) return;
 
 	const output = resolver().openOutputStream(destination);
-	if (!output) return false;
+	if (!output) throw new Error(text('mobile.files.save_failed'));
 	try {
 		java.nio.file.Files.copy(new java.io.File(filePath).toPath(), output);
 	} finally {
 		output.close();
 	}
-	return true;
+	toast(text('mobile.files.saved'));
 }
 
 /** Where other apps can read a file in the app's cache, which needs the app to have a `FileProvider` for it */

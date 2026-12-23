@@ -1,14 +1,15 @@
 <!--
 	@component
-	Covers the page with content under a bar that has a back button, above the keyboard and system navigation bar.
+	Covers the page with content under a bar that has a back button, which pressing back also uses, above the keyboard and system navigation bar.
 -->
 
 <script lang="ts">
 	import type { IconData } from '@axium/mobile/icons';
 	import arrowLeft from '@axium/mobile/icons/arrow-left';
+	import { attempt, onBack } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import type { EventData, View } from '@nativescript/core';
-	import type { Snippet } from 'svelte';
+	import { onDestroy, type Snippet } from 'svelte';
 	import IconButton from './IconButton.svelte';
 
 	const {
@@ -33,6 +34,13 @@
 	function captureTouches(event: EventData): void {
 		((event.object as View).android as android.view.View).setClickable(true);
 	}
+
+	onDestroy(
+		onBack(() => {
+			void attempt(onclose);
+			return true;
+		})
+	);
 </script>
 
 <gridLayout rows="auto, *" class="Overlay" androidOverflowEdge="none" onloaded={captureTouches} {...rest}>

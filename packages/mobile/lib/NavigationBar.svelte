@@ -6,6 +6,7 @@
 <script lang="ts" generics="Destination extends string">
 	import type { IconData } from '@axium/mobile/icons';
 	import type { AndroidOverflowInsetData, EventData, Page, View } from '@nativescript/core';
+	import { AccessibilityRole } from '@nativescript/core';
 	import Icon from './Icon.svelte';
 
 	const {
@@ -53,7 +54,7 @@
 			col={index}
 			class={destination.id == selected ? 'destination selected' : 'destination'}
 			accessible
-			accessibilityRole="button"
+			accessibilityRole={AccessibilityRole.Button}
 			accessibilityLabel={destination.label}
 			ontap={() => onselect(destination.id)}
 		>

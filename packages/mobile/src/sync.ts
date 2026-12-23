@@ -2,10 +2,7 @@ import { connect, disconnect, type ConnectOptions } from '@axium/client/socket';
 import { SyncStore, type SyncStorage } from '@axium/client/sync';
 import { Application, ApplicationSettings, File, knownFolders, path } from '@nativescript/core';
 import type { AccountInfo } from './account';
-
-function rethrow(error: unknown): never {
-	throw error;
-}
+import { readJSON, writeJSON } from './files';
 
 export interface FileStorage extends SyncStorage {
 	clear(): void;
@@ -16,9 +13,9 @@ export function fileStorage(name: string): FileStorage {
 	const filePath = path.join(knownFolders.documents().path, name + '.json');
 
 	return {
-		read: () => (File.exists(filePath) ? JSON.parse(File.fromPath(filePath).readTextSync(rethrow)) : null),
-		write: state => File.fromPath(filePath).writeTextSync(JSON.stringify(state), rethrow),
-		clear: () => File.exists(filePath) && File.fromPath(filePath).removeSync(rethrow),
+		read: () => readJSON(filePath),
+		write: state => writeJSON(filePath, state),
+		clear: () => File.exists(filePath) && File.fromPath(filePath).removeSync(),
 	};
 }
 

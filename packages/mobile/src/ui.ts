@@ -5,6 +5,7 @@ import {
 	Utils,
 	type AndroidActivityBackPressedEventData,
 	type EventData,
+	type ListView,
 	type TextField,
 	type TextView,
 	type View,
@@ -44,18 +45,33 @@ export function focusField(event: EventData): void {
 	});
 }
 
+const backHandlers: (() => boolean)[] = [];
+
+Application.android.on(Application.android.activityBackPressedEvent, (event: AndroidActivityBackPressedEventData) => {
+	if (event.object !== Application) return;
+	if (backHandlers.toReversed().some(handler => handler())) event.cancel = true;
+});
+
 /**
- * Runs `handler` when the user presses back outside of a dialog, which handles the press by returning `true`.
+ * Runs `handler` when the user presses back outside of a dialog.
+ * The latest handlers run first, until one handles the press by returning `true`.
  * @returns a function that stops listening
  */
 export function onBack(handler: () => boolean): () => void {
-	function listener(event: AndroidActivityBackPressedEventData): void {
-		if (event.object !== Application) return;
-		if (handler()) event.cancel = true;
-	}
+	backHandlers.push(handler);
+	return () => backHandlers.splice(backHandlers.lastIndexOf(handler), 1);
+}
 
-	Application.android.on(Application.android.activityBackPressedEvent, listener);
-	return () => Application.android.off(Application.android.activityBackPressedEvent, listener);
+/** Opens a link in the app the user has for it. */
+export function openLink(link: string): void {
+	if (!Utils.openUrl(link)) throw new Error(text('mobile.no_app'));
+}
+
+/** Lets the last items of a list scroll clear of a `FloatingButton`, for use when the list loads. */
+export function clearFloatingButton(event: EventData): void {
+	const list = (event.object as ListView).android as android.widget.ListView;
+	list.setClipToPadding(false);
+	list.setPadding(0, 0, 0, Utils.layout.toDevicePixels(96));
 }
 
 export type PromptOptions = Pick<

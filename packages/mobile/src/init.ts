@@ -5,11 +5,12 @@ import { registerNativeViewElement } from '@nativescript-community/svelte-native
 import { PullToRefresh } from '@nativescript-community/ui-pulltorefresh';
 import { Application, Device } from '@nativescript/core';
 import type { Component } from 'svelte';
+import App from '../lib/App.svelte';
 import '../lib/styles.css';
 import en from '../locales/en.json' with { type: 'json' };
 import type {} from './.locale';
 import { listenForIntents } from './intents';
-import { loadAccount } from './account';
+import { loadAccount, type AccountInfo } from './account';
 import { CircularProgress, LinearProgress } from './progress';
 import { MaterialSwitch } from './switch';
 
@@ -21,7 +22,7 @@ export interface InitOptions {
 }
 
 /** Starts an Axium app with `root` as its root view. */
-export default function init(root: Component, options: InitOptions = {}): void {
+export default function init<Props extends object>(root: Component<Props>, options: InitOptions = {}, props?: Props): void {
 	for (const [locale, data] of Object.entries(options.locales ?? {})) locales.extend(locale, data);
 
 	const resolved = locales.resolve(Device.language);
@@ -40,5 +41,10 @@ export default function init(root: Component, options: InitOptions = {}): void {
 	// NativeScript resets the system bars' style right after this event
 	Application.on(Application.systemAppearanceChangedEvent, () => setTimeout(loadAccount));
 
-	void svelteNative(root, {});
+	void svelteNative(root, props ?? {});
+}
+
+/** Starts the app of the plugin app with the ID `app`, showing `content` once the user is signed in. */
+export function initApp(app: string, content: Component<{ account: AccountInfo }>, options?: InitOptions): void {
+	init(App, options, { app, content });
 }
