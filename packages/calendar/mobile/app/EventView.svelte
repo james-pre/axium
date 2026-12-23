@@ -1,5 +1,11 @@
 <script lang="ts">
-	import { attendeeStatuses, formatEventSpan, type AttendeeStatus, type ZonedEvent } from '@axium/calendar/common';
+	import {
+		attendeeStatuses,
+		formatEventSpan,
+		type AttendeeStatus,
+		type Reminders as ReminderTimes,
+		type ZonedEvent,
+	} from '@axium/calendar/common';
 	import { recurrenceText } from '@axium/calendar/client/recurrence';
 	import { answerEvent, invitationOf, setReminders } from '@axium/calendar/client/sync';
 	import { remindersOf } from '@axium/calendar/reminders';
@@ -20,6 +26,7 @@
 	import userGroup from '@axium/mobile/icons/regular/user-group';
 	import { attempt, copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
+	import { onDestroy } from 'svelte';
 	import { editEvent, eventMenu, openMap } from './actions';
 	import Reminders from './Reminders.svelte';
 	import { currentUser, eventColor, permissionsFor, preferences } from './store.svelte';
@@ -58,6 +65,28 @@
 		await attempt(() => answerEvent(sync, source.id, status));
 		answering = null;
 	}
+
+	/** How long after the last change reminders are saved */
+	const saveDelay = Temporal.Duration.from({ seconds: 2 });
+
+	let unsaved = $state.raw<{ id: string; reminders: ReminderTimes | null }>();
+	let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function changeReminders(reminders: ReminderTimes | null): void {
+		unsaved = { id: source.id, reminders };
+		clearTimeout(saveTimer);
+		saveTimer = setTimeout(saveReminders, saveDelay.total('milliseconds'));
+	}
+
+	async function saveReminders(): Promise<void> {
+		clearTimeout(saveTimer);
+		const change = unsaved;
+		if (!change) return;
+		await attempt(() => setReminders(sync, change.id, change.reminders));
+		if (unsaved == change) unsaved = undefined;
+	}
+
+	onDestroy(saveReminders);
 </script>
 
 {#snippet detail(icon: IconData, value: string, action?: () => unknown, link = false)}
@@ -138,10 +167,10 @@
 				<Icon col="0" icon={bell} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={14} />
 				<stackLayout col="1">
 					<Reminders
-						reminders={source.reminders}
+						reminders={unsaved ? unsaved.reminders : source.reminders}
 						isAllDay={source.isAllDay}
 						defaults={defaultReminders}
-						onchange={reminders => attempt(() => setReminders(sync, source.id, reminders))}
+						onchange={changeReminders}
 					/>
 				</stackLayout>
 			</gridLayout>
