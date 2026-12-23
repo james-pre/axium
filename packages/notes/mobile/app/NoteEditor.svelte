@@ -3,7 +3,7 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import { attempt, focusField, onBack } from '@axium/mobile/ui';
+	import { attempt, focusField } from '@axium/mobile/ui';
 	import type { Note } from '@axium/notes/common';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
@@ -55,12 +55,6 @@
 		onclose();
 	}
 
-	onDestroy(
-		onBack(() => {
-			void close();
-			return true;
-		})
-	);
 	onDestroy(() => {
 		clearTimeout(timeout);
 		void attempt(save);

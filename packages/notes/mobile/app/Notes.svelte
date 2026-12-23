@@ -3,10 +3,12 @@
 	import AppHeader from '@axium/mobile/components/AppHeader';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import plus from '@axium/mobile/icons/plus';
 	import thumbtack from '@axium/mobile/icons/thumbtack';
+	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
-	import { attempt, errorMessage } from '@axium/mobile/ui';
+	import { attempt } from '@axium/mobile/ui';
 	import type { Note } from '@axium/notes/common';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
@@ -29,17 +31,7 @@
 	const other = $derived(sorted.filter(note => !note.pinned));
 
 	/** Brings the notes up to date, keeping the saved ones when that fails, such as offline. */
-	async function load(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			await sync.pull();
-		} catch (thrown) {
-			error = errorMessage(thrown);
-		} finally {
-			loading = false;
-		}
-	}
+	const loader = new Loader(() => sync.pull());
 
 	async function newNote(): Promise<void> {
 		const note = await createNote(account.userId);
@@ -48,14 +40,14 @@
 
 	onDestroy(openNotes(account));
 	onDestroy(syncWhileOpen(sync));
-	void load();
+	void loader.run();
 </script>
 
 <gridLayout rows="auto, *" class="Notes">
-	<AppHeader row="0" title={text('app_name.notes')} {account} {sync} refresh={load} />
+	<AppHeader row="0" title={text('app_name.notes')} {account} {sync} refresh={loader.run} />
 
 	<gridLayout row="1" rows="*">
-		<pullToRefresh row="0" refreshing={loading} onrefresh={load}>
+		<pullToRefresh row="0" refreshing={loader.loading} onrefresh={loader.run}>
 			<scrollView>
 				<stackLayout class="rows">
 					{#snippet noteCard(note: Note)}
@@ -93,10 +85,8 @@
 			</scrollView>
 		</pullToRefresh>
 
-		{#if !store.ready && !error}
-			<activityIndicator row="0" busy verticalAlignment="top" marginTop={32} />
-		{:else if !store.ready}
-			<label row="0" class="error list-message" text={error ?? ''} textWrap verticalAlignment="top" />
+		{#if !store.ready}
+			<LoadStatus row="0" error={loader.error} onretry={loader.run} />
 		{:else if !sorted.length}
 			<label row="0" class="subtle list-message" text={text('notes.no_notes')} textWrap verticalAlignment="top" />
 		{/if}
