@@ -1,7 +1,8 @@
 import { getConfig, type Country } from '@axium/core';
+import { checkAuthForUser } from '@axium/server/auth';
 import { database, type Schema as DB } from '@axium/server/database';
 import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
-import { error } from '@axium/server/requests';
+import { error, withError } from '@axium/server/requests';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import type { AliasedRawBuilder, ControlledTransaction, ExpressionBuilder } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
@@ -45,6 +46,19 @@ export function contactsFields(eb: ExpressionBuilder<DB, 'contacts'>) {
 addSyncObjectType('contacts', {
 	queryAdditions: qb => qb.select(contactsFields),
 });
+
+/** Checks that the requester owns a contact, resolving with the ID of its owner. */
+export async function checkContact(request: Request, id: string): Promise<string> {
+	const { userId } = await database
+		.selectFrom('contacts')
+		.select('userId')
+		.where('id', '=', id)
+		.executeTakeFirstOrThrow()
+		.catch(withError('Contact does not exist', 404));
+
+	await checkAuthForUser(request, userId);
+	return userId;
+}
 
 /**
  * Try to automatically link the contact to a user

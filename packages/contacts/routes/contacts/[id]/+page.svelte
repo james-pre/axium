@@ -2,10 +2,11 @@
 	import { fetchAPI, origin, text } from '@axium/client';
 	import { FormDialog, Icon, Popover } from '@axium/client/components';
 	import { toast, toastStatus } from '@axium/client/toast';
+	import { uploadImage } from '@axium/client/web';
 	import { toVCard } from '@axium/contacts';
 	import { format, getContact } from '@axium/contacts/client';
 	import { ContactPicture, Field } from '@axium/contacts/components';
-	import { download, upload } from 'utilium/dom';
+	import { download } from 'utilium/dom';
 
 	const { data } = $props();
 	const { contact } = data;
@@ -14,20 +15,7 @@
 
 	async function updatePicture() {
 		try {
-			const file = await upload('image/*');
-			const response = await fetch(`${origin}/raw/contacts/pfp/${contact.id}`, {
-				method: 'POST',
-				headers: { 'content-type': file.type, 'content-length': file.size.toString() },
-				body: file,
-			});
-			if (!response.ok) {
-				if (response.headers.get('content-type')?.endsWith('/json')) {
-					const error = await response.json();
-					throw error.message;
-				} else {
-					throw new Error('Failed to update contact picture');
-				}
-			}
+			await uploadImage('/raw/contacts/pfp/' + contact.id);
 			await toast('success', text('contacts.image.toast_updated'));
 		} catch (e) {
 			await toast('error', e);

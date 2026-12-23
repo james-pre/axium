@@ -12,7 +12,6 @@
 		"delete": "Delete",
 		"export": "Export",
 		"new_button": "New Contact",
-		"field_loading": "Loading...",
 		"named_title": "Contacts — {name}",
 		"list": {
 			"name": "Name",
@@ -54,7 +53,6 @@
 			"share": "Share",
 			"set_default": "Set as default",
 			"open_in_axium": "Open in Axium",
-			"no_app": "No app on this phone can open this",
 			"pick_contact": "Choose a contact",
 			"remove": "Remove",
 			"address": "Address",

@@ -22,10 +22,10 @@
 	import locationDot from '@axium/mobile/icons/regular/location-dot';
 	import message from '@axium/mobile/icons/regular/message';
 	import note from '@axium/mobile/icons/regular/note';
-	import { attempt, copyText, showMenu } from '@axium/mobile/ui';
+	import { attempt, copyText, openLink, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
-	import { changePicture, contactMenu, mapLink, openLink, reachActions } from './actions';
+	import { changePicture, contactMenu, mapLink, reachActions } from './actions';
 	import ContactPicture from './ContactPicture.svelte';
 	import { dialedNumber, formatPhone } from './phoneNumbers';
 	import { saveContact, store } from './store.svelte';

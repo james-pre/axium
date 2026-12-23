@@ -5,7 +5,7 @@ import { parseBody, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import * as z from 'zod';
 import * as contact from '../common.js';
-import { contactsFields, insertContactFields, tryAutoLink } from './db.js';
+import { checkContact, contactsFields, insertContactFields, tryAutoLink } from './db.js';
 
 function splitInit(init: contact.Init): [contact.InitNoExternal, contact.OnlyExternal] {
 	const { addresses, emails, phones, dates, relationships, custom, ...rest } = init;
@@ -68,14 +68,7 @@ addRoute({
 	async PATCH(request, { id }): AsyncResult<'PATCH', 'contacts/:id'> {
 		const init = await parseBody(request, contact.Init);
 
-		const { userId } = await database
-			.selectFrom('contacts')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Contact does not exist', 404));
-
-		await checkAuthForUser(request, userId);
+		await checkContact(request, id);
 
 		await tryAutoLink(init);
 		const [contactInit, fieldsInit] = splitInit(init);
@@ -110,14 +103,7 @@ addRoute({
 		}
 	},
 	async DELETE(request, { id }): AsyncResult<'DELETE', 'contacts/:id'> {
-		const { userId } = await database
-			.selectFrom('contacts')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Contact does not exist', 404));
-
-		await checkAuthForUser(request, userId);
+		await checkContact(request, id);
 
 		return await database
 			.deleteFrom('contacts')

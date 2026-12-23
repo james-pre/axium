@@ -12,18 +12,12 @@ import shareNodes from '@axium/mobile/icons/share-nodes';
 import trash from '@axium/mobile/icons/trash';
 import upload from '@axium/mobile/icons/upload';
 import { pickPhoto } from '@axium/mobile/photo';
-import { confirmAction, showMenu, toast, type MenuItem } from '@axium/mobile/ui';
+import { confirmAction, openLink, showMenu, toast, type MenuItem } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
-import { Utils } from '@nativescript/core';
 import { dialedNumber } from './phoneNumbers';
 import { deleteContact, savePicture } from './store.svelte';
 
 const vCardType = 'text/x-vcard';
-
-/** Opens a link such as `tel:` in the app the user has for it. */
-export function openLink(link: string): void {
-	if (!Utils.openUrl(link)) throw new Error(text('contacts.mobile.no_app'));
-}
 
 export function mapLink(address: Address): string {
 	return 'geo:0,0?q=' + encodeURIComponent(format.address(address).replaceAll('\n', ', '));
@@ -66,7 +60,7 @@ function vCardFile(contact: Contact): { path: string; name: string } {
 
 async function exportContact(contact: Contact): Promise<void> {
 	const { path, name } = vCardFile(contact);
-	if (await saveToDownloads(path, name, vCardType)) toast(text('mobile.files.saved'));
+	await saveToDownloads(path, name, vCardType);
 }
 
 export interface ContactMenuOptions {

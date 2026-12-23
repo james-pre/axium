@@ -1,12 +1,9 @@
-import { currentSession } from '@axium/client/user';
-import type { Session, UserPublic } from '@axium/core';
+import { layoutSession } from '@axium/client/user';
 
 export const ssr = false;
 
 export async function load({ parent }) {
-	let { session }: { session?: (Session & { user: UserPublic }) | null } = await parent();
-
-	session ||= await currentSession();
+	const session = await layoutSession(parent);
 
 	return { session };
 }

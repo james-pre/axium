@@ -24,9 +24,9 @@
 	import noteIcon from '@axium/mobile/icons/regular/note';
 	import user from '@axium/mobile/icons/user';
 	import xmark from '@axium/mobile/icons/xmark';
-	import { attempt, confirmAction, focusField, onBack } from '@axium/mobile/ui';
+	import { attempt, confirmAction, focusField } from '@axium/mobile/ui';
 	import { countryName, text, zod } from '@james-pre/locales';
-	import { onDestroy, type Snippet } from 'svelte';
+	import { type Snippet } from 'svelte';
 	import ContactPicker from './ContactPicker.svelte';
 	import DateFields from './DateFields.svelte';
 	import LabelSelect from './LabelSelect.svelte';
@@ -179,14 +179,6 @@
 		if (written() != untouched && !(await confirmAction(text('mobile.discard_edits'), text('mobile.discard')))) return;
 		onclose();
 	}
-
-	onDestroy(
-		onBack(() => {
-			if (picking) picking = false;
-			else void close();
-			return true;
-		})
-	);
 
 	function nameOf(id: string): string {
 		const related = store.contacts.find(other => other.id == id);

@@ -4,10 +4,12 @@
 	import DeviceSyncOffer from '@axium/mobile/components/DeviceSyncOffer';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import IconButton from '@axium/mobile/components/IconButton';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import gear from '@axium/mobile/icons/gear';
 	import plus from '@axium/mobile/icons/plus';
+	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
-	import { attempt, errorMessage, onBack } from '@axium/mobile/ui';
+	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
 	import { contactMenu } from './actions';
@@ -25,22 +27,11 @@
 
 	const sync = contactSync(account);
 
-	let loading = $state(false),
-		error = $state<string | null>(null);
-
 	/** Brings the contacts up to date, keeping the saved ones when that fails, such as offline. */
-	async function load(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			await sync.pull();
-			await deviceSync.run(sync);
-		} catch (thrown) {
-			error = errorMessage(thrown);
-		} finally {
-			loading = false;
-		}
-	}
+	const loader = new Loader(async () => {
+		await sync.pull();
+		await deviceSync.run(sync);
+	});
 
 	function close(): void {
 		screens.pop();
@@ -55,20 +46,12 @@
 	onDestroy(openContacts(account));
 	onDestroy(deviceSync.follow(sync));
 	onDestroy(syncWhileOpen(sync));
-	onDestroy(
-		onBack(() => {
-			// the editor handles this itself, asking about unsaved changes
-			if (!screens.length || screens.at(-1)?.kind == 'editor') return false;
-			close();
-			return true;
-		})
-	);
-	void load();
+	void loader.run();
 </script>
 
 <gridLayout class="Contacts">
 	<gridLayout rows="auto, auto, *">
-		<AppHeader row="0" title={text('app_name.contacts')} {account} {sync} refresh={load}>
+		<AppHeader row="0" title={text('app_name.contacts')} {account} {sync} refresh={loader.run}>
 			<IconButton icon={gear} label={text('contacts.mobile.settings')} ontap={() => screens.push({ kind: 'settings' })} />
 		</AppHeader>
 
@@ -86,18 +69,16 @@
 			<ContactList
 				row="2"
 				contacts={store.contacts}
-				refreshing={loading}
-				onrefresh={load}
+				refreshing={loader.loading}
+				onrefresh={loader.run}
 				onopen={contact => screens.push({ kind: 'contact', id: contact.id })}
 				onmenu={contact =>
 					attempt(() =>
 						contactMenu(contact, { sync, reach: true, onedit: () => screens.push({ kind: 'editor', id: contact.id }) })
 					)}
 			/>
-		{:else if error}
-			<label row="2" class="error list-message" text={error} textWrap verticalAlignment="top" />
 		{:else}
-			<activityIndicator row="2" busy verticalAlignment="top" marginTop={32} />
+			<LoadStatus row="2" error={loader.error} onretry={loader.run} />
 		{/if}
 
 		{#if store.ready}

@@ -1,26 +1,22 @@
 import { prepareImageUpload } from '@axium/server/api/images';
-import { checkAuthForUser } from '@axium/server/auth';
 import { database } from '@axium/server/database';
 import { error, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { sql } from 'kysely';
 import * as z from 'zod';
+import { checkContact } from './db.js';
+
+async function getPicture(request: Request, id: string) {
+	await checkContact(request, id);
+	const picture = await database.selectFrom('contact_pictures').selectAll().where('contactId', '=', id).executeTakeFirst();
+	return picture ?? error(404, 'Contact picture not found');
+}
 
 addRoute({
 	path: '/raw/contacts/pfp/:id',
 	params: { id: z.uuid() },
 	async HEAD(request, { id }) {
-		const { userId } = await database
-			.selectFrom('contacts')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Contact does not exist', 404));
-
-		await checkAuthForUser(request, userId);
-
-		const pfp = await database.selectFrom('contact_pictures').selectAll().where('contactId', '=', id).executeTakeFirst();
-		if (!pfp) error(404, 'Contact picture not found');
+		const pfp = await getPicture(request, id);
 
 		return new Response(null, {
 			headers: {
@@ -30,17 +26,7 @@ addRoute({
 		});
 	},
 	async GET(request, { id }) {
-		const { userId } = await database
-			.selectFrom('contacts')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Contact does not exist', 404));
-
-		const pfp = await database.selectFrom('contact_pictures').selectAll().where('contactId', '=', id).executeTakeFirst();
-		if (!pfp) error(404, 'Contact picture not found');
-
-		await checkAuthForUser(request, userId);
+		const pfp = await getPicture(request, id);
 
 		return new Response(pfp.data, {
 			headers: {
@@ -50,12 +36,7 @@ addRoute({
 		});
 	},
 	async POST(request, { id }) {
-		const { userId } = await database
-			.selectFrom('contacts')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Contact does not exist', 404));
+		const userId = await checkContact(request, id);
 
 		const { data, type } = await prepareImageUpload(request, { enabled: true, max_size: 500, max_length: 500 }, userId);
 
@@ -72,14 +53,7 @@ addRoute({
 		return new Response(null, { status: isInsert ? 201 : 200 });
 	},
 	async DELETE(request, { id }) {
-		const { userId } = await database
-			.selectFrom('contacts')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Contact does not exist', 404));
-
-		await checkAuthForUser(request, userId);
+		await checkContact(request, id);
 
 		const result = await database
 			.deleteFrom('contact_pictures')
