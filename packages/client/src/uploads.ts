@@ -46,11 +46,13 @@ export interface UploadChunkedOptions {
 export async function uploadChunked<T>(options: UploadChunkedOptions): Promise<T> {
 	const { endpoint, token: uploadToken, stream, itemSize, maxTransferSize, onProgress, signal } = options;
 
+	const authorization: Record<string, string> = token ? { authorization: 'Bearer ' + token } : {};
+
 	signal?.addEventListener('abort', () => {
 		void fetch(endpoint, {
 			method: 'DELETE',
-			headers: { 'x-upload': uploadToken },
-		});
+			headers: { 'x-upload': uploadToken, ...authorization },
+		}).catch(() => {});
 	});
 
 	const targetChunkSize = maxTransferSize * 1_000_000;
@@ -71,9 +73,8 @@ export async function uploadChunked<T>(options: UploadChunkedOptions): Promise<T
 			'x-chunk-size': chunkSize.toString(),
 			'content-length': chunkSize.toString(),
 			'content-type': 'application/octet-stream',
+			...authorization,
 		};
-
-		if (token) headers.authorization = 'Bearer ' + token;
 
 		let body: BodyInit = new ReadableStream<Uint8Array>({
 			async pull(controller) {
