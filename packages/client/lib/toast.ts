@@ -5,8 +5,6 @@ import Icon from './Icon.svelte';
 import { mount } from 'svelte';
 import { $ZodError, prettifyError } from 'zod/v4/core';
 
-const list = document.querySelector<HTMLDivElement>('#toasts')!;
-
 const toastIcons = {
 	success: 'check',
 	warning: 'regular/triangle-exclamation',
@@ -35,7 +33,7 @@ export async function toast(type: ToastType, message: any): Promise<void> {
 	span.textContent = text;
 	toast.appendChild(span);
 
-	list.appendChild(toast);
+	document.getElementById('toasts')!.appendChild(toast);
 
 	async function dismiss() {
 		debug('Toast dismissed');
@@ -129,7 +127,7 @@ export function progressToast(message: string, cancellable: boolean = true): Pro
 	const bar = document.createElement('progress');
 	toast.appendChild(bar);
 
-	list.appendChild(toast);
+	document.getElementById('toasts')!.appendChild(toast);
 	if (!activeProgressToasts++) addEventListener('beforeunload', warnBeforeUnload);
 
 	let isDone = false;
