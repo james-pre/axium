@@ -27,6 +27,10 @@ export { connect, database, delta, schema };
 
 pg.types.setTypeParser(pg.types.builtins.INT8, BigInt);
 
+// Dates without a time are midnight UTC, so they don't depend on the server's time zone
+pg.types.setTypeParser(pg.types.builtins.DATE, day => new Date(day));
+pg.defaults.parseInputDatesAsUTC = true;
+
 // @ts-expect-error 2339
 BigInt.prototype.toJSON = function (this: bigint) {
 	return Number(this);
