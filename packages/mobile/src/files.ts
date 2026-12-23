@@ -87,6 +87,41 @@ function pickedFiles(result: android.content.Intent | null): PickedFile[] {
 	return Array.from({ length: clips.getItemCount() }, (_, i) => pickedFile(clips.getItemAt(i).getUri()));
 }
 
+/** Lets the user pick photos with the system photo picker, resolving with none if they back out. */
+export async function pickPhotos(): Promise<PickedFile[]> {
+	const { Intent } = android.content;
+	const { MediaStore } = android.provider;
+	const picker =
+		android.os.Build.VERSION.SDK_INT >= 33
+			? new Intent(MediaStore.ACTION_PICK_IMAGES)
+					.setType('image/*')
+					.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, MediaStore.getPickImagesMaxLimit())
+			: new Intent(Intent.ACTION_GET_CONTENT).setType('image/*').putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+	return pickedFiles(await activityResult(picker));
+}
+
+/**
+ * Lets the user take a photo with a camera app, resolving with nothing if they back out.
+ * This needs the app to have a `FileProvider` for its cache.
+ */
+export async function takePhoto(): Promise<PickedFile[]> {
+	const { Intent } = android.content;
+	const { MediaStore } = android.provider;
+	const filePath = cachePath(`photo-${Temporal.Now.instant().epochMilliseconds}.jpg`);
+	const uri = sharedUri(filePath);
+	const camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+		.putExtra(MediaStore.EXTRA_OUTPUT, uri)
+		.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+
+	try {
+		await activityResult(camera);
+	} catch (error) {
+		console.warn('Could not open a camera app:', error);
+		throw new Error(text('mobile.files.camera_failed'), { cause: error });
+	}
+	return File.exists(filePath) && File.fromPath(filePath).size ? [pickedFile(uri)] : [];
+}
+
 /** Where a file in the app's cache goes, for passing it to other apps */
 function cachePath(name: string): string {
 	return path.join(knownFolders.temp().getFolder('downloads').path, name.replaceAll('/', '_'));

@@ -52,7 +52,8 @@
 		"files": {
 			"unreadable": "Could not read the file",
 			"download_failed": "Could not download the file",
-			"saved": "Saved to Downloads"
+			"saved": "Saved to Downloads",
+			"camera_failed": "Could not open a camera app"
 		},
 		"video": {
 			"play": "Play",

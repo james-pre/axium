@@ -91,6 +91,26 @@ export function filterNotifications(filter: typeof isWanted): void {
 	isWanted = filter;
 }
 
+const alarmChannelId = 'alarms';
+
+let alarms: { tag: string; name(): string } | undefined;
+
+/** Makes notifications whose tag starts with `tag` ring like an alarm, in a channel with a name of its own. This has to happen whenever the app starts. */
+export function ringForTag(tag: string, name: () => string): void {
+	alarms = { tag, name };
+}
+
+function createAlarmChannel(name: string): void {
+	const { AudioAttributes, RingtoneManager } = android.media;
+	const channel = new android.app.NotificationChannel(alarmChannelId, name, android.app.NotificationManager.IMPORTANCE_HIGH);
+	channel.setSound(
+		RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+		new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
+	);
+	channel.enableVibration(true);
+	notificationManager().createNotificationChannel(channel);
+}
+
 /**
  * Shows a notification, unless one with the same tag and timestamp was already shown.
  * @param fallbackTag Tells notifications without a tag apart.
@@ -98,16 +118,19 @@ export function filterNotifications(filter: typeof isWanted): void {
 export function showNotification(notification: PushNotification, fallbackTag: string, intent: android.content.Intent): void {
 	if (!isWanted(notification) || markShown(notification)) return;
 
-	createChannel();
 	const tag = notification.tag ?? fallbackTag;
+	const isAlarm = !!alarms && tag.startsWith(alarms.tag);
+	if (isAlarm) createAlarmChannel(alarms!.name());
+	else createChannel();
 
-	const builder = new android.app.Notification.Builder(context(), channelId)
+	const builder = new android.app.Notification.Builder(context(), isAlarm ? alarmChannelId : channelId)
 		.setSmallIcon(smallIcon())
 		.setContentTitle(notification.title)
 		.setAutoCancel(true)
 		.setOnlyAlertOnce(true)
 		.setContentIntent(pendingActivity(tag, intent));
 
+	if (isAlarm) builder.setCategory(android.app.Notification.CATEGORY_ALARM);
 	if (notification.timestamp) builder.setWhen(notification.timestamp).setShowWhen(true);
 
 	if (notification.body) {
