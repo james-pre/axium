@@ -1,0 +1,1 @@
+ALTER TABLE email_attachments ALTER COLUMN content SET STORAGE EXTERNAL;

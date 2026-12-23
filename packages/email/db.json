@@ -82,7 +82,49 @@
 			"delta": true,
 			"drop_tables": ["email_outbound"],
 			"drop_indexes": ["email_outbound_nextAttempt"]
+		},
+		{
+			"delta": true,
+			"alter_tables": {
+				"emails": {
+					"add_columns": {
+						"replyTo": { "type": "jsonb", "required": true, "default": "'[]'::jsonb" },
+						"content": { "type": "jsonb" },
+						"quote": { "type": "jsonb" },
+						"verification": { "type": "jsonb" },
+						"headers": { "type": "text" },
+						"digest": { "type": "bytea" },
+						"deliveredTo": { "type": "text" },
+						"moved": { "type": "timestamptz", "required": true, "default": "now()" }
+					},
+					"add_constraints": {
+						"unique_email_digest": { "type": "unique", "on": ["userId", "digest"] }
+					}
+				},
+				"email_attachments": {
+					"add_columns": {
+						"contentId": { "type": "text" },
+						"inline": { "type": "boolean", "required": true, "default": false }
+					}
+				}
+			},
+			"add_tables": {
+				"email_settings": {
+					"columns": {
+						"userId": { "type": "uuid", "required": true, "primary": true, "references": "users.id", "onDelete": "cascade" },
+						"signature": { "type": "jsonb" },
+						"trustedSenders": { "type": "text[]", "required": true, "default": "'{}'::text[]" },
+						"labels": { "type": "jsonb", "required": true, "default": "'[]'::jsonb" },
+						"filters": { "type": "jsonb", "required": true, "default": "'[]'::jsonb" }
+					}
+				}
+			},
+			"add_indexes": {
+				"emails_userId_received": { "on": "emails", "columns": ["userId", "received"] },
+				"emails_folder_moved": { "on": "emails", "columns": ["folder", "moved"] }
+			},
+			"scripts": [{ "when": "after", "path": "db-scripts/attachment_storage.sql" }]
 		}
 	],
-	"wipe": ["emails", "email_attachments"]
+	"wipe": ["emails", "email_attachments", "email_settings"]
 }

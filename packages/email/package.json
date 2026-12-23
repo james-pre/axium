@@ -32,15 +32,18 @@
 		"lib",
 		"routes",
 		"locales",
-		"db.json"
+		"db.json",
+		"db-scripts"
 	],
 	"scripts": {
 		"build": "tsc"
 	},
 	"peerDependencies": {
-		"@axium/client": ">=0.39.0",
-		"@axium/core": ">=0.48.0",
-		"@axium/server": ">=0.60.0",
+		"@axium/client": ">=0.47.1",
+		"@axium/core": ">=0.49.3",
+		"@axium/rich-text": ">=0.2.3",
+		"@axium/server": ">=0.63.7",
+		"@axium/storage": ">=0.35.7",
 		"@james-pre/locales": "^1.0.0",
 		"@sveltejs/kit": "^3.0.0",
 		"commander": "^15.0.0",
@@ -48,7 +51,14 @@
 		"kysely": "^0.29.0",
 		"utilium": "^3.0.0"
 	},
+	"peerDependenciesMeta": {
+		"@axium/storage": {
+			"optional": true
+		}
+	},
 	"dependencies": {
+		"@james-pre/zod-temporal": "^1.1.0",
+		"htmlparser2": "^12.0.0",
 		"mailauth": "^8.0.0",
 		"postal-mime": "^4.0.0",
 		"smtp-server": "^3.19.2",
@@ -64,7 +74,10 @@
 			"hooks": "./dist/server/hooks.js",
 			"cli": "./dist/server/cli.js",
 			"db": "./db.json",
-			"web_client_hooks": "./dist/client/web_hook.js"
+			"web_client_hooks": "./dist/client/web_hook.js",
+			"integrations": {
+				"@axium/storage": "./dist/integrations/storage.js"
+			}
 		},
 		"apps": [
 			{
@@ -78,7 +91,21 @@
 			"inbound": {
 				"enabled": true,
 				"port": 25,
-				"max_size": 25000
+				"max_size": 25000,
+				"spoofed": "policy",
+				"max_clients": 50,
+				"catch_all": {
+					"enabled": false
+				}
+			},
+			"trash_duration": "P30D",
+			"limits": {
+				"user_size": 0,
+				"attachments_size": 18000
+			},
+			"uploads": {
+				"temp_dir": "/srv/axium/tmp",
+				"timeout": "PT15M"
 			}
 		}
 	}

@@ -7,5 +7,11 @@
 	},
 	"include": ["src/**/*.ts", "src/.*.ts", "../client/dist/.*.ts"],
 	"exclude": [],
-	"references": [{ "path": "../core" }, { "path": "../server" }, { "path": "../client" }]
+	"references": [
+		{ "path": "../core" },
+		{ "path": "../server" },
+		{ "path": "../client" },
+		{ "path": "../rich-text" },
+		{ "path": "../storage" }
+	]
 }

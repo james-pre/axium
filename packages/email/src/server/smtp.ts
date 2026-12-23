@@ -1,89 +1,95 @@
 import { getConfig } from '@axium/core/plugins';
 import { config, hostname } from '@axium/server/config';
+import { database } from '@axium/server/database';
 import * as io from 'ioium/node';
-import { authenticate } from 'mailauth';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import PostalMime, { type Address as ParsedAddress } from 'postal-mime';
+import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path/posix';
+import { pipeline } from 'node:stream/promises';
 import { SMTPServer, type SMTPServerDataStream, type SMTPServerOptions, type SMTPServerSession } from 'smtp-server';
-import { encodeUTF8 } from 'utilium';
-import { Mailbox } from '../common.js';
-import { deliver, localUser, notifyReceived, type IncomingAttachment, type MessageData } from './send.js';
+import { recipientsOf } from './mailbox.js';
+import { receive, SMTPError } from './receive.js';
+
+/** How long a connection can be idle */
+const idleTimeout = Temporal.Duration.from({ minutes: 5 });
 
 let server: SMTPServer | undefined;
 
-/** Convert a parsed address into a valid Mailbox, since we can't trust senders to use valid addresses */
-function toMailbox(parsed?: ParsedAddress | null): Mailbox | null {
-	if (!parsed) return null;
-	const result = Mailbox.safeParse({ name: parsed.name || null, address: 'address' in parsed ? parsed.address : null });
-	if (result.success) return result.data;
-	if (parsed.name) return { name: parsed.name, address: `invalid@${hostname()}` };
-	return null;
+/** Whether a mailbox is too full for a message, whose size is in bytes */
+export async function isMailboxFull(userId: string, size: number = 0): Promise<boolean> {
+	const { user_size } = getConfig('@axium/email').limits;
+	if (!user_size) return false;
+
+	const { used } = await database
+		.selectFrom('emails')
+		.select(eb => eb.fn.sum('size').as('used'))
+		.where('userId', '=', userId)
+		.executeTakeFirstOrThrow();
+
+	return Number(used ?? 0) + size > user_size * 1_000_000;
 }
 
-function toMailboxes(parsed?: ParsedAddress[]): Mailbox[] {
-	return (parsed ?? []).flatMap(address => {
-		if ('group' in address && Array.isArray(address.group)) return address.group.map(toMailbox).filter(m => m != null);
-		const mailbox = toMailbox(address);
-		return mailbox ? [mailbox] : [];
-	});
+async function checkRecipient(address: string, size: number): Promise<void> {
+	const userIds = await recipientsOf(address);
+	if (!userIds.length) throw new SMTPError(550, `There is no mailbox for ${address}`);
+	for (const userId of userIds) if (await isMailboxFull(userId, size)) throw new SMTPError(452, `The mailbox of ${address} is full`);
 }
 
-async function handleMessage(stream: SMTPServerDataStream, session: SMTPServerSession): Promise<void> {
-	const chunks: Uint8Array[] = [];
-	for await (const chunk of stream) chunks.push(chunk);
-
-	if (stream.sizeExceeded) throw Object.assign(new Error('Message exceeds maximum size'), { responseCode: 552 });
-
-	const raw = Buffer.concat(chunks);
-
-	// SPF/DKIM/DMARC; failures go to spam rather than being rejected, since
-	// rejecting after DATA gives senders a bounce with the reason anyway
-	let spam = false;
+function spoolDirectory(): string {
+	const { temp_dir } = getConfig('@axium/email').uploads;
 	try {
-		const auth = await authenticate(raw, {
+		mkdirSync(temp_dir, { recursive: true });
+		return temp_dir;
+	} catch (error) {
+		io.warn(`email: could not use ${temp_dir} for incoming messages:`, io.errorText(error));
+		return tmpdir();
+	}
+}
+
+/** Save a message to a file while it is being sent, then store it in the recipients' mailboxes */
+async function handleMessage(stream: SMTPServerDataStream, session: SMTPServerSession): Promise<void> {
+	const path = join(spoolDirectory(), `email-${randomUUID()}.eml`);
+
+	try {
+		await pipeline(
+			stream,
+			async function* (chunks: AsyncIterable<Buffer>) {
+				for await (const chunk of chunks) if (!stream.sizeExceeded) yield chunk;
+			},
+			createWriteStream(path, { mode: 0o600 })
+		);
+
+		if (stream.sizeExceeded) throw new SMTPError(552, 'The message is too large');
+
+		const { mailFrom, rcptTo } = session.envelope;
+
+		await receive(path, {
+			sender: mailFrom ? mailFrom.address : '',
+			recipients: rcptTo.map(({ address }) => address),
 			ip: session.remoteAddress,
-			helo: session.hostNameAppearsAs,
-			sender: session.envelope.mailFrom ? session.envelope.mailFrom.address : undefined,
-			mta: hostname(),
+			helo: session.hostNameAppearsAs || undefined,
 		});
-		spam = !auth.dmarc || auth.dmarc.status.result == 'fail' || !auth.spf || auth.spf.status.result == 'fail';
-	} catch (e) {
-		io.warn('Could not authenticate inbound email: ' + io.errorText(e));
+	} finally {
+		await rm(path, { force: true });
 	}
+}
 
-	const parsed = await PostalMime.parse(raw);
-
-	const envelopeFrom = session.envelope.mailFrom ? session.envelope.mailFrom.address : `unknown@${hostname()}`;
-
-	const data: MessageData = {
-		messageId: parsed.messageId || `<${randomUUID()}@${hostname()}>`,
-		inReplyTo: parsed.inReplyTo?.trim() || null,
-		references: parsed.references?.split(/\s+/).filter(ref => ref.length) ?? [],
-		from: toMailbox(parsed.from) ?? { address: envelopeFrom },
-		to: toMailboxes(parsed.to),
-		cc: toMailboxes(parsed.cc),
-		bcc: [],
-		subject: parsed.subject ?? '',
-		text: parsed.text,
-		html: parsed.html,
-		date: parsed.date ? new Date(parsed.date) : new Date(),
-		size: raw.byteLength,
-	};
-
-	const attachments: IncomingAttachment[] = (parsed.attachments ?? []).map(attachment => ({
-		filename: attachment.filename || 'attachment',
-		contentType: attachment.mimeType || 'application/octet-stream',
-		content: typeof attachment.content == 'string' ? encodeUTF8(attachment.content) : new Uint8Array(attachment.content),
-	}));
-
-	const delivered = new Set<string>();
-	for (const recipient of session.envelope.rcptTo) {
-		const user = await localUser(recipient.address);
-		if (!user || delivered.has(user.id)) continue;
-		delivered.add(user.id);
-		notifyReceived(await deliver(user.id, spam ? 'spam' : 'inbox', data, attachments));
-	}
+/** Give the result of an operation to an SMTP callback, without exposing internal errors to the other server */
+function respond(operation: Promise<void>, callback: (error?: Error | null) => void): void {
+	operation.then(
+		() => callback(),
+		(error: unknown) => {
+			if (error instanceof SMTPError) {
+				io.debug('email: refused a message:', error.message);
+				callback(error);
+				return;
+			}
+			io.error('email: could not receive a message:', io.errorText(error));
+			callback(new SMTPError(451, 'Temporary error, try again later'));
+		}
+	);
 }
 
 function tlsOptions(): SMTPServerOptions {
@@ -96,7 +102,7 @@ function tlsOptions(): SMTPServerOptions {
 		return { key: readFileSync(key_file), cert: readFileSync(cert_file) };
 	} catch (e: any) {
 		io.warn(`Inbound SMTP will not support STARTTLS (${e.message})`);
-		return { disabledCommands: ['STARTTLS'] };
+		return { hideSTARTTLS: true };
 	}
 }
 
@@ -113,21 +119,17 @@ export function startInbound(): void {
 		size: inbound.max_size ? inbound.max_size * 1000 : undefined,
 		disableReverseLookup: true,
 		authOptional: true,
-		// eslint-disable-next-line @typescript-eslint/no-misused-promises
-		async onRcptTo(address, _session, callback) {
-			const user = await localUser(address.address);
-			if (!user) return callback(Object.assign(new Error('Mailbox not found'), { responseCode: 550 }));
-			callback();
+		disabledCommands: ['AUTH'],
+		maxClients: inbound.max_clients,
+		maxRecipients: 100,
+		socketTimeout: idleTimeout.total('milliseconds'),
+		onRcptTo({ address }, session, callback) {
+			const { mailFrom } = session.envelope;
+			const size = Number((mailFrom && mailFrom.args && mailFrom.args.SIZE) || 0);
+			respond(checkRecipient(address, size), callback);
 		},
 		onData(stream, session, callback) {
-			handleMessage(stream, session).then(
-				() => callback(),
-				(e: Error & { responseCode?: number }) => {
-					io.warn('Failed to handle inbound email: ' + io.errorText(e));
-					e.responseCode ??= 451;
-					callback(e);
-				}
-			);
+			respond(handleMessage(stream, session), callback);
 		},
 	});
 
@@ -135,7 +137,11 @@ export function startInbound(): void {
 	server.listen(inbound.port);
 }
 
-export function stopInbound(): void {
-	server?.close();
+/** Stop accepting messages, waiting for ones that are being received */
+export async function stopInbound(): Promise<void> {
+	if (!server) return;
+	const { promise, resolve } = Promise.withResolvers<void>();
+	server.close(() => resolve());
 	server = undefined;
+	await promise;
 }
