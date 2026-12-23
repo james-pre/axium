@@ -44,13 +44,18 @@
 		onchange(local ? local.toZonedDateTime(timeZone).toString() : null);
 	}
 
+	/** Whether a text field is focused, which keeps what is typed until the field is left */
+	let isEditing = false;
+
 	/* Year and month */
 
 	const months = monthNames().map((label, i) => ({ value: i + 1, label }));
 
 	let yearDraft = $state('');
+	const savedYear = $derived(kind == 'PlainYearMonth' && parsed ? String(parsed.year) : '');
 	$effect(() => {
-		yearDraft = kind == 'PlainYearMonth' && parsed ? String(parsed.year) : '';
+		const year = savedYear;
+		if (!isEditing) yearDraft = year;
 	});
 
 	function emitYearMonth(year: string, month: number | undefined): void {
@@ -58,16 +63,24 @@
 		onchange(Temporal.PlainYearMonth.from({ year: Number(year), month }).toString());
 	}
 
+	function changeYear(year: string): void {
+		if (year === yearDraft) return;
+		yearDraft = year;
+		emitYearMonth(year, parsed?.month);
+	}
+
 	/* Duration */
 
 	const split = $derived(kind == 'Duration' && parsed ? forms.splitDuration(parsed) : null);
 	let chosenUnit = $state<DurationUnit>();
-	const unit = $derived<DurationUnit>(chosenUnit ?? split?.unit ?? 'minutes');
+	const isUnitUsable = $derived(!!chosenUnit && (!split || Number.isInteger(forms.durationAmount(parsed, chosenUnit))));
+	const unit = $derived<DurationUnit>((isUnitUsable && chosenUnit) || (split?.unit ?? 'minutes'));
 	const units = $derived(durationUnits(schema));
 
 	let amountDraft = $state('');
 	$effect(() => {
-		amountDraft = amountIn(unit);
+		const amount = amountIn(unit);
+		if (!isEditing) amountDraft = amount;
 	});
 
 	function amountIn(durationUnit: DurationUnit): string {
@@ -76,7 +89,26 @@
 	}
 
 	function emitDuration(amount: string, durationUnit: DurationUnit): void {
+		if (!Number.isInteger(Number(amount))) return;
 		onchange(amount === '' ? null : Temporal.Duration.from({ [durationUnit]: Number(amount) }).toString());
+	}
+
+	/** Keeps the unit while typing, which could otherwise change along with the amount. */
+	function changeAmount(amount: string): void {
+		if (amount === amountDraft) return;
+		amountDraft = amount;
+		chosenUnit = unit;
+		emitDuration(amount, unit);
+	}
+
+	/** Takes durations with several units as soon as they are complete. */
+	function changeDuration(typed: string): void {
+		try {
+			const duration = Temporal.Duration.from(typed);
+			if (!forms.splitDuration(duration) && duration.toString() != parsed?.toString()) onchange(typed);
+		} catch {
+			// Incomplete durations are ignored
+		}
 	}
 
 	/* Text for the tappable pickers */
@@ -156,22 +188,30 @@
 		<textField
 			col="1"
 			class="year"
-			bind:text={yearDraft}
+			text={yearDraft}
 			keyboardType="integer"
 			editable={!readonly}
-			onblur={() => emitYearMonth(yearDraft, parsed?.month)}
-			onreturnPress={() => emitYearMonth(yearDraft, parsed?.month)}
+			onfocus={() => (isEditing = true)}
+			ontextChange={event => changeYear(event.value)}
+			onblur={() => {
+				isEditing = false;
+				yearDraft = savedYear;
+			}}
 		/>
 	</gridLayout>
 {:else if kind == 'Duration' && (split || !parsed)}
 	<gridLayout rows="auto" columns="100, *" class="TemporalInput duration">
 		<textField
 			col="0"
-			bind:text={amountDraft}
+			text={amountDraft}
 			keyboardType="number"
 			editable={!readonly}
-			onblur={() => emitDuration(amountDraft, unit)}
-			onreturnPress={() => emitDuration(amountDraft, unit)}
+			onfocus={() => (isEditing = true)}
+			ontextChange={event => changeAmount(event.value)}
+			onblur={() => {
+				isEditing = false;
+				amountDraft = amountIn(unit);
+			}}
 		/>
 		<Select
 			col="1"
@@ -186,7 +226,12 @@
 		/>
 	</gridLayout>
 {:else if kind == 'Duration'}
-	<textField text={parsed.toString()} editable={!readonly} onblur={event => onchange(event.object.text || null)} />
+	<textField
+		text={parsed.toString()}
+		editable={!readonly}
+		ontextChange={event => changeDuration(event.value)}
+		onblur={event => onchange(event.object.text || null)}
+	/>
 {:else}
 	<stackLayout class="TemporalInput">
 		<gridLayout rows="auto" columns="auto, *, auto" class="Select" opacity={readonly ? 0.5 : 1} ontap={() => !readonly && pick()}>
