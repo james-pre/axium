@@ -1,8 +1,10 @@
 import { $API, serverConfigs } from '@axium/core';
 import { appPreferences } from '@axium/core/apps';
+import type { PushNotification } from '@axium/core/notifications';
 import { addServerToClient, type ParseFunctions } from '@axium/core/socket';
 import { UploadInit } from '@axium/core/uploads';
 import * as locales from '@james-pre/locales';
+import { text } from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import * as memory from './memory.js';
@@ -618,6 +620,20 @@ export const Timer = z.object({
 	ends: z.coerce.date(),
 });
 export interface Timer extends z.infer<typeof Timer> {}
+
+/** Groups the notifications of timers */
+export const timerTag = 'ai.timer:';
+
+/** The notification for a timer that ended */
+export function timerNotification({ id, label, message, ends }: Pick<Timer, 'id' | 'label' | 'message' | 'ends'>): PushNotification {
+	return {
+		title: label ?? text('ai.timer.title'),
+		body: message ?? text('ai.timer.done'),
+		url: '/ai',
+		tag: timerTag + id,
+		timestamp: ends.getTime(),
+	};
+}
 
 const TimerDetails = z.object({
 	label: TimerLabel.optional(),

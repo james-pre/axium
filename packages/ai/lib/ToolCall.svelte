@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { decisions, describeCall, describeResult } from '@axium/ai/client/tools';
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
 	import { approvalInfo, completeGrant, type Approved } from '@axium/ai/client/approvals';
-	import { downloadURL } from './sandbox.js';
+	import { downloadURL } from '@axium/ai/client/sandbox';
 
 	const {
 		call,
@@ -21,8 +22,6 @@
 		grants?: ai.Grants;
 		ondecide?(decision: ai.Decision, approved: Approved): void;
 	} = $props();
-
-	const choices = ['deny', 'once', 'chat', 'always'] as const satisfies ai.Decision[];
 
 	const status = $derived(result?.status ?? 'pending');
 
@@ -56,29 +55,7 @@
 		awaiting: 'hand',
 	};
 
-	const input = $derived.by((): unknown => {
-		try {
-			return JSON.parse(call.arguments || '{}');
-		} catch {
-			return call.arguments;
-		}
-	});
-
-	/** The first text in the input, e.g. the URL being read */
-	const preview = $derived(input && typeof input == 'object' ? Object.values(input).find(value => typeof value == 'string') : undefined);
-
-	/** Characters of a result shown */
-	const maxShown = 4000;
-
-	function pretty(value: string): string {
-		let shown: string;
-		try {
-			shown = JSON.stringify(JSON.parse(value), null, 2);
-		} catch {
-			shown = value;
-		}
-		return shown.length > maxShown ? shown.slice(0, maxShown) + '\n…' : shown;
-	}
+	const { input, preview } = $derived(describeCall(call));
 </script>
 
 <div class={['ToolCall', status]}>
@@ -90,11 +67,11 @@
 		</summary>
 		<div class="details">
 			<span class="subtle">{text('ai.tool_input')}</span>
-			<pre>{typeof input == 'string' ? input : JSON.stringify(input, null, 2)}</pre>
+			<pre>{input}</pre>
 			{#if result?.status == 'done'}
 				<span class="subtle">{text('ai.tool_result')}</span>
-				<pre>{pretty(result.content)}</pre>
-				{#if call.name == 'view_image' && typeof preview == 'string'}
+				<pre>{describeResult(result.content)}</pre>
+				{#if call.name == 'view_image' && preview}
 					<img class="image" src={downloadURL(result.conversationId, preview)} alt={preview} />
 				{/if}
 			{/if}
@@ -125,7 +102,7 @@
 		{/if}
 		<div class="approval">
 			<span>{approval?.label ? text('ai.tool_awaiting_group', { group: approval.label }) : text('ai.tool_awaiting')}</span>
-			{#each choices as choice}
+			{#each decisions as choice}
 				<button class={[choice != 'deny' && 'approve', chosenDecision == choice && 'chosen']} onclick={() => decide(choice)}>
 					{text(`ai.tool_decision.${choice}`)}
 				</button>

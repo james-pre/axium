@@ -8,7 +8,8 @@
 	import { bytes as formatBytes } from 'utilium/format';
 	import ModelOptions from './ModelOptions.svelte';
 	import VoiceMode from './VoiceMode.svelte';
-	import * as voice from './voice.svelte.js';
+	import type { Recording } from '@axium/ai/client/voice';
+	import voice from './voice.svelte.js';
 
 	let {
 		generating = false,
@@ -118,13 +119,13 @@
 	let content = $state(''),
 		asSystem = $state(false),
 		sending = $state(false),
-		recording = $state<voice.Recording>(),
+		recording = $state<Recording>(),
 		transcribing = $state(false);
 
 	async function startDictation() {
-		voice.prepare();
+		voice.device.prepare();
 		try {
-			recording = await voice.record();
+			recording = await voice.device.record();
 		} catch (error) {
 			toast('error', text('ai.voice.microphone_error', { error: error instanceof Error ? error.message : String(error) }));
 		}
@@ -136,7 +137,7 @@
 		recording = undefined;
 		transcribing = true;
 		try {
-			const transcript = await voice.transcribe(await current.stop());
+			const transcript = await voice.device.transcribe(await current.stop());
 			if (transcript) content = content.trim() ? content.trimEnd() + ' ' + transcript : transcript;
 		} catch (error) {
 			toast('error', error);
@@ -185,7 +186,7 @@
 				.catch(error => toast('error', error))
 		)}
 >
-	{#if voice.conversation.active}
+	{#if voice.state.conversation.active}
 		<VoiceMode {generating} {onstop} />
 	{:else}
 		{#if uploads.length}
@@ -290,14 +291,14 @@
 				>
 					<Icon i="check" />
 				</button>
-			{:else if voice.available.dictation}
-				{#if voice.available.speech}
+			{:else if voice.state.available.dictation}
+				{#if voice.state.available.speech}
 					<button
 						type="button"
 						class="dictate"
 						title={text('ai.voice.conversation')}
 						aria-label={text('ai.voice.conversation')}
-						onclick={voice.startConversation}
+						onclick={() => voice.startConversation()}
 					>
 						<Icon i="waveform-lines" />
 					</button>

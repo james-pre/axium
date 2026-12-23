@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { reasoningChoices, toggledReasoning } from '@axium/ai/client/models';
 	import * as ai from '@axium/ai/common';
 	import { withUpdates } from '@axium/ai/live';
 	import { text } from '@axium/client';
@@ -13,45 +14,13 @@
 
 	const id = $props.id();
 
-	const namedLevels = ['default', 'none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
-
-	function levelName(level: string): string {
-		return (namedLevels as readonly string[]).includes(level)
-			? text(`ai.reasoning_level.${level as (typeof namedLevels)[number]}`)
-			: level;
-	}
-
 	const available = $derived(withUpdates(models).filter(ai.isUsable));
 	const selected = $derived(available.find(option => option.id == model));
-	const levels = $derived(selected?.reasoningLevels ?? []);
-	const defaultLevel = $derived(selected && ai.defaultReasoning(selected));
-
-	/** The model's default level is selected as `default` */
-	const value = $derived(reasoning == defaultLevel ? 'default' : reasoning);
-
-	const options = $derived.by(() => {
-		const values = ['none', ...levels].map(level => (level == defaultLevel ? 'default' : level));
-		if (!values.includes('default')) values.unshift('default');
-		if (!values.includes(value)) values.push(value);
-		return values;
-	});
-
-	const enabled = $derived(value == 'default' ? defaultLevel != 'none' : value != 'none');
-
-	function optionLabel(option: string): string {
-		if (option != 'default' || !defaultLevel) return levelName(option);
-		return text('ai.reasoning_default', { level: levelName(defaultLevel) });
-	}
+	const choices = $derived(reasoningChoices(selected, reasoning));
 
 	function change(update: () => void) {
 		update();
 		onchange?.();
-	}
-
-	/** Uses `default` whenever it already matches the requested state */
-	function setEnabled(on: boolean) {
-		const onByDefault = defaultLevel != 'none';
-		change(() => (reasoning = on == onByDefault ? 'default' : on ? 'high' : 'none'));
 	}
 </script>
 
@@ -64,17 +33,27 @@
 	{/each}
 </select>
 
-{#if levels.length}
-	<select class="reasoning subtle" {value} title={text('ai.reasoning')} onchange={e => change(() => (reasoning = e.currentTarget.value))}>
-		{#each options as option}
-			<option value={option}>{optionLabel(option)}</option>
+{#if choices.options.length}
+	<select
+		class="reasoning subtle"
+		value={choices.value}
+		title={text('ai.reasoning')}
+		onchange={e => change(() => (reasoning = e.currentTarget.value))}
+	>
+		{#each choices.options as option (option.value)}
+			<option value={option.value}>{option.label}</option>
 		{/each}
 	</select>
 {:else}
 	<span class="reasoning toggle subtle" title={text('ai.reasoning')}>
-		<input id="{id}:reasoning" type="checkbox" checked={enabled} onchange={e => setEnabled(e.currentTarget.checked)} />
+		<input
+			id="{id}:reasoning"
+			type="checkbox"
+			checked={choices.enabled}
+			onchange={e => change(() => (reasoning = toggledReasoning(selected, e.currentTarget.checked)))}
+		/>
 		<label for="{id}:reasoning" class="checkbox">
-			{#if enabled}<Icon i="check" --size="1.3em" />{/if}
+			{#if choices.enabled}<Icon i="check" --size="1.3em" />{/if}
 		</label>
 		<label for="{id}:reasoning" class="name">
 			<Icon i="lightbulb" class="compact" />

@@ -5,12 +5,15 @@ import type { Selectable } from 'kysely';
 import { error, parseBody, parseSearch, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { io as socketServer } from '@axium/server/socket';
+import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import * as z from 'zod';
 import * as ai from '../../common.js';
 import { cancel, emitMessage, emitRemoved, generate, isGenerating, savedContext, toMessage, withProgress } from '../generation.js';
 import { resolveRole } from '../models.js';
 import * as sandbox from '../sandbox.js';
 import * as io from 'ioium';
+
+addSyncObjectType('ai_conversations');
 
 async function authConversation(request: Request, id: string) {
 	const conversation = await database

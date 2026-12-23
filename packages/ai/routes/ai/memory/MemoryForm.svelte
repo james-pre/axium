@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Id as MemoryId, type Node as Memory } from '@axium/ai/memory';
+	import { Id as MemoryId, suggestId, type Node as Memory } from '@axium/ai/memory';
 	import { text } from '@axium/client';
 
 	const {
@@ -23,17 +23,6 @@
 
 	const idError = $derived(id && !MemoryId.safeParse(id).success ? text('ai.memory.id_invalid') : undefined);
 	const valid = $derived(!!id && !idError && !!description.trim());
-
-	function suggestId(from: string): string {
-		return from
-			.toLowerCase()
-			.replace(/[^a-z0-9]+/g, '-')
-			.replace(/^-+|-+$/g, '')
-			.split('-')
-			.slice(0, 5)
-			.join('-')
-			.slice(0, 64);
-	}
 
 	async function submit() {
 		if (!valid || saving) return;

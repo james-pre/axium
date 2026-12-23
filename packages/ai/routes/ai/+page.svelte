@@ -7,8 +7,8 @@
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
-	import * as voice from '@axium/ai/voice';
-	import { attach } from '@axium/ai/sandbox';
+	import voice from '@axium/ai/voice';
+	import { attach } from '@axium/ai/client/sandbox';
 
 	const { data } = $props();
 

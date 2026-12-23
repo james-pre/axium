@@ -19,11 +19,11 @@ const maxTimers = 50;
 
 const timers = jobs.define('ai.timer', {
 	input: TimerInput,
-	async run({ label, message }, { key: id, userId }) {
+	async run({ label, message }, { key: id, userId, runAt: ends }) {
 		if (!id || !userId) return;
 
 		socketServer?.to('user:' + userId).emit('ai.timer.remove', { id, done: true });
-		await notify(userId, { title: label ?? 'Timer', body: message ?? "Time's up", url: '/ai', tag: 'ai.timer:' + id });
+		await notify(userId, ai.timerNotification({ id, label, message, ends }));
 	},
 });
 

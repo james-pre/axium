@@ -4,7 +4,7 @@
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
 	import { bytes } from 'utilium/format';
-	import * as ai from '@axium/ai/common';
+	import { rolesServedBy } from '@axium/ai/client/models';
 	import AddModel from './AddModel.svelte';
 	import MemoryMeter from './MemoryMeter.svelte';
 	import Roles from './Roles.svelte';
@@ -56,7 +56,7 @@
 	<section class="list">
 		{#each models as model (model.id)}
 			<div class="model">
-				{const assigned = $derived(ai.roles.filter(role => ai.resolveRole(models, current.roles, role)?.id == model.id))}
+				{const assigned = $derived(rolesServedBy(model.id, models, current.roles))}
 				<div class="info">
 					<a href="/ai/models/{model.id}" class="name">{model.name}</a>
 					<span class="subtle">{model.id}</span>

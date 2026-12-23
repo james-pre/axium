@@ -3,8 +3,8 @@
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
-	import * as format from 'utilium/format';
-	import * as timers from './timers.svelte.ts';
+	import { sortTimers, timeLeft } from '@axium/ai/client/timers';
+	import timers, { running } from './timers.svelte.ts';
 
 	const dialogId = 'ai-timers';
 
@@ -12,26 +12,22 @@
 	let now = $state(Date.now());
 
 	$effect(() => {
-		if (!timers.running.size) return;
+		if (!running.size) return;
 		const interval = setInterval(() => (now = Date.now()), 1000);
 		return () => clearInterval(interval);
 	});
 
-	const sorted = $derived(Array.from(timers.running.values()).sort((a, b) => a.ends.getTime() - b.ends.getTime()));
+	const sorted = $derived(sortTimers(running.values()));
 
 	$effect(() => {
 		if (!sorted.length) dialog?.close();
 	});
-
-	function remaining(timer: ai.Timer): string {
-		return format.duration(Math.max(Math.ceil((timer.ends.getTime() - now) / 1000), 0));
-	}
 </script>
 
 {#snippet details(timer: ai.Timer)}
 	<Icon i="stopwatch" />
 	<span class="label">{timer.label ?? text('ai.timer.title')}</span>
-	<span class="remaining">{remaining(timer)}</span>
+	<span class="remaining">{timeLeft(timer, now)}</span>
 {/snippet}
 
 {#snippet cancel(timer: ai.Timer)}
@@ -54,7 +50,7 @@
 	<button class="timer reset many" command="show-modal" commandfor={dialogId}>
 		<Icon i="stopwatch" />
 		<span class="label">{text('ai.timer.count', { count: sorted.length })}</span>
-		<span class="remaining">{remaining(sorted[0])}</span>
+		<span class="remaining">{timeLeft(sorted[0], now)}</span>
 		<Icon i="chevron-right" />
 	</button>
 {/if}

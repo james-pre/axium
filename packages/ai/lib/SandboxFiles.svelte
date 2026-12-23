@@ -4,7 +4,7 @@
 	import { Icon } from '@axium/client/components';
 	import { forPath } from '@axium/core/icons';
 	import { bytes as formatBytes } from 'utilium/format';
-	import { downloadURL } from './sandbox.js';
+	import { downloadURL } from '@axium/ai/client/sandbox';
 
 	const { conversationId }: { conversationId: string } = $props();
 

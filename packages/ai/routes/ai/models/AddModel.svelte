@@ -1,5 +1,6 @@
 <script lang="ts">
-	import * as ai from '@axium/ai/common';
+	import { modelIdError, preferredQuant, suggestModelNames } from '@axium/ai/client/models';
+	import type * as ai from '@axium/ai/common';
 	import { fetchAPI, text } from '@axium/client';
 	import { FormDialog, Icon } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
@@ -18,12 +19,7 @@
 		modelId = $state(''),
 		name = $state('');
 
-	const idError = $derived.by(() => {
-		if (!modelId) return;
-		const result = ai.ModelId.safeParse(modelId);
-		if (!result.success) return result.error.issues[0].message;
-		if (models.some(model => model.id == modelId)) return text('ai.add.id_taken');
-	});
+	const idError = $derived(modelIdError(modelId, models));
 
 	async function search() {
 		if (!query.trim()) return;
@@ -37,7 +33,6 @@
 		}
 	}
 
-	/** A readable name from a repository name */
 	async function select(repo: string) {
 		loadingDetails = repo;
 		try {
@@ -49,12 +44,8 @@
 			loadingDetails = undefined;
 		}
 
-		const fitting = details.quants.filter(option => option.fit == 'device');
-		quant = (fitting.at(-1) ?? details.quants.find(option => option.fit == 'host') ?? details.quants[0])?.tag;
-
-		name = ai.nameFromRepo(details.base ?? details.repo);
-		modelId = ai.modelIdFrom(name);
-		if (models.some(model => model.id == modelId) && quant) modelId = ai.modelIdFrom(`${name} ${quant}`);
+		quant = preferredQuant(details);
+		({ id: modelId, name } = suggestModelNames(details, quant, models));
 	}
 
 	function reset() {

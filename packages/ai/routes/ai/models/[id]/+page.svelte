@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto, invalidate } from '$app/navigation';
+	import { defaultReasoningChoices, reasoningSummary, rolesServedBy } from '@axium/ai/client/models';
 	import * as ai from '@axium/ai/common';
 	import { ModelActions, ModelStatus } from '@axium/ai/components';
 	import { modelUpdates, withUpdates } from '@axium/ai/live';
@@ -16,24 +17,9 @@
 	const model = $derived(withUpdates([data.model])[0] ?? data.model);
 	const isAdmin = $derived(!!data.session.user.isAdmin);
 	const editable = $derived(isAdmin && !removed);
-	const serves = $derived(
-		ai.roles.filter(role => ai.resolveRole(withUpdates(data.models.models), data.models.roles, role)?.id == model.id)
-	);
+	const serves = $derived(rolesServedBy(model.id, withUpdates(data.models.models), data.models.roles));
+	const reasoningInfo = $derived(reasoningSummary(model));
 	const repo = $derived(model.source.split(':')[0]);
-
-	function levelName(level: string): string {
-		return ['none', ...ai.reasoningLevels].includes(level) ? text(`ai.reasoning_level.${level as 'none'}`) : level;
-	}
-
-	const reasoningOptions = $derived.by(() => {
-		if (!model.reasoningLevels) return ['none'];
-		return model.reasoningLevels.length ? ['none', ...model.reasoningLevels] : ['none', 'high'];
-	});
-
-	function optionName(option: string): string {
-		if (option == 'high' && model.reasoningLevels?.length === 0) return text('ai.reasoning_on');
-		return levelName(option);
-	}
 
 	let name = $state(data.model.name),
 		reasoning = $state(data.model.reasoning ?? ''),
@@ -128,15 +114,9 @@
 
 					<dt>{text('ai.reasoning')}</dt>
 					<dd>
-						{#if !model.reasoningLevels}
-							{text('ai.reasoning_unknown')}
-						{:else if model.reasoningLevels.length}
-							{model.reasoningLevels.map(levelName).join(', ')}
-						{:else}
-							{text('ai.reasoning_toggle')}
-						{/if}
-						{#if model.templateReasoning}
-							<span class="subtle">{text('ai.detail.template_default', { level: optionName(model.templateReasoning) })}</span>
+						{reasoningInfo.levels}
+						{#if reasoningInfo.fallback}
+							<span class="subtle">{reasoningInfo.fallback}</span>
 						{/if}
 					</dd>
 
@@ -161,13 +141,8 @@
 						<div class="field">
 							<label for="{id}:reasoning">{text('ai.detail.default_reasoning')}</label>
 							<select id="{id}:reasoning" bind:value={reasoning}>
-								<option value="">
-									{model.templateReasoning
-										? text('ai.reasoning_template', { level: optionName(model.templateReasoning) })
-										: text('ai.reasoning_level.default')}
-								</option>
-								{#each reasoningOptions as option}
-									<option value={option}>{optionName(option)}</option>
+								{#each defaultReasoningChoices(model) as { value, label } (value)}
+									<option {value}>{label}</option>
 								{/each}
 							</select>
 						</div>

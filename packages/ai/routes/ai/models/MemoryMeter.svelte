@@ -1,55 +1,27 @@
 <script lang="ts">
+	import { loadedModels, memoryBars } from '@axium/ai/client/models';
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { bytes } from 'utilium/format';
 
 	const { memory, models }: { memory: ai.DRAM; models: ai.Model[] } = $props();
 
-	const loaded = $derived(models.filter(model => model.memory?.current));
-
-	interface Segment {
-		label: string;
-		size: number;
-		kind: 'model' | 'other';
-		index?: number;
-	}
-
-	/** Splits used memory into loaded models, when `showModels`, and everything else */
-	function segments(device: ai.Device, kind: 'device' | 'host', showModels: boolean): Segment[] {
-		const used: Segment[] = !showModels
-			? []
-			: loaded.map((model, index) => ({ label: model.name, size: model.memory!.current![kind], kind: 'model', index }));
-
-		const ours = used.reduce((sum, segment) => sum + segment.size, 0);
-		if (device.used !== undefined && device.used > ours) {
-			used.push({ label: text('ai.ram.other'), size: device.used - ours, kind: 'other' });
-		}
-		return used.filter(segment => segment.size > 0);
-	}
-
-	function bar(device: ai.Device, kind: 'device' | 'host', showModels: boolean) {
-		const parts = segments(device, kind, showModels);
-		return { device, segments: parts, used: parts.reduce((sum, segment) => sum + segment.size, 0) };
-	}
-
-	const bars = $derived([
-		...memory.devices.map(device => bar(device, 'device', memory.devices.length == 1)),
-		bar({ ...memory.host, name: text('ai.ram.host') }, 'host', true),
-	]);
+	const loaded = $derived(loadedModels(models));
+	const bars = $derived(memoryBars(memory, models));
 </script>
 
 <div class="MemoryMeter">
-	{#each bars as { device, segments, used }}
+	{#each bars as { name, total, used, segments }}
 		<div class="device">
 			<div class="label">
-				<span>{device.name}</span>
-				<span class="subtle">{bytes(used)}/{bytes(device.total)}</span>
+				<span>{name}</span>
+				<span class="subtle">{bytes(used)}/{bytes(total)}</span>
 			</div>
 			<div class="bar">
 				{#each segments as segment}
 					<div
-						class={['segment', segment.kind]}
-						style:width="{(segment.size / device.total) * 100}%"
+						class={['segment', segment.index === undefined ? 'other' : 'model']}
+						style:width="{(segment.size / total) * 100}%"
 						style:--index={segment.index ?? 0}
 						title="{segment.label}: {bytes(segment.size)}"
 					></div>

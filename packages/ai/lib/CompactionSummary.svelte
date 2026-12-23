@@ -1,9 +1,10 @@
 <script lang="ts">
+	import { tokensFreed } from '@axium/ai/client/chat';
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { Icon, ProgressBar } from '@axium/client/components';
 	import { markdown } from './markdown.js';
-	import { sandboxLinks } from './sandbox.js';
+	import { sandboxLinks } from '@axium/ai/client/sandbox';
 
 	const {
 		message,
@@ -16,10 +17,7 @@
 
 	const formatter = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
 
-	const freed = $derived.by(() => {
-		const { before, after } = message.compaction ?? {};
-		return before !== undefined && after !== undefined && before > after ? before - after : undefined;
-	});
+	const freed = $derived(tokensFreed(message));
 </script>
 
 <div class="summary">

@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import * as voice from './voice.svelte.js';
+	import type { Phase } from '@axium/ai/client/voice';
+	import voice from './voice.svelte.js';
 
 	const {
 		generating = false,
@@ -12,9 +13,9 @@
 		onstop?(): void;
 	} = $props();
 
-	const { conversation } = voice;
+	const { conversation } = voice.state;
 
-	const icons: Record<voice.Phase, string> = {
+	const icons: Record<Phase, string> = {
 		idle: 'microphone',
 		listening: 'waveform-lines',
 		transcribing: 'ellipsis',
@@ -48,7 +49,7 @@
 			<span>{text(`ai.voice.phase.${conversation.phase}`)}</span>
 		{/if}
 	</div>
-	<button type="button" class="end icon-text" onclick={voice.endConversation}>
+	<button type="button" class="end icon-text" onclick={() => voice.endConversation()}>
 		<Icon i="xmark" />
 		<span>{text('ai.voice.end')}</span>
 	</button>

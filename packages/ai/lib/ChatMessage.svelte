@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import { latestReasoning } from '@axium/ai/client/chat';
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { ClipboardCopy, Icon } from '@axium/client/components';
@@ -13,8 +14,8 @@
 	import { toast } from '@axium/client/toast';
 	import { bytes as formatBytes } from 'utilium/format';
 	import { markdown } from './markdown.js';
-	import { downloadURL, sandboxLinks } from './sandbox.js';
-	import * as voice from './voice.svelte.js';
+	import { downloadURL, sandboxLinks } from '@axium/ai/client/sandbox';
+	import voice from './voice.svelte.js';
 	import type { Approved } from '@axium/ai/client/approvals';
 	import ToolCall from './ToolCall.svelte';
 
@@ -63,13 +64,6 @@
 	const retryable = $derived(!!onretry && message.role == 'assistant' && message.status != 'pending');
 
 	const pending = $derived(message.status == 'pending');
-
-	const latestLine = $derived(
-		message.reasoning
-			?.split('\n')
-			.map(line => line.replace(/[*_#`]/g, '').trim())
-			.findLast(Boolean)
-	);
 </script>
 
 <div class={['message', message.role, draft !== undefined && 'editing', replaced && 'replaced']}>
@@ -115,7 +109,7 @@
 		>
 			<summary class="subtle">
 				<span class="label">{pending && !message.content ? text('ai.thinking') : text('ai.reasoning')}</span>
-				<span class="latest">{latestLine}</span>
+				<span class="latest">{latestReasoning(message.reasoning)}</span>
 			</summary>
 			<div class="text">{message.reasoning}</div>
 		</details>
@@ -164,8 +158,8 @@
 			{#if message.content}
 				<ClipboardCopy value={message.content} --size="14px" />
 			{/if}
-			{#if message.content && message.role == 'assistant' && voice.available.speech}
-				{const speaking = $derived(voice.speaking() == message.id)}
+			{#if message.content && message.role == 'assistant' && voice.state.available.speech}
+				{const speaking = $derived(voice.state.speaking == message.id)}
 				<button
 					class="reset"
 					title={text(speaking ? 'ai.voice.stop_speaking' : 'ai.voice.speak')}

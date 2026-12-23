@@ -1,4 +1,4 @@
-import * as ai from '@axium/ai/common';
+import * as ai from '../common.js';
 import * as locales from '@james-pre/locales';
 import * as z from 'zod';
 

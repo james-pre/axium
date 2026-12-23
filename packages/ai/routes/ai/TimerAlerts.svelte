@@ -1,12 +1,12 @@
 <script lang="ts">
-	import * as timers from './timers.svelte.ts';
+	import timers, { finished } from './timers.svelte.ts';
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
 </script>
 
-{#if timers.finished.size}
+{#if finished.size}
 	<div class="timer-alerts" role="alert">
-		{#each timers.finished.values() as timer (timer.id)}
+		{#each finished.values() as timer (timer.id)}
 			<div class="alert">
 				<Icon i="bell" --size="1.25em" />
 				<div class="text">

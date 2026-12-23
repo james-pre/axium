@@ -16,6 +16,18 @@ export const Id = z
 	.max(64)
 	.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens, e.g. "coffee-preferences"');
 
+/** An ID for a memory with a description */
+export function suggestId(description: string): string {
+	return description
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.split('-')
+		.slice(0, 5)
+		.join('-')
+		.slice(0, 64);
+}
+
 /** One line saying what a memory is about, shown to the model in every conversation */
 export const Description = z.string().trim().min(1).max(200);
 

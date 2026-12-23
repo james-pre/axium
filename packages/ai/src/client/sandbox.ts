@@ -1,4 +1,4 @@
-import * as ai from '@axium/ai/common';
+import * as ai from '../common.js';
 import { fetchAPI, origin, prefix } from '@axium/client/requests';
 import { uploadChunked, type ProgressHandler } from '@axium/client/uploads';
 
@@ -9,13 +9,16 @@ function raw(path: string): URL {
 	return url;
 }
 
+/** What uploading needs from a file */
+export type AttachedFile = Pick<File, 'name' | 'size' | 'type'> & { stream(): ReadableStream<Uint8Array<ArrayBuffer>> };
+
 /**
  * Uploads a file to a conversation's sandbox
  * @param path Relative to the attachments folder
  */
 export async function attach(
 	conversationId: string,
-	file: File,
+	file: AttachedFile,
 	path: string = file.name,
 	onProgress?: ProgressHandler,
 	signal?: AbortSignal
@@ -43,7 +46,7 @@ export function downloadURL(conversationId: string, path: string): string {
 }
 
 /** The sandbox file a link points to: absolute paths under `/work`, or paths relative to it */
-function linkedPath(href: string): string | undefined {
+export function linkedPath(href: string): string | undefined {
 	if (/^([a-z][\w+.-]*:|[#?]|\/\/)/i.test(href)) return;
 	if (href.startsWith('/') && !href.startsWith('/work/')) return;
 	try {

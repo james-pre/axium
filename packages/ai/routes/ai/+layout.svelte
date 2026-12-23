@@ -5,10 +5,10 @@
 	import { renameConversation } from '@axium/ai/actions';
 	import { ConversationMenu } from '@axium/ai/components';
 	import { onConversationChange, withUpdates } from '@axium/ai/live';
-	import { preferencesSchema } from '@axium/ai/preferences';
+	import { preferencesSchema } from '@axium/ai/client/preferences';
 	import { canTransition } from '@axium/ai/transition';
-	import { useTimers } from './timers.svelte.ts';
-	import * as voice from '@axium/ai/voice';
+	import timers from './timers.svelte.ts';
+	import voice from '@axium/ai/voice';
 	import { text } from '@axium/client';
 	import { AppPreferencesDialog, Icon, InlineEdit, TopBarContent } from '@axium/client/components';
 	import TimerAlerts from './TimerAlerts.svelte';
@@ -24,7 +24,7 @@
 
 	$effect(() => voice.useModels({ models: withUpdates(data.models.models), roles: data.models.roles }));
 
-	$effect(() => useTimers(data.session.userId));
+	$effect(() => timers.use(data.session.userId));
 
 	/** Animates the composer between the start page and a conversation */
 	onNavigate(navigation => {

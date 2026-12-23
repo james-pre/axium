@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { beforeNavigate, goto, invalidate } from '$app/navigation';
+	import { Chat, chatState, isCompactable, isGenerating, toolResults, type ChatState, type SendOptions } from '@axium/ai/client/chat';
 	import * as ai from '@axium/ai/common';
-	import { onConversationChange, watchConversation } from '@axium/ai/live';
-	import { fetchAPI, text } from '@axium/client';
+	import { text } from '@axium/client';
 	import { Icon, InlineEdit } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import { toast } from '@axium/client/toast';
@@ -14,12 +14,11 @@
 	import Composer from './Composer.svelte';
 	import ContextMeter from './ContextMeter.svelte';
 	import ConversationMenu from './ConversationMenu.svelte';
-	import type { Approved } from '@axium/ai/client/approvals';
 	import ConversationPermissions from './ConversationPermissions.svelte';
-	import { attach } from './sandbox.js';
+	import { attach } from '@axium/ai/client/sandbox';
 	import SandboxFiles from './SandboxFiles.svelte';
 	import { viewTransition } from './transition.js';
-	import * as voice from './voice.svelte.js';
+	import voice from './voice.svelte.js';
 
 	const {
 		conversation,
@@ -46,39 +45,22 @@
 		actions?: Snippet;
 	} = $props();
 
-	let messages = $state(conversation.messages),
-		model = $state(conversation.model ?? ai.resolveRole(models.models, models.roles, 'chat')?.id ?? ''),
-		reasoning = $state(conversation.reasoning),
-		renaming = $state(false),
-		container = $state<HTMLDivElement>(),
-		anonymous = $state(false),
-		decisions = $state<ai.Decisions>({}),
-		allowedTools = $state<string[]>(conversation.allowedTools ?? []),
-		grants = $state<ai.Grants>(conversation.grants ?? {}),
-		tainted = $state(conversation.tainted ?? false);
+	const view = $state<ChatState>(chatState(conversation, models));
 
-	$effect(() =>
-		onConversationChange(updated => {
-			if (updated.id != conversation.id) return;
-			allowedTools = updated.allowedTools;
-			grants = updated.grants;
-			tainted = updated.tainted;
-		})
-	);
+	const chat = new Chat(conversation.id, view, {
+		temporary,
+		onerror: error => toast('error', error),
+		change: update,
+		begin: viewTransition,
+		onspoken: id => voice.addTurn(id),
+	});
 
-	function savePermissions() {
-		if (temporary) return;
-		fetchAPI('PATCH', 'ai/conversations/:id', { allowedTools, grants: $state.snapshot(grants) }, conversation.id).catch(error =>
-			toast('error', error)
-		);
-	}
+	let renaming = $state(false),
+		container = $state<HTMLDivElement>();
 
-	const generating = $derived(messages.some(message => message.status == 'pending'));
-	const visible = $derived(messages.filter(message => message.role != 'tool'));
-	const results = $derived(new Map(messages.filter(message => message.toolCallId).map(message => [message.toolCallId!, message])));
-	const awaiting = $derived(messages.filter(message => message.status == 'awaiting'));
-
-	const isFailedSummary = (message: ai.Message) => message.role == 'summary' && message.status != 'done' && message.status != 'pending';
+	const generating = $derived(isGenerating(view.messages));
+	const visible = $derived(view.messages.filter(message => message.role != 'tool'));
+	const results = $derived(toolResults(view.messages));
 
 	/** Messages before this one are replaced by its summary for the model */
 	const summaryIndex = $derived(visible.findLastIndex(message => message.role == 'summary' && message.status == 'done'));
@@ -86,12 +68,7 @@
 	/** The last message that can be retried */
 	const lastReply = $derived(visible.findLastIndex(message => message.role != 'summary'));
 
-	/** Whether there is anything the latest summary doesn't cover */
-	const compactable = $derived.by(() => {
-		if (generating || awaiting.length) return false;
-		const latest = messages.findLast(message => !isFailedSummary(message));
-		return !!latest && latest.role != 'summary';
-	});
+	const compactable = $derived(isCompactable(view.messages));
 
 	function isNearBottom(): boolean {
 		if (!container) return true;
@@ -108,282 +85,28 @@
 		if (stick) void tick().then(scrollToBottom);
 	}
 
-	function upsert(message: ai.Message): void {
-		update(() => {
-			const index = messages.findIndex(existing => existing.id == message.id);
-			if (index == -1) messages.push(message);
-			else messages[index] = message;
-		});
-	}
-
-	/** Adds `message` unless a live update already did, which would carry newer text */
-	function add(message: ai.Message): void {
-		if (!messages.some(existing => existing.id == message.id)) upsert(message);
-	}
-
-	function remove(ids: string[]): void {
-		messages = messages.filter(message => !ids.includes(message.id));
-	}
-
-	/** Deltas received during a reload, applied once it finishes */
-	let buffered: ai.Delta[] | null = null;
-
-	async function reload(): Promise<void> {
-		if (buffered || temporary) return;
-		buffered = [];
-		try {
-			const latest = await fetchAPI('GET', 'ai/conversations/:id', {}, conversation.id);
-			messages = latest.messages;
-		} catch (error) {
-			toast('error', error);
-		}
-		const received = buffered;
-		buffered = null;
-		for (const delta of received) applyDelta(delta);
-	}
-
-	/** Reloads when text is missing, e.g. after opening a conversation mid-response. Temporary conversations wait for the finished message instead. */
-	function applyDelta(delta: ai.Delta): void {
-		if (buffered) {
-			buffered.push(delta);
-			return;
-		}
-
-		const message = messages.find(message => message.id == delta.messageId);
-		const current = message?.[delta.field] ?? '';
-		if (!message || delta.position > current.length) return void reload();
-
-		update(() => (message[delta.field] = current.slice(0, delta.position) + delta.text));
-	}
-
-	$effect(() => watchConversation(conversation.id, { message: upsert, delta: applyDelta, remove, reconnect: reload }));
+	$effect(() => chat.watch());
 
 	$effect(() => void tick().then(scrollToBottom));
 
 	/** Reads replies aloud in conversation mode */
-	$effect(() => {
-		const index = messages.findLastIndex(message => message.role == 'user');
-		const turn = messages[index];
-		if (!turn?.voice || !voice.isTurn(turn.id)) return;
-
-		const after = messages.slice(index + 1);
-		const replies = after.filter(message => message.role == 'assistant');
-		voice.follow(turn.id, replies.map(message => message.content).join('\n'), voice.isSettled(after));
-	});
-
-	/** The history a temporary conversation sends with each request, which the server filters as it would a saved one */
-	function temporaryHistory(): ai.TemporaryMessage[] {
-		return messages
-			.filter(message => message.status != 'pending' && !isFailedSummary(message))
-			.map(({ id, role, content, toolCalls, toolCallId, status, voice, attachments, usage, compaction, grantRequest, created }) => ({
-				id,
-				role,
-				content,
-				toolCalls,
-				toolCallId,
-				status,
-				voice,
-				attachments,
-				usage,
-				compaction,
-				grantRequest,
-				created,
-			}));
-	}
-
-	async function loadContext(query: ai.ContextQuery): Promise<ai.ContextUsage> {
-		if (!temporary) return await fetchAPI('GET', 'ai/conversations/:id/context', query, conversation.id);
-		return await fetchAPI(
-			'POST',
-			'ai/temporary/:id/context',
-			{ model: model || null, reasoning, anonymous, messages: temporaryHistory(), ...query },
-			conversation.id
-		);
-	}
+	$effect(() => voice.followMessages(view.messages));
 
 	/** Changes whenever what the model would see changes, except while it is responding */
-	const contextKey = $derived(generating ? undefined : `${model}/${reasoning}/${messages.length}`);
+	const contextKey = $derived(generating ? undefined : `${view.model}/${view.reasoning}/${view.messages.length}`);
 
-	async function respondTemporary(decided?: ai.Decisions, compact?: ai.CompactInit): Promise<void> {
-		const pending = await fetchAPI(
-			'PUT',
-			'ai/temporary/:id',
-			{
-				model: model || null,
-				reasoning,
-				anonymous,
-				messages: temporaryHistory(),
-				decisions: decided,
-				allowedTools,
-				grants: $state.snapshot(grants),
-				compact,
-			},
-			conversation.id
-		);
-		add(pending);
-	}
+	const compact = (instructions?: string) => chat.compact(instructions);
 
-	/** Summarizes the conversation, so the model only sees the summary and what comes after it */
-	async function compact(instructions?: string): Promise<void> {
-		try {
-			if (temporary) {
-				messages = messages.filter(message => !isFailedSummary(message));
-				return await respondTemporary(undefined, { instructions: instructions || undefined });
-			}
-			const { message } = await fetchAPI(
-				'POST',
-				'ai/conversations/:id',
-				{ action: 'compact', instructions: instructions || undefined },
-				conversation.id
-			);
-			if (message) add(message);
-		} catch (error) {
-			toast('error', error);
-		}
-	}
-
-	/** Records a choice for a call awaiting approval, and continues the response once every awaiting call has one */
-	async function decide(call: ai.ToolCall, decision: ai.Decision, { key, grant }: Approved) {
-		decisions[call.id] = grant ? { decision, grant } : decision;
-		if (temporary && decision == 'chat' && !allowedTools.includes(key)) allowedTools.push(key);
-		if (temporary && grant && (decision == 'chat' || decision == 'always')) grants[key] = grant;
-		if (!awaiting.every(message => message.toolCallId! in decisions)) return;
-
-		const decided = $state.snapshot(decisions);
-		try {
-			if (temporary) await respondTemporary(decided);
-			else {
-				const { message } = await fetchAPI(
-					'POST',
-					'ai/conversations/:id',
-					{ action: 'decide', decisions: decided },
-					conversation.id
-				);
-				if (message) add(message);
-			}
-			decisions = {};
-		} catch (error) {
-			toast('error', error);
-		}
-	}
-
-	type SendOptions = Partial<Omit<ai.MessageInit, 'content'>>;
-
-	async function sendTemporary(content: string, { voice: spoken = false, attachments, role = 'user' }: SendOptions): Promise<void> {
-		const message: ai.Message = {
-			id: crypto.randomUUID(),
-			conversationId: conversation.id,
-			created: new Date(),
-			role,
-			content: content.trim(),
-			reasoning: null,
-			toolCalls: null,
-			toolCallId: null,
-			status: 'done',
-			error: null,
-			usage: null,
-			voice: spoken,
-			attachments: attachments ?? null,
-			compaction: null,
-			grantRequest: null,
-		};
-		if (spoken) voice.addTurn(message.id);
-		if (messages.length) upsert(message);
-		else await viewTransition(() => upsert(message));
-		if (role == 'system') return;
-
-		try {
-			await respondTemporary();
-		} catch (error) {
-			messages = messages.filter(existing => existing.id != message.id);
-			throw error;
-		}
-	}
-
-	async function send(content: string, options: SendOptions = {}) {
-		try {
-			if (temporary) return await sendTemporary(content, options);
-			const sent = await fetchAPI('PUT', 'ai/conversations/:id', { content, ...options }, conversation.id);
-			for (const message of sent) {
-				if (message.role == 'user' && options.voice) voice.addTurn(message.id);
-				upsert(message);
-			}
-			await invalidate('ai:conversations');
-		} catch (error) {
-			toast('error', error);
-			throw error;
-		}
-	}
-
-	async function retry() {
-		try {
-			if (temporary) {
-				const previous = messages;
-				const lastUser = messages.findLastIndex(message => message.role == 'user');
-				messages = messages.slice(0, lastUser + 1);
-				try {
-					await respondTemporary();
-				} catch (error) {
-					messages = previous;
-					throw error;
-				}
-				return;
-			}
-			const { message } = await fetchAPI('POST', 'ai/conversations/:id', { action: 'retry' }, conversation.id);
-			if (message) upsert(message);
-		} catch (error) {
-			toast('error', error);
-		}
-	}
-
-	/** Replaces the content of a message. For the user's own, also responds again, dropping the messages after it. */
-	async function edit(id: string, content: string) {
-		const index = messages.findIndex(message => message.id == id);
-		const later = messages.slice(index + 1).map(message => message.id);
-		const reminder = messages[index].role == 'system';
-
-		try {
-			if (temporary && reminder) {
-				messages[index].content = content.trim();
-				return;
-			}
-
-			if (temporary) {
-				const previous = messages;
-				messages = [...messages.slice(0, index), { ...messages[index], content: content.trim() }];
-				try {
-					await respondTemporary();
-				} catch (error) {
-					messages = previous;
-					throw error;
-				}
-				return;
-			}
-
-			const { message } = await fetchAPI('POST', 'ai/conversations/:id', { action: 'edit', message: id, content }, conversation.id);
-			const edited = messages.find(message => message.id == id);
-			if (edited) edited.content = content.trim();
-			if (reminder) return;
-			remove(later);
-			if (message) add(message);
-		} catch (error) {
-			toast('error', error);
-			throw error;
-		}
-	}
-
-	function stop() {
-		const request = temporary
-			? fetchAPI('POST', 'ai/temporary/:id', { action: 'cancel' }, conversation.id)
-			: fetchAPI('POST', 'ai/conversations/:id', { action: 'cancel' }, conversation.id);
-		request.catch(error => toast('error', error));
+	async function send(content: string, options?: SendOptions) {
+		await chat.send(content, options);
+		if (!temporary) await invalidate('ai:conversations');
 	}
 
 	/** Set once the user agreed to discard a temporary conversation */
 	let discarding = false;
 
 	beforeNavigate(navigation => {
-		if (!temporary || !messages.length || discarding) return;
+		if (!temporary || !view.messages.length || discarding) return;
 		navigation.cancel();
 		const destination = navigation.to?.url;
 		if (navigation.type == 'leave' || !destination) return;
@@ -398,33 +121,33 @@
 	/** Deletes a temporary conversation's sandbox once it is closed */
 	$effect(() => () => {
 		if (!temporary || !sandbox) return;
-		fetchAPI('POST', 'ai/temporary/:id', { action: 'end' }, conversation.id).catch(() => {});
+		chat.end();
 	});
 </script>
 
-<div class={['conversation', temporary && !messages.length && 'empty']}>
+<div class={['conversation', temporary && !view.messages.length && 'empty']}>
 	<div class="header">
 		<BackLink />
 		{#if temporary}
 			<div class="title icon-text">
-				{#if messages.length}
+				{#if view.messages.length}
 					<Icon i="ghost" />
 					<span>{text('ai.temporary.title')}</span>
 				{/if}
 			</div>
-			{#if messages.length}
+			{#if view.messages.length}
 				<ContextMeter
-					load={loadContext}
+					load={query => chat.context(query)}
 					refresh={contextKey}
 					models={models.models}
 					{admin}
 					oncompact={compactable ? compact : undefined}
 				/>
 			{/if}
-			{#if sandbox && messages.length}
+			{#if sandbox && view.messages.length}
 				<SandboxFiles conversationId={conversation.id} />
 			{/if}
-			<ConversationPermissions id={conversation.id} bind:allowedTools bind:grants />
+			<ConversationPermissions id={conversation.id} bind:allowedTools={view.allowedTools} bind:grants={view.grants} />
 			{@render actions?.()}
 		{:else}
 			<div class="title">
@@ -439,14 +162,14 @@
 					<span>{title || text('ai.untitled')}</span>
 				{/if}
 			</div>
-			{#if tainted}
+			{#if view.tainted}
 				<span class="tainted subtle" title={text('ai.tainted')} aria-label={text('ai.tainted')}>
 					<Icon i="eye-slash" --size="14px" />
 				</span>
 			{/if}
-			{#if messages.length}
+			{#if view.messages.length}
 				<ContextMeter
-					load={loadContext}
+					load={query => chat.context(query)}
 					refresh={contextKey}
 					models={models.models}
 					{admin}
@@ -456,21 +179,26 @@
 			{#if sandbox}
 				<SandboxFiles conversationId={conversation.id} />
 			{/if}
-			<ConversationPermissions id={conversation.id} bind:allowedTools bind:grants onchange={savePermissions} />
-			<ConversationMenu id={conversation.id} {tainted} onrename={() => (renaming = true)} showToggle="always" />
+			<ConversationPermissions
+				id={conversation.id}
+				bind:allowedTools={view.allowedTools}
+				bind:grants={view.grants}
+				onchange={() => chat.savePermissions()}
+			/>
+			<ConversationMenu id={conversation.id} tainted={view.tainted} onrename={() => (renaming = true)} showToggle="always" />
 		{/if}
 	</div>
 
 	<div class="messages" bind:this={container}>
 		<div class="column">
-			{#if temporary && !messages.length}
+			{#if temporary && !view.messages.length}
 				<div class="empty">
 					<h2>{text('ai.temporary.title')}</h2>
 					<p class="subtle">{text('ai.temporary.description')}</p>
 					<div class="anonymous">
-						<input type="checkbox" id="ai-temporary-anonymous" bind:checked={anonymous} />
+						<input type="checkbox" id="ai-temporary-anonymous" bind:checked={view.anonymous} />
 						<label for="ai-temporary-anonymous" class="checkbox">
-							{#if anonymous}<Icon i="check" --size="1.3em" />{/if}
+							{#if view.anonymous}<Icon i="check" --size="1.3em" />{/if}
 						</label>
 						<label for="ai-temporary-anonymous">{text('ai.temporary.anonymous')}</label>
 					</div>
@@ -484,14 +212,14 @@
 						{message}
 						{ctrlEnter}
 						{results}
-						{decisions}
-						{grants}
+						decisions={view.decisions}
+						grants={view.grants}
 						replaced={index < summaryIndex}
-						onretry={index == lastReply && !generating ? retry : undefined}
+						onretry={index == lastReply && !generating ? () => chat.retry() : undefined}
 						onedit={(message.role == 'user' || (message.role == 'system' && admin)) && !generating
-							? content => edit(message.id, content)
+							? content => chat.edit(message.id, content)
 							: undefined}
-						ondecide={generating ? undefined : decide}
+						ondecide={generating ? undefined : (call, decision, approved) => void chat.decide(call, decision, approved)}
 					/>
 				{/if}
 			{/each}
@@ -504,17 +232,12 @@
 			models={models.models}
 			{ctrlEnter}
 			{admin}
-			bind:model
-			bind:reasoning
+			bind:model={view.model}
+			bind:reasoning={view.reasoning}
 			onsend={send}
-			onstop={stop}
+			onstop={() => chat.stop()}
 			onattach={sandbox ? (file, path, onProgress, signal) => attach(conversation.id, file, path, onProgress, signal) : undefined}
-			onoptions={temporary
-				? undefined
-				: () =>
-						fetchAPI('PATCH', 'ai/conversations/:id', { model, reasoning }, conversation.id).catch(error =>
-							toast('error', error)
-						)}
+			onoptions={temporary ? undefined : () => chat.saveOptions()}
 		/>
 	</div>
 </div>
