@@ -17,7 +17,7 @@
 		const listView = event.object as ListView;
 		listView.android?.setVerticalScrollBarEnabled(fullHeight > height);
 		const selected = entries.findIndex(entry => 'selected' in entry && entry.selected);
-		if (selected > 0) listView.scrollToIndex(selected);
+		if (selected > 1) listView.scrollToIndex(selected - 1);
 	}
 </script>
 

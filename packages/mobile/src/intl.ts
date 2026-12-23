@@ -382,10 +382,10 @@ const dateTimeFields: Record<string, number> = {
 
 class DisplayNames {
 	readonly #locale: ULocale;
-	readonly #type: 'region' | 'dateTimeField';
+	readonly #type: 'region' | 'language' | 'dateTimeField';
 
 	constructor(locales: string | readonly string[] | undefined, options: { type: string; style?: string; fallback?: string }) {
-		if (options.type != 'region' && options.type != 'dateTimeField')
+		if (options.type != 'region' && options.type != 'language' && options.type != 'dateTimeField')
 			throw new UnsupportedIntlError(`Intl.DisplayNames of type ${options.type}`);
 		if (options.style !== undefined && options.style != 'long')
 			throw new UnsupportedIntlError(`Intl.DisplayNames with style ${options.style}`);
@@ -396,6 +396,10 @@ class DisplayNames {
 	}
 
 	of(code: string): string {
+		if (this.#type == 'language') {
+			const { DIALECT_NAMES } = android.icu.text.LocaleDisplayNames.DialectHandling;
+			return android.icu.text.LocaleDisplayNames.getInstance(this.#locale, DIALECT_NAMES).localeDisplayName(code);
+		}
 		if (this.#type == 'region') return android.icu.text.LocaleDisplayNames.getInstance(this.#locale).regionDisplayName(code);
 
 		const field = dateTimeFields[code];
@@ -546,6 +550,18 @@ class Locale {
 	}
 }
 
+function getCanonicalLocales(locales?: string | readonly string[]): string[] {
+	const tags = locales === undefined ? [] : typeof locales == 'string' ? [locales] : locales;
+	const canonical = tags.map(tag => {
+		try {
+			return new ULocale.Builder().setLanguageTag(tag).build().toLanguageTag();
+		} catch {
+			throw new RangeError(`Incorrect locale information provided: ${tag}`);
+		}
+	});
+	return [...new Set(canonical)];
+}
+
 function unsupportedConstructor(name: string) {
 	return class {
 		constructor() {
@@ -566,9 +582,7 @@ function installIntl(): void {
 		Segmenter,
 		Locale,
 		supportedValuesOf,
-		getCanonicalLocales(): never {
-			throw new UnsupportedIntlError('Intl.getCanonicalLocales');
-		},
+		getCanonicalLocales,
 	};
 
 	Object.defineProperty(globalThis, 'Intl', { value: shim, writable: true, configurable: true, enumerable: false });
