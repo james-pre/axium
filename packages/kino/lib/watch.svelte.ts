@@ -8,8 +8,8 @@ export interface WatchTrackerOptions {
 	media: MediaState;
 	/** Position to seek to once the media is ready, in seconds */
 	resumeFrom?: number | null;
-	/** How often to report while playing, in milliseconds */
-	interval?: number;
+	/** How often to report while playing */
+	interval?: Temporal.DurationLike;
 }
 
 /**
@@ -17,7 +17,7 @@ export interface WatchTrackerOptions {
  *
  * Registers effects, so it has to be called while a component is initializing.
  */
-export function trackWatch({ target, media, resumeFrom, interval = 15_000 }: WatchTrackerOptions): void {
+export function trackWatch({ target, media, resumeFrom, interval = { seconds: 15 } }: WatchTrackerOptions): void {
 	const reporter = new ProgressReporter(target);
 
 	const send = () => void reporter.report(media.currentTime || 0, media.duration);
@@ -36,7 +36,7 @@ export function trackWatch({ target, media, resumeFrom, interval = 15_000 }: Wat
 
 		const timer = setInterval(() => {
 			if (!media.paused) send();
-		}, interval);
+		}, Temporal.Duration.from(interval).total('milliseconds'));
 
 		function onHide() {
 			if (document.visibilityState == 'hidden') sendClosing();
