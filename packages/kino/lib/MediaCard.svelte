@@ -1,20 +1,39 @@
+<!--
+	@component
+	A poster with a title and details under it, which links to `href`.
+-->
+
 <script lang="ts">
-	import { mediaDate, mediaTitle, releaseYear } from '@axium/kino/client';
-	import type { KinoSearchResults } from '@axium/kino/common';
+	import { ProgressBar } from '@axium/client/components';
 	import Poster from './Poster.svelte';
 
-	const { item }: { item: KinoSearchResults[number] } = $props();
-
-	const href = $derived(item.type == 'movie' ? `/movies/${item.id}` : `/tv/${item.id}`);
-	const title = $derived(mediaTitle(item));
-	const date = $derived(mediaDate(item));
+	const {
+		href,
+		title,
+		poster,
+		progress,
+		details,
+		failed,
+	}: {
+		href: string;
+		title: string;
+		poster?: string | null;
+		/** From 0 to 1, or `null` while that isn't known. There is no progress bar without this. */
+		progress?: number | null;
+		details?: string;
+		/** Shows the details as an error */
+		failed?: boolean;
+	} = $props();
 </script>
 
 <a class="MediaCard" {href}>
-	<Poster path={item.poster_path} type="poster" size="w342" alt={title} />
+	<Poster path={poster} type="poster" size="w342" alt={title} />
+	{#if progress !== undefined}
+		<ProgressBar value={progress} />
+	{/if}
 	<span class="title">{title}</span>
-	{#if date}
-		<span class="subtle year">{releaseYear(date)}</span>
+	{#if details}
+		<span class={['subtle', 'detail', failed && 'error']}>{details}</span>
 	{/if}
 </a>
 
@@ -36,7 +55,14 @@
 		line-height: 1.2;
 	}
 
-	.year {
+	.detail {
 		font-size: 0.85em;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.error {
+		color: var(--fg-error);
 	}
 </style>

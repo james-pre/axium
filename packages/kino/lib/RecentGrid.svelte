@@ -1,82 +1,31 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { ProgressBar } from '@axium/client/components';
 	import { type KinoView, viewProgress } from '@axium/kino/common';
-	import Poster from './Poster.svelte';
+	import CardGrid from './CardGrid.svelte';
+	import MediaCard from './MediaCard.svelte';
 
-	const { views, empty }: { views: KinoView[]; empty: string } = $props();
+	const { views }: { views: KinoView[] } = $props();
 
-	function key(view: KinoView): string {
-		return view.type == 'movie'
-			? `movie:${view.movie.id}`
-			: `tv:${view.show.id}:${view.episode.season_number}:${view.episode.episode_number}`;
+	function episodeOf({ episode }: KinoView & { type: 'tv' }): string {
+		return `${text('kino.episode_code', { season: episode.season_number, episode: episode.episode_number })} · ${episode.name}`;
+	}
+
+	/** Resumes where they left off rather than starting over */
+	function href(view: KinoView): string {
+		if (view.type == 'movie') return `/movies/${view.movie.id}/watch`;
+		return `/tv/${view.show.id}/${view.episode.season_number}/${view.episode.episode_number}/watch`;
 	}
 </script>
 
-<div class="RecentGrid">
-	{#each views as view (key(view))}
-		{const title = view.type == 'movie' ? view.movie.title : view.show.name}
-		<!-- Resume where they left off rather than starting over -->
-		<a
-			class="recent"
-			href={view.type == 'movie'
-				? `/movies/${view.movie.id}/watch`
-				: `/tv/${view.show.id}/${view.episode.season_number}/${view.episode.episode_number}/watch`}
-		>
-			<Poster path={view.type == 'movie' ? view.movie.poster_path : view.show.poster_path} type="poster" size="w342" alt={title} />
-
-			{const progress = viewProgress(view)}
-			{#if progress !== null}
-				<ProgressBar value={progress} />
-			{/if}
-
-			<span class="title">{title}</span>
-
-			{#if view.type == 'tv'}
-				<span class="subtle detail">
-					{text('kino.episode_code', { season: view.episode.season_number, episode: view.episode.episode_number })}
-					· {view.episode.name}
-				</span>
-			{/if}
-		</a>
-	{:else}
-		<p class="subtle">{empty}</p>
+<CardGrid>
+	{#each views as view (href(view))}
+		{const media = view.type == 'movie' ? view.movie : view.show}
+		<MediaCard
+			href={href(view)}
+			title={view.type == 'movie' ? view.movie.title : view.show.name}
+			poster={media.poster_path}
+			progress={viewProgress(view) ?? undefined}
+			details={view.type == 'tv' ? episodeOf(view) : ''}
+		/>
 	{/each}
-</div>
-
-<style>
-	.RecentGrid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
-		gap: 1em;
-		align-items: start;
-
-		&:has(> p) {
-			display: block;
-		}
-	}
-
-	.recent {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25em;
-		text-decoration: none;
-		color: inherit;
-
-		&:hover .title {
-			color: var(--fg-strong);
-		}
-	}
-
-	.title {
-		text-wrap: balance;
-		line-height: 1.2;
-	}
-
-	.detail {
-		font-size: 0.85em;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-</style>
+</CardGrid>

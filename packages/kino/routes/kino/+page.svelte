@@ -21,7 +21,7 @@
 	{#if views.length}
 		<section>
 			<h2>{text('page.kino.recently_watched')}</h2>
-			<RecentGrid {views} empty={text('page.kino.no_recent')} />
+			<RecentGrid {views} />
 		</section>
 	{/if}
 </Boundary>

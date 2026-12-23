@@ -1,7 +1,7 @@
 import '@axium/kino/common';
-import { init } from '@axium/mobile';
+import { initApp } from '@axium/mobile';
 import en from '../../locales/en.json' with { type: 'json' };
 import type {} from '../../src/.locale';
-import Home from './Home.svelte';
+import Kino from './Kino.svelte';
 
-init(Home, { locales: { en } });
+initApp('kino', Kino, { locales: { en } });

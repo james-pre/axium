@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { ProgressBar } from '@axium/client/components';
 	import {
 		getAddOptions,
 		getTargetMedia,
@@ -19,7 +18,7 @@
 	import * as io from 'ioium';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { downloads, watchDownloads } from '@axium/kino/downloads';
-	import { Poster } from '@axium/kino/components';
+	import { CardGrid, MediaCard } from '@axium/kino/components';
 
 	/** Recently searched media, most recent first. Media being downloaded is pinned ahead of it. */
 	const { items }: { items: KinoSearchResults } = $props();
@@ -62,34 +61,25 @@
 	<section class="RecentSearches">
 		<h2>{text('page.kino.recently_searched')}</h2>
 
-		<div class="grid">
+		<CardGrid>
 			{#each entries as entry (entry.download?.hash ?? mediaKey(entry.media))}
 				{const { media, download } = entry}
-				{const title = mediaTitle(media)}
-				<a class="item" href={href(entry)}>
-					<Poster path={media.poster_path} type="poster" size="w342" alt={title} />
-
-					{#if download && download.state != 'failed'}
-						<ProgressBar value={download.state == 'downloading' ? download.progress : null} />
-					{/if}
-
-					<span class="title">{title}</span>
-
-					{#if download}
-						{const label = targetLabel(download.target)}
-						<span class={['subtle', 'detail', download.state == 'failed' && 'error']}>
-							{#if label}{label} ·{/if}
-							{text(`kino.torrent.state.${download.state}`)}
-						</span>
-					{:else}
-						{const date = mediaDate(media)}
-						{#if date}
-							<span class="subtle detail">{releaseYear(date)}</span>
-						{/if}
-					{/if}
-				</a>
+				<MediaCard
+					href={href(entry)}
+					title={mediaTitle(media)}
+					poster={media.poster_path}
+					progress={download && download.state != 'failed'
+						? download.state == 'downloading'
+							? download.progress
+							: null
+						: undefined}
+					details={download
+						? [targetLabel(download.target), text(`kino.torrent.state.${download.state}`)].filter(Boolean).join(' · ')
+						: releaseYear(mediaDate(media))}
+					failed={download?.state == 'failed'}
+				/>
 			{/each}
-		</div>
+		</CardGrid>
 	</section>
 {/if}
 
@@ -103,40 +93,5 @@
 	h2 {
 		margin: 0;
 		font-size: 1.15em;
-	}
-
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(9em, 1fr));
-		gap: 1em;
-		align-items: start;
-	}
-
-	.item {
-		display: flex;
-		flex-direction: column;
-		gap: 0.25em;
-		text-decoration: none;
-		color: inherit;
-
-		&:hover .title {
-			color: var(--fg-strong);
-		}
-	}
-
-	.title {
-		text-wrap: balance;
-		line-height: 1.2;
-	}
-
-	.detail {
-		font-size: 0.85em;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.error {
-		color: var(--fg-error);
 	}
 </style>

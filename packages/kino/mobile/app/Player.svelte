@@ -13,7 +13,7 @@
 	import trash from '@axium/mobile/icons/trash';
 	import windowRestore from '@axium/mobile/icons/window-restore';
 	import { VideoPlayback } from '@axium/mobile/playback.svelte';
-	import { attempt, errorMessage, showMenu, toast } from '@axium/mobile/ui';
+	import { attempt, errorMessage, onBack, showMenu, toast } from '@axium/mobile/ui';
 	import * as locales from '@james-pre/locales';
 	import { text } from '@james-pre/locales';
 	import { goBack } from '@nativescript-community/svelte-native';
@@ -167,6 +167,12 @@
 
 	$effect(() => picture.enterOnLeave(playback.ready && playback.playing, playback.width, playback.height));
 
+	onDestroy(
+		onBack(() => {
+			goBack();
+			return true;
+		})
+	);
 	onDestroy(() => {
 		report();
 		picture.close();
