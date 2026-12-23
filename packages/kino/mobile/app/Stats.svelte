@@ -1,0 +1,115 @@
+<script lang="ts">
+	import { text } from '@james-pre/locales';
+	import { bytes } from 'utilium/format';
+	import Poster from './Poster.svelte';
+	import { openMedia } from './screens.svelte';
+	import { store } from './store.svelte';
+
+	const { refreshing, onrefresh, ...rest }: { refreshing: boolean; onrefresh(): void; [key: string]: unknown } = $props();
+</script>
+
+{#snippet row(label: string, value: string)}
+	<gridLayout rows="auto" columns="*, auto" class="stat">
+		<label col="0" text={label} />
+		<label col="1" class="subtle" text={value} />
+	</gridLayout>
+{/snippet}
+
+<gridLayout {...rest}>
+	<pullToRefresh {refreshing} {onrefresh}>
+		<scrollView>
+			<stackLayout class="Stats">
+				{#if store.stats}
+					{const { counts, size, images, downloads, watched, largest } = $derived(store.stats)}
+
+					<gridLayout rows="auto" columns="*, *, *" class="counts">
+						{#each [{ count: counts.movies, label: text('page.kino.stats.movies') }, { count: counts.shows, label: text('page.kino.stats.shows') }, { count: counts.episodes, label: text('page.kino.stats.episodes') }] as { count, label }, index (label)}
+							<stackLayout col={index} class="count">
+								<label class="number" text={String(count)} horizontalAlignment="center" />
+								<label class="subtle" text={label} horizontalAlignment="center" />
+							</stackLayout>
+						{/each}
+					</gridLayout>
+
+					<label class="heading" text={text('page.kino.stats.storage')} />
+					{@render row(text('page.kino.stats.library'), bytes(size.movies + size.tv))}
+					{@render row(text('page.kino.stats.movies'), bytes(size.movies))}
+					{@render row(text('page.kino.stats.shows'), bytes(size.tv))}
+					{@render row(
+						text('page.kino.stats.image_cache'),
+						images.limit === null
+							? bytes(images.size)
+							: text('page.kino.stats.of_limit', { size: bytes(images.size), limit: bytes(images.limit) })
+					)}
+
+					{#if downloads}
+						<label class="heading" text={text('page.kino.stats.downloads')} />
+						{@render row(text('page.kino.stats.downloading'), String(downloads.active))}
+						{@render row(text('page.kino.stats.seeding'), String(downloads.seeding))}
+					{/if}
+
+					<label class="heading" text={text('page.kino.stats.watched')} />
+					{@render row(text('page.kino.stats.movies'), String(watched.movies))}
+					{@render row(text('page.kino.stats.episodes'), String(watched.episodes))}
+
+					<label class="heading" text={text('page.kino.stats.largest')} />
+					{#each largest as item (item.type + item.id)}
+						<gridLayout rows="auto, auto" columns="auto, *, auto" class="largest" ontap={() => openMedia(item)}>
+							<Poster rowSpan="2" col="0" path={item.poster_path} size="w92" width={36} radius={4} marginRight={16} />
+							<label row="0" col="1" text={item.name} verticalAlignment="bottom" maxLines={1} />
+							<label
+								row="1"
+								col="1"
+								class="subtle"
+								text={text(item.type == 'movie' ? 'kino.search.movie' : 'kino.search.tv')}
+								verticalAlignment="top"
+							/>
+							<label rowSpan="2" col="2" class="subtle" text={bytes(item.size)} verticalAlignment="middle" marginLeft={12} />
+						</gridLayout>
+					{:else}
+						<label class="subtle stat" text={text('page.kino.stats.empty')} textWrap />
+					{/each}
+				{/if}
+			</stackLayout>
+		</scrollView>
+	</pullToRefresh>
+
+	{#if !store.stats && refreshing}
+		<activityIndicator busy verticalAlignment="top" marginTop={32} />
+	{/if}
+</gridLayout>
+
+<style>
+	.Stats {
+		padding-bottom: 24;
+	}
+
+	.counts {
+		padding: 8 12;
+	}
+
+	.count {
+		margin: 4;
+		padding: 16 4;
+		border-radius: 12;
+		background-color: var(--bg-alt);
+	}
+
+	.number {
+		font-size: 24;
+		font-weight: bold;
+		color: var(--fg-strong);
+	}
+
+	.heading {
+		margin: 20 20 4 20;
+	}
+
+	.stat {
+		padding: 6 20;
+	}
+
+	.largest {
+		padding: 6 20;
+	}
+</style>
