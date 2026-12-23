@@ -1,18 +1,25 @@
 <script lang="ts">
-	import { ProgressReporter } from '@axium/kino/client';
+	import { audioLabels, cuesAt, getCues, ProgressReporter, type Cue } from '@axium/kino/client';
 	import type { KinoEpisode } from '@axium/kino/common';
+	import { SubtitlesState } from '@axium/kino/subtitles';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Video from '@axium/mobile/components/Video';
 	import { enterFullscreen, PictureInPicture, useAnyOrientation, useLandscape } from '@axium/mobile/fullscreen.svelte';
 	import arrowLeft from '@axium/mobile/icons/arrow-left';
 	import backwardStep from '@axium/mobile/icons/backward-step';
+	import closedCaptioning from '@axium/mobile/icons/closed-captioning';
 	import forwardStep from '@axium/mobile/icons/forward-step';
+	import plus from '@axium/mobile/icons/plus';
+	import trash from '@axium/mobile/icons/trash';
 	import windowRestore from '@axium/mobile/icons/window-restore';
 	import { VideoPlayback } from '@axium/mobile/playback.svelte';
-	import { attempt, toast } from '@axium/mobile/ui';
+	import { attempt, errorMessage, showMenu, toast } from '@axium/mobile/ui';
+	import * as locales from '@james-pre/locales';
 	import { text } from '@james-pre/locales';
 	import { goBack } from '@nativescript-community/svelte-native';
 	import { onDestroy, untrack } from 'svelte';
+	import { pickSubtitles } from './pickSubtitles';
+	import Captions from './Captions.svelte';
 	import type { Playable } from './play';
 	import Poster from './Poster.svelte';
 	import { refresh, store } from './store.svelte';
@@ -33,6 +40,15 @@
 	const previous = $derived(adjacent.previous?.upload ? adjacent.previous : undefined);
 	const next = $derived(adjacent.next?.upload ? adjacent.next : undefined);
 
+	function createSubtitles({ target }: Playable): SubtitlesState {
+		const created = new SubtitlesState(
+			target.type == 'movie' ? target : { type: 'episode', id: target.id, season: target.season, episode: target.episode },
+			store.user!.id
+		);
+		created.load().catch(error => console.warn('Could not load the subtitles:', error));
+		return created;
+	}
+
 	function createPlayback(played: Playable): VideoPlayback {
 		return new VideoPlayback({
 			...played,
@@ -47,6 +63,9 @@
 	}
 
 	let playback = $state.raw(createPlayback(initial));
+	let subtitles = $state.raw(createSubtitles(initial)),
+		cues = $state.raw<Cue[]>([]),
+		audio = $state(0);
 	let reporter = new ProgressReporter(initial.target);
 
 	function report(): void {
@@ -65,6 +84,8 @@
 				adjacent = {};
 				reporter = new ProgressReporter(loaded.target);
 				playback = createPlayback(loaded);
+				subtitles = createSubtitles(loaded);
+				audio = 0;
 				item = loaded;
 			} finally {
 				loading = false;
@@ -81,6 +102,55 @@
 		);
 		return () => (current = false);
 	});
+
+	$effect(() => {
+		const { selected } = subtitles;
+		cues = [];
+		if (!selected) return;
+		let current = true;
+		getCues(selected.id).then(
+			loaded => current && (cues = loaded),
+			error => current && toast(errorMessage(error))
+		);
+		return () => (current = false);
+	});
+
+	function chooseAudio(index: number): void {
+		audio = index;
+		playback.selectAudio(index);
+	}
+
+	async function addSubtitles(): Promise<void> {
+		const added = await pickSubtitles();
+		if (added) await subtitles.add(added);
+	}
+
+	function showTracks(): Promise<void> {
+		const { selected } = subtitles;
+		const canDelete = !!selected?.userId && (store.user?.isAdmin || store.user?.id == selected.userId);
+
+		return showMenu(
+			...(subtitles.audio.length > 1
+				? [
+						{ header: text('kino.audio.title') },
+						...audioLabels(subtitles.audio, locales.current).map((label, index) => ({
+							text: label,
+							selected: index == audio,
+							action: () => chooseAudio(index),
+						})),
+					]
+				: []),
+			{ header: text('kino.subtitles.title') },
+			{ text: text('kino.subtitles.off'), selected: !selected, action: () => subtitles.choose(null) },
+			...subtitles.list.map(track => ({
+				text: subtitles.labels.get(track)!,
+				selected: track.id == selected?.id,
+				action: () => (track.available ? subtitles.choose(track) : toast(text('kino.subtitles.unavailable'))),
+			})),
+			store.options.upload && { icon: plus, text: text('kino.subtitles.add'), action: addSubtitles },
+			canDelete && { icon: trash, danger: true, text: text('kino.subtitles.delete'), action: () => subtitles.remove(selected) }
+		);
+	}
 
 	/** Saves progress when playing starts or stops, and every so often in between. */
 	$effect(() => {
@@ -130,7 +200,14 @@
 					</gridLayout>
 				{/snippet}
 
+				{#snippet captions(hasControls: boolean)}
+					<Captions cues={cuesAt(cues, playback.position)} raised={hasControls} />
+				{/snippet}
+
 				{#snippet actions()}
+					{#if subtitles.list.length || subtitles.audio.length > 1 || store.options.upload}
+						<IconButton icon={closedCaptioning} label={text('kino.subtitles.title')} ontap={showTracks} />
+					{/if}
 					{#if previous}
 						<IconButton icon={backwardStep} label={text('kino.previous_episode')} ontap={() => change(previous)} />
 					{/if}
