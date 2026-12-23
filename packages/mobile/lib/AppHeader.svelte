@@ -19,7 +19,8 @@
 	}: {
 		title: string;
 		account: AccountInfo;
-		sync: SyncStore;
+		/** Shows whether this is up to date */
+		sync?: SyncStore;
 		/** Runs when the sync status is tapped */
 		refresh?(): unknown;
 		/** Runs when the title is tapped */
@@ -33,7 +34,9 @@
 <gridLayout rows="auto" columns="*, auto" class="AppHeader" {...rest}>
 	<label col="0" class="app-title" text={title} verticalAlignment="middle" ontap={() => ontitle && attempt(ontitle)} />
 	<stackLayout col="1" orientation="horizontal">
-		<SyncIndicator store={sync} {refresh} verticalAlignment="middle" />
+		{#if sync}
+			<SyncIndicator store={sync} {refresh} verticalAlignment="middle" />
+		{/if}
 		{@render children?.()}
 		<UserPicture
 			user={{ id: account.userId, name: account.name }}

@@ -89,6 +89,11 @@ export async function confirmAction(message: string, confirmText: string): Promi
 	return !!confirmed;
 }
 
+/** Shows a message that is too long for a toast, until the user closes it. */
+export async function showMessage(message: string): Promise<void> {
+	await showModal<boolean, object>({ page: Confirm, props: { message }, fullscreen: false });
+}
+
 /** The window of the dialog that shows a modal page, given the page's root view */
 export function modalWindow(view: View): android.view.Window | undefined {
 	return view._dialogFragment?.getDialog()?.getWindow() ?? undefined;

@@ -63,6 +63,10 @@
 			"skipped_forward": "+{seconds} seconds",
 			"picture_in_picture": "Picture in picture"
 		},
+		"transfers": {
+			"channel": "Uploads",
+			"progress": "{transferred} of {total}"
+		},
 		"back": "Back",
 		"more": "More",
 		"copied": "Copied",

@@ -23,6 +23,7 @@
 		"../types/media.d.ts",
 		"../types/modules.d.ts",
 		"../types/svelte-native.d.ts",
-		"../types/sync.d.ts"
+		"../types/sync.d.ts",
+		"../types/transfer.d.ts"
 	]
 }

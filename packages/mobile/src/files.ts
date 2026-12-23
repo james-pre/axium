@@ -2,6 +2,8 @@ import { token } from '@axium/client/requests';
 import { text } from '@james-pre/locales';
 import { File, Http, knownFolders, path, Utils } from '@nativescript/core';
 import { activityResult } from './intents';
+import { stringArray } from './native';
+import { requestPermissions } from './permissions';
 
 /** A file the user picked from the device */
 export interface PickedFile {
@@ -56,15 +58,26 @@ function pickedFile(uri: android.net.Uri): PickedFile {
 	}
 }
 
+export interface PickOptions {
+	/** MIME types to offer, which defaults to all of them */
+	types?: string[];
+	multiple?: boolean;
+}
+
 /** Lets the user pick files with the system file picker, resolving with none if they back out. */
-export async function pickFiles(): Promise<PickedFile[]> {
+export async function pickFiles({ types, multiple = true }: PickOptions = {}): Promise<PickedFile[]> {
 	const { Intent } = android.content;
 	const picker = new Intent(Intent.ACTION_OPEN_DOCUMENT)
 		.addCategory(Intent.CATEGORY_OPENABLE)
 		.setType('*/*')
-		.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+		.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple);
+	if (types) picker.putExtra(Intent.EXTRA_MIME_TYPES, stringArray(types));
 
-	const result = await activityResult(picker);
+	return pickedFiles(await activityResult(picker));
+}
+
+/** The files in the result of a picker */
+function pickedFiles(result: android.content.Intent | null): PickedFile[] {
 	const clips = result?.getClipData();
 	if (!clips) {
 		const uri = result?.getData();
@@ -100,6 +113,31 @@ export async function downloadFile(url: URL, name: string): Promise<string> {
 	const filePath = cachePath(name);
 	response.content!.toFile(filePath);
 	return filePath;
+}
+
+/**
+ * Downloads `url` with the account's session into the device's Downloads, even while the app is closed.
+ * Android shows the progress and result in a notification.
+ * @returns whether the download started
+ */
+export async function downloadInBackground(url: URL, name: string, type: string): Promise<boolean> {
+	const context = Utils.android.getApplicationContext();
+	const activity = Utils.android.getCurrentActivity();
+
+	const needsPermission = android.os.Build.VERSION.SDK_INT < 29;
+	if (needsPermission && !(activity && (await requestPermissions(activity, android.Manifest.permission.WRITE_EXTERNAL_STORAGE))))
+		return false;
+
+	const { DownloadManager } = android.app;
+	const request = new DownloadManager.Request(android.net.Uri.parse(url.href))
+		.setTitle(name)
+		.setMimeType(type)
+		.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+		.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, name.replaceAll('/', '_'));
+	if (token) request.addRequestHeader('Authorization', 'Bearer ' + token);
+
+	(context.getSystemService(DownloadManager.class) as android.app.DownloadManager).enqueue(request);
+	return true;
 }
 
 function downloadsEntry(name: string, type: string): android.net.Uri | null {

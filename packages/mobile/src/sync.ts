@@ -1,4 +1,4 @@
-import { connect, disconnect } from '@axium/client/socket';
+import { connect, disconnect, type ConnectOptions } from '@axium/client/socket';
 import { SyncStore, type SyncStorage } from '@axium/client/sync';
 import { Application, ApplicationSettings, File, knownFolders, path } from '@nativescript/core';
 import type { AccountInfo } from './account';
@@ -48,25 +48,24 @@ export function accountSyncStore(account: AccountInfo, types: string[]): SyncSto
 	return store;
 }
 
-function openSocket(store: SyncStore): void {
+function openSocket(options: ConnectOptions): void {
 	connect({
-		auth: { syncTypes: store.options.types },
 		/**
 		 * NativeScript has no WebSocket
 		 * @todo figure out how to support web socket but with good battery impact
 		 */
 		transports: ['polling'],
+		...options,
 	}).catch(error => console.warn('Could not connect for live updates:', error));
 }
 
 /**
- * Keeps a sync store up to date while the app is in the foreground, pulling when it connects and then applying changes as the server sends them.
- * The connection is closed in the background, so it does not use battery there.
- * @returns a function that stops syncing
+ * Keeps a connection for live updates while the app is in the foreground.
+ * It is closed in the background, so it does not use battery there.
+ * @returns a function that closes it
  */
-export function syncWhileOpen(store: SyncStore): () => void {
-	const stopWatching = store.watch();
-	const open = () => openSocket(store);
+export function connectWhileOpen(options: ConnectOptions = {}): () => void {
+	const open = () => openSocket(options);
 
 	Application.on(Application.resumeEvent, open);
 	Application.on(Application.suspendEvent, disconnect);
@@ -76,6 +75,19 @@ export function syncWhileOpen(store: SyncStore): () => void {
 		Application.off(Application.resumeEvent, open);
 		Application.off(Application.suspendEvent, disconnect);
 		disconnect();
+	};
+}
+
+/**
+ * Keeps a sync store up to date while the app is in the foreground, pulling when it connects and then applying changes as the server sends them.
+ * @returns a function that stops syncing
+ */
+export function syncWhileOpen(store: SyncStore): () => void {
+	const stopWatching = store.watch();
+	const close = connectWhileOpen({ auth: { syncTypes: store.options.types } });
+
+	return () => {
+		close();
 		stopWatching();
 	};
 }
