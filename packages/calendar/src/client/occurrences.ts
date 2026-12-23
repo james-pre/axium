@@ -1,4 +1,4 @@
-import { rrulestr } from './rrule.js';
+import { datesBetween, parseRule } from './rrule.js';
 import { fromRRuleDate, occurrenceKey, toRRuleDate, type ZonedEvent } from '../common.js';
 
 /** One time an event happens */
@@ -18,14 +18,13 @@ function overlaps({ start, end }: ZonedEvent, rangeStart: Temporal.ZonedDateTime
 
 /** Each time `source` happens between two times, which includes occurrences that are only partly between them */
 export function occurrencesOf(source: ZonedEvent, rangeStart: Temporal.ZonedDateTime, rangeEnd: Temporal.ZonedDateTime): Occurrence[] {
-	if (!source.recurrence) return overlaps(source, rangeStart, rangeEnd) ? [{ event: source, source }] : [];
+	const rule = source.recurrence ? parseRule(source.recurrence, toRRuleDate(source.start)) : null;
+	if (!rule) return overlaps(source, rangeStart, rangeEnd) ? [{ event: source, source }] : [];
 
-	const rule = rrulestr('RRULE:' + source.recurrence, { dtstart: toRRuleDate(source.start) });
 	const length = source.start.until(source.end, { largestUnit: 'days' });
 	const excluded = new Set(source.recurrenceExcludes);
 
-	return rule
-		.between(toRRuleDate(rangeStart.subtract(length)), toRRuleDate(rangeEnd), true)
+	return datesBetween(rule, toRRuleDate(rangeStart.subtract(length)), toRRuleDate(rangeEnd))
 		.map(date => {
 			const start = fromRRuleDate(date, source.start.timeZoneId);
 			return { event: { ...source, start, end: start.add(length) }, source };

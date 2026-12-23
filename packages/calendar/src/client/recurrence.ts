@@ -1,5 +1,5 @@
 import { text } from '@james-pre/locales';
-import { rrulestr } from './rrule.js';
+import { parseRule } from './rrule.js';
 import {
 	byDays,
 	longWeekDay,
@@ -143,7 +143,7 @@ export function movedExcludes(
 
 /** Describes how an event repeats. */
 export function recurrenceText({ recurrence, start }: Pick<ZonedEvent, 'recurrence' | 'start'>): string {
-	if (!recurrence) return '';
-	const description = rrulestr('RRULE:' + recurrence, { dtstart: toRRuleDate(start) }).toText();
+	const description = recurrence && parseRule(recurrence, toRRuleDate(start))?.toText();
+	if (!description) return '';
 	return description[0].toUpperCase() + description.slice(1);
 }
