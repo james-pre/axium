@@ -8,8 +8,9 @@
 	import messages from '@axium/mobile/icons/messages';
 	import microchip from '@axium/mobile/icons/microchip';
 	import plus from '@axium/mobile/icons/plus';
+	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
-	import { errorMessage, onBack } from '@axium/mobile/ui';
+	import { onBack } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
 	import AddModel from './AddModel.svelte';
@@ -19,7 +20,7 @@
 	import MemoryEditor from './MemoryEditor.svelte';
 	import Model from './Model.svelte';
 	import Models from './Models.svelte';
-	import { closeScreen, goBack, navigation, openScreen, tabs } from './screens.svelte';
+	import { closeScreen, navigation, openScreen, tabs } from './screens.svelte';
 	import Settings from './Settings.svelte';
 	import { loadSetup, openStore, store } from './store.svelte';
 	import { conversationSync } from './sync';
@@ -38,33 +39,18 @@
 		settings: () => text('ai.settings'),
 	};
 
-	let loading = $state(false),
-		error = $state<string | null>(null);
-
-	/** Brings everything up to date, keeping what is saved when that fails, such as offline. */
-	async function load(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			await Promise.all([sync.pull(), loadSetup()]);
-		} catch (thrown) {
-			error = errorMessage(thrown);
-		} finally {
-			loading = false;
-		}
-	}
+	const loader = new Loader(() => Promise.all([sync.pull(), loadSetup()]));
 
 	onDestroy(syncWhileOpen(sync));
 	onDestroy(openStore(account));
 	onDestroy(
 		onBack(() => {
-			if (goBack()) return true;
 			if (navigation.tab == 'chats') return false;
 			navigation.tab = 'chats';
 			return true;
 		})
 	);
-	void load();
+	void loader.run();
 </script>
 
 <gridLayout rows="*, auto">
@@ -74,11 +60,11 @@
 			title={navigation.tab == 'chats' ? text('app_name.ai') : tabLabels[navigation.tab]()}
 			{account}
 			{sync}
-			refresh={load}
+			refresh={loader.run}
 		/>
 		<gridLayout row="1">
 			{#if navigation.tab == 'chats'}
-				<Chats refreshing={loading} {error} onrefresh={load} />
+				<Chats {loader} />
 				<FloatingButton icon={plus} accessibilityLabel={text('ai.new')} ontap={() => openScreen({ kind: 'chat', id: null })} />
 			{:else if navigation.tab == 'memory'}
 				<Memory userId={account.userId} />

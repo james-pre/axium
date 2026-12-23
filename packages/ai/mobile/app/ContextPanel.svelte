@@ -8,8 +8,6 @@
 	import chevronUp from '@axium/mobile/icons/chevron-up';
 	import { errorMessage } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { onDestroy } from 'svelte';
-	import { closeOnBack } from './screens.svelte';
 	import { store } from './store.svelte';
 
 	const {
@@ -46,8 +44,6 @@
 		.then(counted => (usage = counted))
 		.catch(thrown => (error = errorMessage(thrown)))
 		.finally(() => (counting = false));
-
-	onDestroy(closeOnBack(() => onclose()));
 </script>
 
 {#snippet part(label: string, tokens: number)}

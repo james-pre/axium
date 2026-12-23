@@ -1,8 +1,7 @@
 import '@axium/ai/common';
 import { preferences } from '@axium/client';
 import { fetchAPI } from '@axium/client/requests';
-import { currentSession } from '@axium/client/user';
-import type { Session, UserPublic } from '@axium/core';
+import { layoutSession } from '@axium/client/user';
 import { redirect } from '@sveltejs/kit';
 
 export const ssr = false;
@@ -10,9 +9,7 @@ export const ssr = false;
 export async function load({ parent, depends }) {
 	depends('ai:conversations');
 
-	let { session }: { session?: (Session & { user: UserPublic }) | null } = await parent();
-
-	session ||= await currentSession();
+	const session = await layoutSession(parent);
 
 	if (!session) redirect(307, '/login?after=/ai');
 

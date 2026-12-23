@@ -6,10 +6,10 @@
 	import microphone from '@axium/mobile/icons/microphone';
 	import volume from '@axium/mobile/icons/volume-high';
 	import waveform from '@axium/mobile/icons/waveform-lines';
+	import { onBack } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
-	import { closeOnBack } from './screens.svelte';
 	import voice from './voice.svelte';
 
 	const {
@@ -37,7 +37,12 @@
 		voice.toggle();
 	}
 
-	onDestroy(closeOnBack(() => voice.endConversation()));
+	onDestroy(
+		onBack(() => {
+			voice.endConversation();
+			return true;
+		})
+	);
 	onDestroy(() => voice.endConversation());
 </script>
 

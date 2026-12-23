@@ -11,8 +11,6 @@
 	import { copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import type { EventData, TextView } from '@nativescript/core';
-	import { onDestroy } from 'svelte';
-	import { closeOnBack } from './screens.svelte';
 
 	const { message, onclose, ...rest }: { message: Message; onclose(): void; [key: string]: unknown } = $props();
 
@@ -21,8 +19,6 @@
 	function makeSelectable(event: EventData): void {
 		((event.object as TextView).android as android.widget.TextView).setTextIsSelectable(true);
 	}
-
-	onDestroy(closeOnBack(() => onclose()));
 </script>
 
 <Overlay title={text('ai.mobile.select_text')} {onclose} {...rest}>

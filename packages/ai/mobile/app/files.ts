@@ -4,9 +4,8 @@ import { iconForMime, type IconData } from '@axium/mobile/icons';
 import arrowUpRight from '@axium/mobile/icons/arrow-up-right-from-square';
 import download from '@axium/mobile/icons/download';
 import shareNodes from '@axium/mobile/icons/share-nodes';
-import { showMenu, toast } from '@axium/mobile/ui';
+import { openLink, showMenu } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
-import { Utils } from '@nativescript/core';
 
 export function nameOf(filePath: string): string {
 	return filePath.slice(filePath.lastIndexOf('/') + 1);
@@ -40,17 +39,15 @@ export function fileMenu(conversationId: string, filePath: string): Promise<void
 		{
 			icon: download,
 			text: text('ai.mobile.save'),
-			action: async () => {
-				if (await saveToDownloads(await fetched(), name, type)) toast(text('mobile.files.saved'));
-			},
+			action: async () => saveToDownloads(await fetched(), name, type),
 		},
 		{ icon: shareNodes, text: text('ai.mobile.share'), action: async () => shareFile(await fetched(), type) }
 	);
 }
 
 /** Opens a link in a conversation, which can point to a file in its sandbox. */
-export async function openLink(conversationId: string, href: string): Promise<void> {
+export async function openChatLink(conversationId: string, href: string): Promise<void> {
 	const filePath = linkedPath(href);
 	if (filePath) await fileMenu(conversationId, filePath);
-	else if (/^(https?|mailto|tel):/i.test(href)) Utils.openUrl(href);
+	else if (/^(https?|mailto|tel):/i.test(href)) openLink(href);
 }

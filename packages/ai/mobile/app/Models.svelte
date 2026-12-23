@@ -5,17 +5,19 @@
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import check from '@axium/mobile/icons/check';
 	import chevronUp from '@axium/mobile/icons/chevron-up';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import plus from '@axium/mobile/icons/plus';
 	import trash from '@axium/mobile/icons/trash';
-	import { attempt, errorMessage, showMenu } from '@axium/mobile/ui';
+	import { Loader } from '@axium/mobile/loader.svelte';
+	import { attempt, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Application } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
-	import MemoryMeter from './MemoryMeter.svelte';
 	import { modelActions } from './modelActions';
+	import MemoryMeter from './MemoryMeter.svelte';
 	import ModelStatus from './ModelStatus.svelte';
 	import { openScreen } from './screens.svelte';
 	import { loadModels, store } from './store.svelte';
@@ -23,24 +25,11 @@
 	/** How often memory use and roles are updated */
 	const refreshInterval = Temporal.Duration.from({ seconds: 5 });
 
-	let loading = $state(false),
-		error = $state<string | null>(null);
-
 	const current = $derived(store.setup?.models);
 	const models = $derived(current?.models ?? []);
 	const isAdmin = $derived(!!store.setup?.isAdmin);
 
-	async function load(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			await loadModels();
-		} catch (thrown) {
-			error = errorMessage(thrown);
-		} finally {
-			loading = false;
-		}
-	}
+	const loader = new Loader(loadModels);
 
 	async function saveRole(role: ai.Role, ids: string[]): Promise<void> {
 		const roles = await fetchAPI('PATCH', 'ai/roles', { [role]: ids });
@@ -77,16 +66,16 @@
 		if (Application.android.foregroundActivity) loadModels().catch(() => {});
 	}, refreshInterval.total('milliseconds'));
 	onDestroy(() => clearInterval(interval));
-	void load();
+	void loader.run();
 </script>
 
 <gridLayout>
 	{#if current}
-		<pullToRefresh refreshing={loading} onrefresh={load}>
+		<pullToRefresh refreshing={loader.loading} onrefresh={loader.run}>
 			<scrollView>
 				<stackLayout class="Models">
-					{#if error}
-						<label class="error notice" text={error} textWrap />
+					{#if loader.error}
+						<label class="error notice" text={loader.error} textWrap />
 					{:else if !current.running}
 						<label class="error notice" text={text('ai.not_running')} textWrap />
 					{/if}
@@ -112,7 +101,7 @@
 									icon={ellipsis}
 									label={text('mobile.more')}
 									verticalAlignment="top"
-									ontap={() => showMenu({ header: model.name }, ...modelActions(model, () => void load()))}
+									ontap={() => showMenu({ header: model.name }, ...modelActions(model, () => void loader.run()))}
 								/>
 							{/if}
 						</gridLayout>
@@ -176,13 +165,8 @@
 		{#if isAdmin}
 			<FloatingButton icon={plus} accessibilityLabel={text('ai.add.title')} ontap={() => openScreen({ kind: 'addModel' })} />
 		{/if}
-	{:else if error}
-		<stackLayout class="list-message" verticalAlignment="top">
-			<label class="error" text={error} textWrap />
-			<button class="secondary" text={text('mobile.gate.try_again')} horizontalAlignment="center" marginTop={16} ontap={load} />
-		</stackLayout>
 	{:else}
-		<activityIndicator busy verticalAlignment="top" marginTop={32} />
+		<LoadStatus error={loader.error} onretry={loader.run} />
 	{/if}
 </gridLayout>
 

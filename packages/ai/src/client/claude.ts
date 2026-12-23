@@ -15,6 +15,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import * as ai from '../common.js';
+import { shellQuote } from '../node/shell.js';
 import * as catalog from './catalog.js';
 import { config, updateConfig } from './config.js';
 import * as proxy from './proxy.js';
@@ -95,8 +96,6 @@ const backgroundEnv: Record<typeof config.claude.background, Record<string, stri
 		ANTHROPIC_DEFAULT_HAIKU_MODEL_DESCRIPTION: 'Background tasks use the model of their conversation',
 	},
 };
-
-const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 function joinWords(words: string[], conjunction = 'and'): string {
 	return words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} ${conjunction} ${words.at(-1)}`;

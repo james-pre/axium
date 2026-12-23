@@ -3,15 +3,16 @@
 	import type { Node } from '@axium/ai/memory';
 	import { fetchAPI } from '@axium/client/requests';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import comment from '@axium/mobile/icons/message';
 	import pen from '@axium/mobile/icons/pen';
 	import plus from '@axium/mobile/icons/plus';
 	import trash from '@axium/mobile/icons/trash';
-	import { attempt, confirmAction, errorMessage, showMenu, toast } from '@axium/mobile/ui';
+	import { Loader } from '@axium/mobile/loader.svelte';
+	import { attempt, clearFloatingButton, confirmAction, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
-	import { Utils, type ListView } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
 	import { relativeToDate } from 'utilium/format';
 	import { deleteMemory, loadMemory, memory } from './memory.svelte';
@@ -20,9 +21,7 @@
 
 	const { userId }: { userId: string } = $props();
 
-	let loading = $state(false),
-		starting = $state(false),
-		error = $state<string | null>(null);
+	let starting = $state(false);
 
 	const { list, updates } = $derived(memory);
 	const isEnabled = $derived(store.setup?.preferences.tools.memory ?? true);
@@ -32,17 +31,11 @@
 
 	const entries = $derived<Entry[]>([{ kind: 'intro' }, ...(list?.memories ?? []).map(node => ({ kind: 'memory' as const, node }))]);
 
+	const loader = new Loader(() => loadMemory(userId));
+
 	async function load(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			await loadMemory(userId);
-		} catch (thrown) {
-			error = errorMessage(thrown);
-			if (list) toast(error);
-		} finally {
-			loading = false;
-		}
+		await loader.run();
+		if (loader.error && list) toast(loader.error);
 	}
 
 	async function startUpdate(): Promise<void> {
@@ -98,12 +91,6 @@
 		);
 	}
 
-	function setup(listView: ListView): void {
-		const view = listView.android as android.widget.ListView;
-		view.setClipToPadding(false);
-		view.setPadding(0, 0, 0, Utils.layout.toDevicePixels(96));
-	}
-
 	onDestroy(
 		onMemoryUpdates(status => {
 			const isFinished = !!memory.updates?.running && !status.running;
@@ -117,12 +104,12 @@
 
 <gridLayout>
 	{#if list && updates}
-		<pullToRefresh refreshing={loading} onrefresh={load}>
+		<pullToRefresh refreshing={loader.loading} onrefresh={load}>
 			<listView
 				items={entries}
 				separatorColor="transparent"
 				itemTemplateSelector={(entry: Entry) => entry.kind}
-				onloaded={event => setup(event.object as ListView)}
+				onloaded={clearFloatingButton}
 			>
 				<Template key="intro">
 					{#snippet children()}
@@ -187,13 +174,8 @@
 		{#if list.memories.length < list.limit}
 			<FloatingButton icon={plus} accessibilityLabel={text('ai.memory.add')} ontap={() => openScreen({ kind: 'memory', id: null })} />
 		{/if}
-	{:else if error}
-		<stackLayout class="list-message" verticalAlignment="top">
-			<label class="error" text={error} textWrap />
-			<button class="secondary" text={text('mobile.gate.try_again')} horizontalAlignment="center" marginTop={16} ontap={load} />
-		</stackLayout>
 	{:else}
-		<activityIndicator busy verticalAlignment="top" marginTop={32} />
+		<LoadStatus error={loader.error} onretry={load} />
 	{/if}
 </gridLayout>
 

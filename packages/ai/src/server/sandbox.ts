@@ -10,6 +10,7 @@ import type * as ai from '../common.js';
 import * as disks from '../node/sandbox/disk.js';
 import { buildImage, findImage, ImageInfo, imageKey, removeTree, type Image } from '../node/sandbox/image.js';
 import { guestUser } from '../node/sandbox/guest.js';
+import { shellQuote } from '../node/shell.js';
 import * as vm from '../node/sandbox/vm.js';
 import type * as tools from '../tools.js';
 
@@ -161,11 +162,6 @@ function diskPath(userId: string, conversationId: string, temporary: boolean): s
 	return directory(temporary ? 'temporary' : 'disks', userId, conversationId + '.img');
 }
 
-/** Quotes text for a POSIX shell */
-function quote(text: string): string {
-	return `'${text.replaceAll("'", `'\\''`)}'`;
-}
-
 /** Reads up to the first line break, leaving the rest in the stream; nothing if the stream ends first */
 async function readLine(stream: Readable): Promise<string | undefined> {
 	const line = Promise.withResolvers<string | undefined>();
@@ -287,18 +283,18 @@ export function forConversation(userId: string, conversationId: string, { tempor
 			};
 		},
 		async read(path, signal) {
-			const command = `size=$(stat -c %s -- ${quote(path)}) || exit 1
+			const command = `size=$(stat -c %s -- ${shellQuote(path)}) || exit 1
 if [ "$size" -gt ${maxReadSize} ]; then echo "The file is larger than ${maxReadSize / 1024 / 1024} MiB" >&2; exit 1; fi
-cat -- ${quote(path)}`;
+cat -- ${shellQuote(path)}`;
 			return check(await exec(disk, temporary, command, { signal, maxOutput: maxReadSize }), 'read ' + path);
 		},
 		async write(path, data, signal) {
-			const command = `mkdir -p -- "$(dirname -- ${quote(path)})" && cat > ${quote(path)}`;
+			const command = `mkdir -p -- "$(dirname -- ${shellQuote(path)})" && cat > ${shellQuote(path)}`;
 			check(await exec(disk, temporary, command, { stdin: data, signal }), 'write ' + path);
 		},
 		async list(search, signal) {
-			const pruned = ['-path ./lost+found', ...unlisted.map(name => '-name ' + quote(name))].join(' -o ');
-			const pattern = search ? `-iwholename ${quote('*' + search.replace(/[*?[\]\\]/g, '\\$&') + '*')} ` : '';
+			const pruned = ['-path ./lost+found', ...unlisted.map(name => '-name ' + shellQuote(name))].join(' -o ');
+			const pattern = search ? `-iwholename ${shellQuote('*' + search.replace(/[*?[\]\\]/g, '\\$&') + '*')} ` : '';
 			const command = `find . -xdev \\( ${pruned} \\) -prune -o -type f ${pattern}-printf '%s\\t%T@\\t%P\\0' \
 | sort -z -t "$(printf '\\t')" -k 3 | head -z -n ${maxListed + 1}`;
 			const output = check(await exec(disk, temporary, command, { signal }), 'list files');
@@ -316,8 +312,8 @@ cat -- ${quote(path)}`;
 		async open(path, signal) {
 			const download = Promise.withResolvers<Download | undefined>();
 
-			const command = `[ -f ${quote(path)} ] || exit ${missingExitCode}
-stat -L -c %s -- ${quote(path)} && exec cat -- ${quote(path)}`;
+			const command = `[ -f ${shellQuote(path)} ] || exit ${missingExitCode}
+stat -L -c %s -- ${shellQuote(path)} && exec cat -- ${shellQuote(path)}`;
 
 			const done = withLock(disk, async () => {
 				await prepareDisk(disk, temporary);

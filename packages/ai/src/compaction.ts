@@ -84,7 +84,9 @@ export interface Summary {
 	usage: ai.Usage | null;
 }
 
-const isContextExceeded = (error: unknown) => error instanceof Error && error.name == 'ContextExceededError';
+export function isContextExceeded(error: unknown): boolean {
+	return error instanceof Error && error.name == 'ContextExceededError';
+}
 
 /**
  * Has the model summarize a conversation.

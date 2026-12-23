@@ -19,6 +19,7 @@
 	import type { Message } from '@axium/ai/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
+	import MarkdownBlock from '@axium/mobile/components/MarkdownBlock';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
 	import arrowDown from '@axium/mobile/icons/arrow-down';
 	import arrowRotateRight from '@axium/mobile/icons/arrow-rotate-right';
@@ -30,16 +31,16 @@
 	import server from '@axium/mobile/icons/server';
 	import stop from '@axium/mobile/icons/stop';
 	import volume from '@axium/mobile/icons/volume-high';
+	import { parseMarkdown, type Block } from '@axium/mobile/markdown';
 	import { attempt, copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
 	import { AccessibilityRole, Utils, type ListView } from '@nativescript/core';
 	import { onDestroy, untrack } from 'svelte';
 	import { bytes } from 'utilium/format';
-	import BlockRow from './BlockRow.svelte';
-	import { fileMenu, iconForFile } from './files';
-	import { parseMarkdown } from './markdown';
+	import { fileMenu, iconForFile, openChatLink } from './files';
 	import { messageMenu, toggleSpeech } from './messageMenu';
+	import RemoteImage from './RemoteImage.svelte';
 	import { RowBuilder, type Row } from './rows.svelte';
 	import ToolRow from './ToolRow.svelte';
 	import voice from './voice.svelte';
@@ -162,6 +163,14 @@
 	}
 </script>
 
+{#snippet markdown(block: Block, conversationId: string)}
+	<MarkdownBlock {block} onlink={href => openChatLink(conversationId, href)}>
+		{#snippet image({ href, text })}
+			<RemoteImage {conversationId} source={href} description={text} />
+		{/snippet}
+	</MarkdownBlock>
+{/snippet}
+
 <gridLayout {...rest}>
 	<listView
 		items={rows}
@@ -229,7 +238,7 @@
 			{#snippet children({ item })}
 				{const row = $derived(item as Row)}
 				<gridLayout class="reply" opacity={row.isReplaced ? 0.6 : 1} onlongPress={() => openMenu(row)}>
-					<BlockRow block={row.block!} conversationId={row.message.conversationId} />
+					{@render markdown(row.block!, row.message.conversationId)}
 				</gridLayout>
 			{/snippet}
 		</Template>
@@ -349,7 +358,7 @@
 								<label class="subtle" text={message.compaction.instructions} textWrap marginTop={8} />
 							{/if}
 							{#each parseMarkdown(message.content) as block}
-								<BlockRow {block} conversationId={message.conversationId} />
+								{@render markdown(block, message.conversationId)}
 							{/each}
 						{/if}
 					{:else}

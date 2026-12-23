@@ -6,10 +6,8 @@
 	import { attempt, errorMessage } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
-	import { onDestroy } from 'svelte';
 	import { bytes } from 'utilium/format';
 	import { fileMenu, iconForFile, nameOf } from './files';
-	import { closeOnBack } from './screens.svelte';
 
 	const {
 		conversationId,
@@ -62,8 +60,6 @@
 			.filter(Boolean)
 			.join('   ');
 	}
-
-	onDestroy(closeOnBack(() => onclose()));
 </script>
 
 <Overlay title={text('ai.sandbox.files')} {onclose} {...rest}>

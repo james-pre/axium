@@ -136,8 +136,7 @@
 			"last": "Last updated {when}",
 			"changes": "{added} added, {updated} updated, {deleted} removed",
 			"running": "Updating...",
-			"run": "Update now",
-			"started": "Updating memories in the background"
+			"run": "Update now"
 		},
 		"search_fallback": {
 			"none": "None",
@@ -361,7 +360,6 @@
 			"serving": "In use for this role",
 			"move_up": "Prefer over the previous model",
 			"remove": "Remove",
-			"saved": "Roles saved",
 			"name": {
 				"chat": "Chat",
 				"assistant": "Assistant",

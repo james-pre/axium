@@ -1,23 +1,16 @@
 <script lang="ts">
 	import type { Conversation } from '@axium/ai/common';
-	import { attempt, showMenu } from '@axium/mobile/ui';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
+	import type { Loader } from '@axium/mobile/loader.svelte';
+	import { attempt, clearFloatingButton, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
-	import { Utils, type ListView } from '@nativescript/core';
 	import { conversationActions } from './conversationMenu';
 	import RunningTimers from './RunningTimers.svelte';
 	import { openScreen } from './screens.svelte';
 	import { store } from './store.svelte';
 
-	const {
-		refreshing,
-		error,
-		onrefresh,
-	}: {
-		refreshing: boolean;
-		error: string | null;
-		onrefresh(): void;
-	} = $props();
+	const { loader }: { loader: Loader } = $props();
 
 	let search = $state('');
 
@@ -52,13 +45,6 @@
 		return entries;
 	});
 
-	function setup(list: ListView): void {
-		const view = list.android as android.widget.ListView;
-		// keeps the last conversations clear of the floating button
-		view.setClipToPadding(false);
-		view.setPadding(0, 0, 0, Utils.layout.toDevicePixels(96));
-	}
-
 	function openMenu(conversation: Conversation): void {
 		void attempt(() => showMenu({ header: conversation.title || text('ai.untitled') }, ...conversationActions(conversation)));
 	}
@@ -76,12 +62,12 @@
 			margin="8 16 4 16"
 		/>
 	{/if}
-	<pullToRefresh row="2" {refreshing} {onrefresh}>
+	<pullToRefresh row="2" refreshing={loader.loading} onrefresh={loader.run}>
 		<listView
 			items={entries}
 			separatorColor="transparent"
 			itemTemplateSelector={(entry: Entry) => ('heading' in entry ? 'heading' : 'conversation')}
-			onloaded={event => setup(event.object as ListView)}
+			onloaded={clearFloatingButton}
 		>
 			<Template key="heading">
 				{#snippet children({ item })}
@@ -104,11 +90,7 @@
 	</pullToRefresh>
 
 	{#if !store.ready}
-		{#if error}
-			<label row="2" class="error list-message" text={error} textWrap verticalAlignment="top" />
-		{:else}
-			<activityIndicator row="2" busy verticalAlignment="top" marginTop={32} />
-		{/if}
+		<LoadStatus row="2" error={loader.error} onretry={loader.run} />
 	{:else if !shown.length}
 		<label
 			row="2"

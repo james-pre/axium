@@ -1,5 +1,5 @@
 import type { Message, ToolCall } from '@axium/ai/common';
-import { MarkdownParser, type Block } from './markdown';
+import { MarkdownParser, type Block } from '@axium/mobile/markdown';
 
 export type RowKind = 'sent' | 'reasoning' | 'block' | 'thinking' | 'tool' | 'error' | 'actions' | 'summary';
 

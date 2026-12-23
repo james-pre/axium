@@ -5,8 +5,6 @@
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
 	import { text } from '@james-pre/locales';
-	import { onDestroy } from 'svelte';
-	import { closeOnBack } from './screens.svelte';
 
 	const {
 		chat,
@@ -46,8 +44,6 @@
 		view.grants[info.key] = { ...completeGrant(info, view.grants[info.key]), [field]: value };
 		chat.savePermissions();
 	}
-
-	onDestroy(closeOnBack(() => onclose()));
 </script>
 
 <Overlay title={text('ai.permissions.title')} {onclose} {...rest}>

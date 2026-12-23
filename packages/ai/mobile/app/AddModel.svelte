@@ -10,9 +10,7 @@
 	import { attempt, focusField, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
-	import { onDestroy } from 'svelte';
 	import { bytes } from 'utilium/format';
-	import { closeOnBack } from './screens.svelte';
 	import { loadModels } from './store.svelte';
 
 	const {
@@ -85,8 +83,6 @@
 		const counts = text('ai.mobile.repo_statistics', { downloads: downloads.toLocaleString(), likes: likes.toLocaleString() });
 		return modified ? `${counts}   ${modified.toLocaleString(undefined, { dateStyle: 'medium' })}` : counts;
 	}
-
-	onDestroy(closeOnBack(close));
 </script>
 
 <Overlay title={details?.repo ?? text('ai.add.title')} onclose={close} {...rest}>

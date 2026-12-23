@@ -1,7 +1,7 @@
 import type { User } from '@axium/core';
 import * as io from 'ioium';
 import type * as ai from './common.js';
-import { summarize, summaryText } from './compaction.js';
+import { isContextExceeded, summarize, summaryText } from './compaction.js';
 import * as memory from './memory.js';
 import './tools/sandbox.js';
 import './tools/timers.js';
@@ -473,8 +473,6 @@ export async function compact(init: CompactInit & Pick<TurnInit, 'pending' | 'hi
 			.catch(error => io.error(`AI: could not finish compacting ${store.conversationId}: ${io.errorText(error)}`));
 	}
 }
-
-const isContextExceeded = (error: unknown) => error instanceof Error && error.name == 'ContextExceededError';
 
 /** Anything more than this is probably a bug. */
 const stepUpperBound = 1000;

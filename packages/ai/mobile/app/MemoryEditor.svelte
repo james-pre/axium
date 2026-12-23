@@ -6,9 +6,8 @@
 	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, focusField } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { onDestroy, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { deleteMemory, memory, saveMemory } from './memory.svelte';
-	import { closeOnBack } from './screens.svelte';
 
 	const {
 		userId,
@@ -66,8 +65,6 @@
 		await deleteMemory(userId, id);
 		onclose();
 	}
-
-	onDestroy(closeOnBack(close));
 </script>
 
 <Overlay title={text(existing ? 'ai.memory.edit' : 'ai.memory.title')} onclose={close} {...rest}>

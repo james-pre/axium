@@ -125,6 +125,16 @@
 	});
 </script>
 
+{#snippet contextMeter()}
+	<ContextMeter
+		load={query => chat.context(query)}
+		refresh={contextKey}
+		models={models.models}
+		{admin}
+		oncompact={compactable ? compact : undefined}
+	/>
+{/snippet}
+
 <div class={['conversation', temporary && !view.messages.length && 'empty']}>
 	<div class="header">
 		<BackLink />
@@ -136,13 +146,7 @@
 				{/if}
 			</div>
 			{#if view.messages.length}
-				<ContextMeter
-					load={query => chat.context(query)}
-					refresh={contextKey}
-					models={models.models}
-					{admin}
-					oncompact={compactable ? compact : undefined}
-				/>
+				{@render contextMeter()}
 			{/if}
 			{#if sandbox && view.messages.length}
 				<SandboxFiles conversationId={conversation.id} />
@@ -168,13 +172,7 @@
 				</span>
 			{/if}
 			{#if view.messages.length}
-				<ContextMeter
-					load={query => chat.context(query)}
-					refresh={contextKey}
-					models={models.models}
-					{admin}
-					oncompact={compactable ? compact : undefined}
-				/>
+				{@render contextMeter()}
 			{/if}
 			{#if sandbox}
 				<SandboxFiles conversationId={conversation.id} />

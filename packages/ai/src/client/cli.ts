@@ -9,6 +9,7 @@ import * as format from 'utilium/format';
 import * as ai from '../common.js';
 import * as llama from '../node/llama.js';
 import * as models from '../node/models.js';
+import { shellQuote } from '../node/shell.js';
 import * as claude from './claude.js';
 import { config as deviceConfig, configManager } from './config.js';
 import * as local from './local.js';
@@ -59,8 +60,6 @@ async function environment(model: string = 'coding'): Promise<Record<string, str
 		OPENAI_MODEL: model,
 	};
 }
-
-const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /** The device's models, connecting to its llama-server when it runs */
 async function localModels(): Promise<ai.Model[]> {

@@ -1,5 +1,6 @@
 import { Conversation, Message, Models, Preferences } from '@axium/ai/common';
 import type { AccountInfo } from '@axium/mobile/account';
+import { readJSON, writeJSON } from '@axium/mobile/files';
 import { ApplicationSettings, File, knownFolders, path, type Folder } from '@nativescript/core';
 import * as z from 'zod';
 
@@ -21,10 +22,6 @@ export const Setup = z.object({
 });
 export interface Setup extends z.infer<typeof Setup> {}
 
-function rethrow(error: unknown): never {
-	throw error;
-}
-
 function folder(): Folder {
 	return knownFolders.documents().getFolder('conversations');
 }
@@ -32,9 +29,9 @@ function folder(): Folder {
 const setupPath = path.join(knownFolders.documents().path, 'setup.json');
 
 function read<Schema extends z.ZodType>(filePath: string, schema: Schema): z.infer<Schema> | null {
-	if (!File.exists(filePath)) return null;
 	try {
-		return schema.parse(JSON.parse(File.fromPath(filePath).readTextSync(rethrow)));
+		const saved = readJSON(filePath);
+		return saved ? schema.parse(saved) : null;
 	} catch (error) {
 		console.warn(`Ignoring invalid saved file ${filePath}:`, error);
 		return null;
@@ -43,7 +40,7 @@ function read<Schema extends z.ZodType>(filePath: string, schema: Schema): z.inf
 
 function write(filePath: string, value: unknown): void {
 	try {
-		File.fromPath(filePath).writeTextSync(JSON.stringify(value), rethrow);
+		writeJSON(filePath, value);
 	} catch (error) {
 		console.error(`Could not save ${filePath}:`, error);
 	}

@@ -11,6 +11,7 @@ import * as z from 'zod';
 import * as tools from '../tools.js';
 import { htmlToMarkdown } from './markdown.js';
 import { checkLiteral, publicLookup } from './network.js';
+import { shellQuote } from './shell.js';
 
 /** Bytes read from a page, after decompression */
 const maxBytes = 2 * 1024 * 1024;
@@ -251,6 +252,11 @@ function part(page: Readable, offset: number) {
 	};
 }
 
+const PageInput = z.object({
+	url: z.url({ protocol: /^https?$/ }).describe('An absolute http or https URL'),
+	offset: z.int().nonnegative().optional().describe('Where to continue reading, from `next` in an earlier result'),
+});
+
 tools.add({
 	name: 'fetch_url',
 	description:
@@ -258,10 +264,7 @@ tools.add({
 		'Long pages are returned in parts: when a result has `next`, call again with it as `offset` to read further.',
 	environment: 'web',
 	access: 'read',
-	input: z.object({
-		url: z.url({ protocol: /^https?$/ }).describe('An absolute http or https URL'),
-		offset: z.int().nonnegative().optional().describe('Where to continue reading, from `next` in an earlier result'),
-	}),
+	input: PageInput,
 	async run({ url, offset = 0 }, { signal }) {
 		return part(await read(url, signal), offset);
 	},
@@ -274,10 +277,7 @@ tools.add({
 		'Use fetch_url to read web pages. Long content is returned in parts: when a result has `next`, call again with it as `offset` to read further.',
 	environment: 'web',
 	access: 'read',
-	input: z.object({
-		url: z.url({ protocol: /^https?$/ }).describe('An absolute http or https URL'),
-		offset: z.int().nonnegative().optional().describe('Where to continue reading, from `next` in an earlier result'),
-	}),
+	input: PageInput,
 	async run({ url, offset = 0 }, { signal }) {
 		const content = await readRaw(url, signal);
 		const text = content.text.slice(offset, offset + partSize);
@@ -309,8 +309,6 @@ const missingBrowserExitCode = 127;
 /** What `timeout` exits with when the page took too long */
 const timeoutExitCode = 124;
 
-const quote = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`;
-
 /** Opens a page in headless Chromium in the sandbox, after its scripts run */
 async function browse(url: string, sandbox: tools.Sandbox, signal: AbortSignal): Promise<string> {
 	const command = `set -e
@@ -319,7 +317,7 @@ command -v chromium > /dev/null || exit ${missingBrowserExitCode}
 timeout ${browserTimeout.total('seconds')} chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run \\
 	--disable-background-networking --disable-sync --disable-extensions --mute-audio \\
 	--user-data-dir=${browserFolder}/profile --proxy-server="$https_proxy" \\
-	--virtual-time-budget=${scriptTime.total('milliseconds')} --timeout=${loadTime.total('milliseconds')} --dump-dom ${quote(url)} > ${browserFolder}/page.html`;
+	--virtual-time-budget=${scriptTime.total('milliseconds')} --timeout=${loadTime.total('milliseconds')} --dump-dom ${shellQuote(url)} > ${browserFolder}/page.html`;
 
 	const result = await sandbox.run(command, { timeout: browserTimeout.add({ seconds: 15 }), signal });
 	if (result.exitCode == missingBrowserExitCode) {
@@ -343,10 +341,7 @@ tools.add({
 		'Long pages are returned in parts: when a result has `next`, call again with it as `offset` to read further.',
 	environment: 'sandbox',
 	access: 'read',
-	input: z.object({
-		url: z.url({ protocol: /^https?$/ }).describe('An absolute http or https URL'),
-		offset: z.int().nonnegative().optional().describe('Where to continue reading, from `next` in an earlier result'),
-	}),
+	input: PageInput,
 	async run({ url, offset = 0 }, { sandbox, signal, userId }) {
 		if (!sandbox) throw new Error('The sandbox is not available');
 		if (sandbox.network == 'none' || sandbox.network == 'packages') {

@@ -32,8 +32,8 @@ async function record(options: RecordOptions = {}): Promise<Recording<ArrayBuffe
 	const isListening = speechDetector(options);
 	let isDetecting = !!(options.onpause || options.onsilence || options.onlevel);
 
-	const recorder = new app.axium.ai.Recorder(
-		new app.axium.ai.Recorder.Listener({
+	const recorder = new app.axium.audio.Recorder(
+		new app.axium.audio.Recorder.Listener({
 			onLevel: level => isDetecting && (isDetecting = isListening(level)),
 			onStopped: wav => stopped.resolve(ArrayBuffer.from(wav)),
 		})

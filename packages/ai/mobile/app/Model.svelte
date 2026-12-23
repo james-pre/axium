@@ -11,11 +11,9 @@
 	import { attempt, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
-	import { onDestroy } from 'svelte';
 	import { bytes } from 'utilium/format';
 	import { modelActions } from './modelActions';
 	import ModelStatus from './ModelStatus.svelte';
-	import { closeOnBack } from './screens.svelte';
 	import { loadModels, store } from './store.svelte';
 
 	const { id, onclose, ...rest }: { id: string; onclose(): void; [key: string]: unknown } = $props();
@@ -83,8 +81,6 @@
 			...(model.memory?.current ? [[text('ai.detail.memory_current'), memoryText(model.memory.current)]] : []),
 		];
 	});
-
-	onDestroy(closeOnBack(() => onclose()));
 </script>
 
 <Overlay title={model?.name ?? ''} {onclose} {...rest}>

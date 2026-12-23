@@ -3,6 +3,7 @@
 	import * as ai from '@axium/ai/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import chartPie from '@axium/mobile/icons/chart-pie';
@@ -23,7 +24,6 @@
 	import Messages from './Messages.svelte';
 	import PermissionsPanel from './PermissionsPanel.svelte';
 	import { saveConversation, savedConversation } from './saved';
-	import { closeOnBack } from './screens.svelte';
 	import { createConversation, findConversation, store } from './store.svelte';
 	import TextPanel from './TextPanel.svelte';
 	import voice from './voice.svelte';
@@ -176,7 +176,6 @@
 		);
 	}
 
-	onDestroy(closeOnBack(close));
 	onDestroy(() => {
 		stopWatching?.();
 		if (hasSandbox) chat?.end();
@@ -246,19 +245,8 @@
 					onedit={message => (editing = message)}
 					bind:this={messages}
 				/>
-			{:else if loadError}
-				<stackLayout row="0" class="list-message" verticalAlignment="top">
-					<label class="error" text={loadError} textWrap />
-					<button
-						class="secondary"
-						text={text('mobile.gate.try_again')}
-						horizontalAlignment="center"
-						marginTop={16}
-						ontap={() => load(chat!)}
-					/>
-				</stackLayout>
 			{:else if !isLoaded}
-				<activityIndicator row="0" busy verticalAlignment="top" marginTop={32} />
+				<LoadStatus row="0" error={loadError} onretry={() => load(chat!)} />
 			{:else}
 				<stackLayout row="0" class="empty" verticalAlignment="middle">
 					<label class="title" text={text(isTemporary ? 'ai.temporary.title' : 'ai.empty')} textWrap />
