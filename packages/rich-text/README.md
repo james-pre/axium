@@ -63,3 +63,4 @@ const actions = [
 
 - `toHTML(content, { preset, nodes })`
 - `toText(content, nodes)`, or `toPlainText` from `@axium/rich-text` on the server
+- `toEmailHTML(content, { nodes })` and `toEmailText(content, { nodes })` from `@axium/rich-text` for emails, on the server or in clients
