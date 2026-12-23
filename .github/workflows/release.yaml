@@ -71,6 +71,9 @@ jobs:
             - name: Install dependencies
               run: npm ci
 
+            - name: Generate locale types
+              run: npm run build:locales
+
             - name: Build (TypeScript)
               run: npx tsc -b
 
@@ -116,11 +119,11 @@ jobs:
             - name: Install pnpm
               run: npm install -g pnpm
 
-            - name: Build (TypeScript)
-              run: npx tsc -b
-
             - name: Generate locale types
               run: npm run build:locales
+
+            - name: Build (TypeScript)
+              run: npx tsc -b
 
             - name: Decode signing key
               run: echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"

@@ -38,11 +38,11 @@ jobs:
             - name: Linting
               run: npm run lint
 
-            - name: Build (TypeScript)
-              run: npx tsc -b
-
             - name: Generate locale types
               run: npm run build:locales
+
+            - name: Build (TypeScript)
+              run: npx tsc -b
 
             - name: Check mobile apps (TypeScript)
               run: for app in packages/mobile packages/*/mobile; do npx tsc -p $app || failed=1; done; exit ${failed:-0}
