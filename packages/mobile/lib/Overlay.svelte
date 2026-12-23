@@ -1,6 +1,6 @@
 <!--
 	@component
-	Covers the page with content under a bar that has a back button.
+	Covers the page with content under a bar that has a back button, above the keyboard and system navigation bar.
 -->
 
 <script lang="ts">
@@ -35,7 +35,7 @@
 	}
 </script>
 
-<gridLayout rows="auto, *" class="Overlay" onloaded={captureTouches} {...rest}>
+<gridLayout rows="auto, *" class="Overlay" androidOverflowEdge="none" onloaded={captureTouches} {...rest}>
 	<gridLayout row="0" columns="auto, *, auto" class="bar">
 		<IconButton col="0" {icon} label={text('mobile.back')} ontap={onclose} />
 		<label col="1" class="name" text={title} verticalAlignment="middle" />

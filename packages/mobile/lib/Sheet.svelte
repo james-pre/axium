@@ -12,6 +12,25 @@
 		keyboard?: boolean;
 	} = $props();
 
+	/** Lets the sheet reach the bottom of the screen, where it pads itself for the system navigation bar, while keeping it above the keyboard. */
+	function extendBehindNavigation(view: View, window: android.view.Window): void {
+		window.setDecorFitsSystemWindows(false);
+		window.addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+		const attributes = window.getAttributes();
+		attributes.setFitInsetsTypes(android.view.WindowInsets.Type.ime());
+		window.setAttributes(attributes);
+
+		const sheet = view.android as android.view.View;
+		let parent = sheet.getParent();
+		while (parent instanceof android.view.View) {
+			parent.setFitsSystemWindows(false);
+			parent = parent.getParent();
+		}
+
+		// Makes room for the padding in the window
+		view.once('layoutChanged', () => sheet.post(new java.lang.Runnable({ run: () => sheet.requestLayout() })));
+	}
+
 	/** Turns the modal's dialog window into a full-width sheet at the bottom of the screen that slides away when closed. */
 	function setup(event: EventData): void {
 		const view = event.object as View;
@@ -21,6 +40,7 @@
 			window.setGravity(android.view.Gravity.BOTTOM);
 			window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
 			window.getDecorView().setPadding(0, 0, 0, 0);
+			if (android.os.Build.VERSION.SDK_INT >= 30) extendBehindNavigation(view, window);
 			window.setWindowAnimations(android.R.style.Animation_InputMethod);
 			if (keyboard) {
 				const { SOFT_INPUT_ADJUST_RESIZE, SOFT_INPUT_STATE_ALWAYS_VISIBLE } = android.view.WindowManager.LayoutParams;
@@ -37,7 +57,7 @@
 	}
 </script>
 
-<stackLayout class="Sheet" onloaded={setup}>
+<stackLayout class="Sheet" androidOverflowEdge="none" onloaded={setup}>
 	<stackLayout class="handle" horizontalAlignment="center" />
 	{@render children()}
 </stackLayout>
