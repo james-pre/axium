@@ -9,11 +9,15 @@
 	const dialogId = 'ai-timers';
 
 	let dialog = $state<HTMLDialogElement>();
-	let now = $state(Date.now());
+
+	/** How often the time left is updated */
+	const tick = Temporal.Duration.from({ seconds: 1 });
+
+	let now = $state.raw(Temporal.Now.instant());
 
 	$effect(() => {
 		if (!running.size) return;
-		const interval = setInterval(() => (now = Date.now()), 1000);
+		const interval = setInterval(() => (now = Temporal.Now.instant()), tick.total('milliseconds'));
 		return () => clearInterval(interval);
 	});
 

@@ -132,8 +132,8 @@ function useAudioContext(): AudioContext {
 	return audioContext;
 }
 
-/** The pause between parts, in seconds */
-const partPause = 0.25;
+/** The pause between parts */
+const partPause = Temporal.Duration.from({ milliseconds: 250 });
 
 /** When the scheduled audio ends, in the audio context's time */
 let scheduledUntil = 0;
@@ -155,7 +155,7 @@ async function synthesize(text: string, signal: AbortSignal): Promise<Clip> {
 	return {
 		async play() {
 			const start = Math.max(context.currentTime, scheduledUntil);
-			scheduledUntil = start + audio.duration + partPause;
+			scheduledUntil = start + audio.duration + partPause.total('seconds');
 			const { promise, resolve } = Promise.withResolvers<void>();
 			source.addEventListener('ended', () => resolve(), { once: true });
 			source.start(start);

@@ -24,8 +24,8 @@ let state: State = { status: 'off' };
 /** The image VMs start from, which stays in use while another is built */
 let activeImage: Image | undefined;
 
-/** How long a temporary conversation's sandbox is kept after it was last used, in milliseconds */
-const temporaryLifetime = 24 * 3600_000;
+/** How long a temporary conversation's sandbox is kept after it was last used */
+const temporaryLifetime = Temporal.Duration.from({ hours: 24 });
 
 /** The most bytes of a command's stdout and stderr kept for the model */
 const maxCommandOutput = 256 * 1024;
@@ -206,6 +206,7 @@ interface ExecOptions extends Pick<vm.Options, 'stdin' | 'signal'>, Partial<Pick
 function vmOptions(disk: string, command: string, options: ExecOptions): vm.Options {
 	if (!activeImage) throw new Error('The sandbox is not available');
 	const config = getConfig('@axium/ai').sandbox;
+	const timeout = Temporal.Duration.from(options.timeout ?? config.timeout);
 	return {
 		root: { disk: activeImage.disk },
 		work: disk,
@@ -215,10 +216,7 @@ function vmOptions(disk: string, command: string, options: ExecOptions): vm.Opti
 		env: activeImage.env,
 		network: options.network ?? 'none',
 		stdin: options.stdin,
-		timeout: Math.min(
-			Temporal.Duration.from(options.timeout ?? config.timeout).total('milliseconds'),
-			config.timeout.total('milliseconds')
-		),
+		timeout: Temporal.Duration.compare(timeout, config.timeout) < 0 ? timeout : config.timeout,
 		signal: options.signal,
 	};
 }
@@ -494,8 +492,9 @@ async function sweep(): Promise<void> {
 	for (const userId of existsSync(temporary) ? await readdir(temporary) : []) {
 		for (const name of await readdir(join(temporary, userId))) {
 			const path = join(temporary, userId, name);
-			const { mtimeMs } = await stat(path);
-			if (Date.now() - mtimeMs > temporaryLifetime && !locks.has(path)) await rm(path, { force: true });
+			const { mtime } = await stat(path);
+			const expires = mtime.toTemporalInstant().add(temporaryLifetime);
+			if (Temporal.Instant.compare(Temporal.Now.instant(), expires) > 0 && !locks.has(path)) await rm(path, { force: true });
 		}
 	}
 

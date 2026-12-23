@@ -42,8 +42,8 @@ const maxTranscript = 40_000;
 /** Characters of a single message an update reads at most */
 const maxMessage = 4000;
 
-/** How far back the first update looks, in milliseconds */
-const firstLookback = 7 * 86_400_000;
+/** How far back the first update looks */
+const firstLookback = Temporal.Duration.from({ hours: 7 * 24 });
 
 function instructions(today: string, limit: number, maxLength: number): string {
 	return [
@@ -97,7 +97,7 @@ async function update(userId: string, signal: AbortSignal): Promise<void> {
 	const user = await getUser(userId);
 
 	const previous = await database.selectFrom('ai_memory_updates').select('ran').where('userId', '=', userId).executeTakeFirst();
-	const since = previous?.ran ?? new Date(started.getTime() - firstLookback);
+	const since = previous?.ran ?? new Date(started.getTime() - firstLookback.total('milliseconds'));
 
 	const messages = await database
 		.selectFrom('ai_messages')

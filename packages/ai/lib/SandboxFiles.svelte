@@ -17,8 +17,8 @@
 		latest = 0,
 		searchTimeout: ReturnType<typeof setTimeout> | undefined;
 
-	/** Milliseconds after typing stops before searching */
-	const searchDelay = 250;
+	/** How long after typing stops to search */
+	const searchDelay = Temporal.Duration.from({ milliseconds: 250 });
 
 	async function load() {
 		const request = ++latest;
@@ -36,7 +36,7 @@
 
 	function searchLater() {
 		clearTimeout(searchTimeout);
-		searchTimeout = setTimeout(load, searchDelay);
+		searchTimeout = setTimeout(load, searchDelay.total('milliseconds'));
 	}
 
 	$effect(() => () => clearTimeout(searchTimeout));

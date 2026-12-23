@@ -18,11 +18,11 @@ const maxAudioSize = 32 * 1024 * 1024;
 /** Makes speech reproducible, including the generated default voice */
 const seed = 1;
 
-/** How long the end of each clip fades out, in seconds */
-const fadeLength = 0.04;
+/** How long the end of each clip fades out */
+const fadeLength = Temporal.Duration.from({ milliseconds: 40 });
 
-/** Silence added after the speaker reference so speech doesn't continue a sound the clip cuts off, in seconds */
-const referencePadding = 0.5;
+/** Silence added after the speaker reference so speech doesn't continue a sound the clip cuts off */
+const referencePadding = Temporal.Duration.from({ milliseconds: 500 });
 
 async function requireVoiceEnabled(request: Request): Promise<void> {
 	await requireSession(request);
@@ -138,7 +138,7 @@ function fadeOut(wav: Uint8Array): void {
 	if (!pcm) return;
 
 	const { view, start, frames, frameSize, channels, rate } = pcm;
-	const fadeFrames = Math.min(frames, Math.round(rate * fadeLength));
+	const fadeFrames = Math.min(frames, Math.round(rate * fadeLength.total('seconds')));
 	for (let frame = frames - fadeFrames; frame < frames; frame++) {
 		const gain = (frames - frame) / fadeFrames;
 		for (let channel = 0; channel < channels; channel++) {
@@ -148,16 +148,13 @@ function fadeOut(wav: Uint8Array): void {
 	}
 }
 
-/**
- * Adds silence to the end of 16-bit PCM WAV audio. Other formats are returned unchanged.
- * @param length in seconds
- */
-function withSilence(wav: Uint8Array, length: number): Uint8Array {
+/** Adds silence to the end of 16-bit PCM WAV audio. Other formats are returned unchanged. */
+function withSilence(wav: Uint8Array, length: Temporal.Duration): Uint8Array {
 	const pcm = findPCM(wav);
 	if (!pcm) return wav;
 
 	const { header, start, frames, frameSize, rate } = pcm;
-	const data = frames * frameSize + Math.round(rate * length) * frameSize;
+	const data = frames * frameSize + Math.round(rate * length.total('seconds')) * frameSize;
 	const result = new Uint8Array(start + data);
 	result.set(wav.subarray(0, start + frames * frameSize));
 	const view = new DataView(result.buffer);

@@ -475,6 +475,9 @@ export async function temporaryContext(
 	});
 }
 
+/** How long writing a title may take */
+const titleTimeout = Temporal.Duration.from({ seconds: 30 });
+
 const titlePrompt = 'Write a title of 2 to 6 words for the conversation below. Reply with only the title.';
 
 /** Titles a conversation from its first exchange, unless it already has a title from a model or the user */
@@ -496,7 +499,7 @@ async function nameConversation(conversation: ConversationRow, model: string, re
 			model,
 			reasoning: 'none',
 			maxTokens: 24,
-			signal: AbortSignal.timeout(30_000),
+			signal: AbortSignal.timeout(titleTimeout.total('milliseconds')),
 			messages: [
 				{ role: 'system', content: titlePrompt },
 				{ role: 'user', content: `User: ${first.content.slice(0, 2000)}\n\nAssistant: ${reply.slice(0, 2000)}` },

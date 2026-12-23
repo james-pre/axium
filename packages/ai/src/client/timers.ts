@@ -83,10 +83,7 @@ export function sortTimers(timers: Iterable<ai.Timer>): ai.Timer[] {
 	return Array.from(timers).sort((first, second) => first.ends.getTime() - second.ends.getTime());
 }
 
-/**
- * How long a timer has left
- * @param now In milliseconds since the epoch
- */
-export function timeLeft(timer: ai.Timer, now: number): string {
-	return format.duration(Math.max(Math.ceil((timer.ends.getTime() - now) / 1000), 0));
+/** How long a timer has left */
+export function timeLeft(timer: ai.Timer, now: Temporal.Instant): string {
+	return format.duration(Math.max(Math.ceil(now.until(timer.ends.toTemporalInstant()).total('seconds')), 0));
 }

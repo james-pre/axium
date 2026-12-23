@@ -28,8 +28,7 @@ export interface Options {
 	env: string[];
 	network: ai.SandboxNetwork;
 	stdin?: Uint8Array | ReadableStream<Uint8Array>;
-	/** In milliseconds */
-	timeout: number;
+	timeout: Temporal.Duration;
 	signal?: AbortSignal;
 }
 
@@ -164,7 +163,7 @@ export async function start(options: Options): Promise<Running> {
 	const timer = setTimeout(() => {
 		timedOut = true;
 		child.kill('SIGKILL');
-	}, options.timeout);
+	}, options.timeout.total('milliseconds'));
 	const abort = () => child.kill('SIGKILL');
 	options.signal?.addEventListener('abort', abort, { once: true });
 	if (options.signal?.aborted) abort();

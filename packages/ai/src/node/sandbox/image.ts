@@ -272,9 +272,12 @@ const maxBuildOutput = 64 * 1024;
 /** The space the root filesystem may use, in bytes; the image is sparse, so unused space takes none */
 const rootSize = 32 * 1024 ** 3;
 
+/** How long a build step may take */
+const buildTimeout = Temporal.Duration.from({ minutes: 30 });
+
 /** Runs a build step as root in a VM, throwing with the end of its output when it fails */
 async function buildStep(name: string, options: Omit<vm.Options, 'asRoot' | 'timeout'>): Promise<void> {
-	const result = await vm.run({ ...options, asRoot: true, timeout: 30 * 60_000, maxOutput: maxBuildOutput });
+	const result = await vm.run({ ...options, asRoot: true, timeout: buildTimeout, maxOutput: maxBuildOutput });
 	if (result.exitCode === 0) return;
 	const output = (result.stdout.toString() + '\n' + result.stderr.toString()).trim().split('\n').slice(-20).join('\n');
 	throw new Error(`The ${name} ${result.timedOut ? 'timed out' : `failed with exit code ${result.exitCode}`}:\n${output}`);
@@ -341,7 +344,7 @@ export async function buildImage(options: BuildOptions): Promise<Image> {
 		const info: ImageInfo = { reference: options.reference, setup: options.setup, env, built: Temporal.Now.instant() };
 		await writeFile(join(partial, 'image.json'), JSON.stringify(info, null, '\t'));
 		await rm(configPath);
-		if (existsSync(path)) await rename(path, `${path}.replaced-${Date.now()}`);
+		if (existsSync(path)) await rename(path, `${path}.replaced-${Temporal.Now.instant().epochMilliseconds}`);
 		await rename(partial, path);
 		return { disk: join(path, 'root.img'), env };
 	} catch (error) {

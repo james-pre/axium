@@ -85,6 +85,30 @@ export function useSettings(source: () => Settings): void {
 	settings = source;
 }
 
+/** How long llama-server may take to exit before it is killed */
+const exitTimeout = Temporal.Duration.from({ seconds: 15 });
+
+/** How often to check whether a stopping llama-server has exited */
+const exitCheckInterval = Temporal.Duration.from({ milliseconds: 250 });
+
+/** The longest wait before restarting llama-server */
+const maxRestartDelay = Temporal.Duration.from({ minutes: 1 });
+
+/** How long llama-server has to run for earlier failures to no longer count */
+const stableTime = Temporal.Duration.from({ minutes: 1 });
+
+/** How long to wait before connecting to llama-server again */
+const reconnectDelay = Temporal.Duration.from({ seconds: 1 });
+
+const healthCheckInterval = Temporal.Duration.from({ milliseconds: 500 });
+const healthCheckTimeout = Temporal.Duration.from({ seconds: 2 });
+
+/** How long an llama-server that was already running may take to become healthy */
+const adoptTimeout = Temporal.Duration.from({ seconds: 10 });
+
+/** How long llama-server may take to list its models */
+const listTimeout = Temporal.Duration.from({ seconds: 10 });
+
 let child: ChildProcess | undefined;
 let state: State | undefined;
 let failures = 0;
@@ -196,9 +220,10 @@ async function terminate(pid: number): Promise<void> {
 		return;
 	}
 
-	for (let waited = 0; waited < 15_000; waited += 250) {
+	const deadline = Temporal.Now.instant().add(exitTimeout);
+	while (Temporal.Instant.compare(Temporal.Now.instant(), deadline) < 0) {
 		if (!isAlive(pid)) return;
-		await sleep(250);
+		await sleep(exitCheckInterval.total('milliseconds'));
 	}
 
 	try {
@@ -210,19 +235,19 @@ async function terminate(pid: number): Promise<void> {
 
 function scheduleRestart(): void {
 	if (stopping || restartTimer) return;
-	const delay = Math.min(60_000, 1000 * 2 ** failures++);
-	io.warn(`AI: restarting llama-server in ${delay / 1000}s`);
+	const delay = Temporal.Duration.from({ seconds: Math.min(maxRestartDelay.total('seconds'), 2 ** failures++) });
+	io.warn(`AI: restarting llama-server in ${delay.total('seconds')}s`);
 	restartTimer = setTimeout(() => {
 		restartTimer = undefined;
 		void start();
-	}, delay);
+	}, delay.total('milliseconds'));
 }
 
 function launch(command: string, args: string[], env: Record<string, string>, fingerprint: string): void {
 	const key = randomBytes(24).toBase64({ alphabet: 'base64url', omitPadding: true });
 	const log = openSync(join(directory(), 'llama-server.log'), 'w');
 
-	const started = Date.now();
+	const started = Temporal.Now.instant();
 	const server = spawn(command, args, {
 		env: { ...process.env, ...env, LLAMA_API_KEY: key },
 		stdio: ['ignore', log, log],
@@ -240,7 +265,7 @@ function launch(command: string, args: string[], env: Record<string, string>, fi
 	server.on('exit', (code, signal) => {
 		if (child == server) child = undefined;
 		if (stopping) return;
-		if (Date.now() - started > 60_000) failures = 0;
+		if (Temporal.Duration.compare(started.until(Temporal.Now.instant()), stableTime) > 0) failures = 0;
 		io.warn(`AI: llama-server exited (${signal ?? code})`);
 		scheduleRestart();
 	});
@@ -285,7 +310,7 @@ export async function attach(): Promise<boolean> {
 
 	state = previous;
 	try {
-		await waitUntilHealthy(10_000);
+		await waitUntilHealthy(adoptTimeout);
 	} catch {
 		state = undefined;
 		return false;
@@ -341,25 +366,25 @@ async function watch(): Promise<void> {
 				scheduleRestart();
 				break;
 			}
-			await sleep(1000);
+			await sleep(reconnectDelay.total('milliseconds'));
 		}
 	} finally {
 		watching = false;
 	}
 }
 
-/** @param timeout In milliseconds */
-async function waitUntilHealthy(timeout = Infinity): Promise<void> {
-	const deadline = Date.now() + timeout;
+async function waitUntilHealthy(timeout?: Temporal.Duration): Promise<void> {
+	const deadline = timeout && Temporal.Now.instant().add(timeout);
 	for (;;) {
 		if (stopping || !state) throw new Error('Stopped');
-		if (Date.now() > deadline) throw new Error('llama-server did not become healthy in time');
-		const healthy = await fetch(new URL('health', baseURL()), { signal: AbortSignal.timeout(2000) })
+		if (deadline && Temporal.Instant.compare(Temporal.Now.instant(), deadline) > 0)
+			throw new Error('llama-server did not become healthy in time');
+		const healthy = await fetch(new URL('health', baseURL()), { signal: AbortSignal.timeout(healthCheckTimeout.total('milliseconds')) })
 			.then(response => response.ok)
 			.catch(() => false);
 		if (healthy) return;
 		if (!child && !isAlive(state.pid)) throw new Error('llama-server is not running');
-		await sleep(500);
+		await sleep(healthCheckInterval.total('milliseconds'));
 	}
 }
 
@@ -420,7 +445,9 @@ async function post(path: string, body: object): Promise<void> {
 }
 
 export async function listModels(reload = false): Promise<RouterModel[]> {
-	const response = await request('models' + (reload ? '?reload=1' : ''), { signal: AbortSignal.timeout(10_000) });
+	const response = await request('models' + (reload ? '?reload=1' : ''), {
+		signal: AbortSignal.timeout(listTimeout.total('milliseconds')),
+	});
 	const { data } = (await response.json()) as { data: RouterModel[] };
 	return data;
 }

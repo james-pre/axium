@@ -2,11 +2,14 @@ import type * as ai from './common.js';
 
 const hubURL = 'https://huggingface.co/';
 
+/** How long Hugging Face may take to respond */
+const timeout = Temporal.Duration.from({ seconds: 15 });
+
 /** @param token A Hugging Face access token, for gated or private repositories */
 async function hubFetch<T>(path: string, token?: string): Promise<T> {
 	const response = await fetch(new URL(path, hubURL), {
 		headers: token ? { Authorization: 'Bearer ' + token } : {},
-		signal: AbortSignal.timeout(15_000),
+		signal: AbortSignal.timeout(timeout.total('milliseconds')),
 	});
 	if (!response.ok) throw new Error(`Hugging Face: ${response.status} ${response.statusText}`);
 	return (await response.json()) as T;

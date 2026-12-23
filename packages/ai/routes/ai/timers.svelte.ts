@@ -12,8 +12,11 @@ const timers = new Timers({ running, finished, onfinish: ring, ondismiss: stopRi
 
 export default timers;
 
-/** How long the alarm sounds before stopping on its own, in milliseconds */
-const ringDuration = 30_000;
+/** How long the alarm sounds before stopping on its own */
+const ringDuration = Temporal.Duration.from({ seconds: 30 });
+
+/** How often the alarm beeps */
+const beepInterval = Temporal.Duration.from({ seconds: 2 });
 
 let audio: AudioContext | undefined;
 let ringing: ReturnType<typeof setInterval> | undefined;
@@ -38,12 +41,12 @@ function beep(): void {
 function ring(): void {
 	if (ringing) return;
 
-	const started = Date.now();
+	const end = Temporal.Now.instant().add(ringDuration);
 	beep();
 	ringing = setInterval(() => {
-		if (Date.now() - started > ringDuration) stopRinging();
+		if (Temporal.Instant.compare(Temporal.Now.instant(), end) > 0) stopRinging();
 		else beep();
-	}, 2000);
+	}, beepInterval.total('milliseconds'));
 }
 
 function stopRinging(): void {

@@ -22,8 +22,11 @@
 		current = await fetchAPI('GET', 'ai/models').catch(() => current);
 	}
 
+	/** How often the models are updated */
+	const refreshInterval = Temporal.Duration.from({ seconds: 5 });
+
 	$effect(() => {
-		const interval = setInterval(refresh, 5000);
+		const interval = setInterval(refresh, refreshInterval.total('milliseconds'));
 		return () => clearInterval(interval);
 	});
 </script>

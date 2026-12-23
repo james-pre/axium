@@ -291,12 +291,15 @@ export async function stop(): Promise<void> {
 	await closed;
 }
 
+/** How long the proxy may take to report its status */
+const statusTimeout = Temporal.Duration.from({ seconds: 2 });
+
 /** Whether a proxy answers on the configured port with this device's key */
 export async function isRunning(): Promise<boolean> {
 	try {
 		const response = await fetch(`http://127.0.0.1:${config.proxy.port}/axium/status`, {
 			headers: { [keyHeader]: key() },
-			signal: AbortSignal.timeout(2000),
+			signal: AbortSignal.timeout(statusTimeout.total('milliseconds')),
 		});
 		return response.ok;
 	} catch {

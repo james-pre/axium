@@ -44,6 +44,9 @@ const downloads = new Map<string, ai.DownloadProgress>();
 /** The request limits of loaded models, by router name */
 const requestLimits = new Map<string, number>();
 
+/** How long llama-server may take to give a model's request limit */
+const requestLimitTimeout = Temporal.Duration.from({ seconds: 5 });
+
 /** Asks llama-server for the request limit of each model that loaded since the last listing */
 async function learnRequestLimits(): Promise<void> {
 	for (const name of requestLimits.keys()) {
@@ -55,7 +58,7 @@ async function learnRequestLimits(): Promise<void> {
 		loaded.map(async model => {
 			try {
 				const response = await llama.request(`props?model=${encodeURIComponent(model.id)}&autoload=false`, {
-					signal: AbortSignal.timeout(5000),
+					signal: AbortSignal.timeout(requestLimitTimeout.total('milliseconds')),
 				});
 				const props = await response.json();
 				const limit = props.default_generation_settings?.n_ctx;
@@ -233,6 +236,9 @@ export function getCapacity(): ai.MemoryUse {
 
 const learning = new Set<string>();
 
+/** How long llama-server may take to report what a model supports */
+const capabilitiesTimeout = Temporal.Duration.from({ seconds: 10 });
+
 /** Records what a model supports, unless already known. The model must be loaded for llama-server to report anything. */
 export async function learnCapabilities(id: string): Promise<void> {
 	if (learning.has(id) || !registry) return;
@@ -242,7 +248,7 @@ export async function learnCapabilities(id: string): Promise<void> {
 		const record = await registry.record(id);
 		if (!record || record.learned) return;
 
-		const signal = AbortSignal.timeout(10_000);
+		const signal = AbortSignal.timeout(capabilitiesTimeout.total('milliseconds'));
 		const caps = await llama.getTemplateCaps(id, signal);
 		const reasoningLevels = caps?.reasoning_effort_levels;
 		if (!caps || !reasoningLevels) return;
@@ -272,13 +278,18 @@ async function reportChanges(name?: string): Promise<void> {
 	}
 }
 
-const lastProgress = new Map<string, number>();
+/** The least time between progress updates of a model */
+const progressInterval = Temporal.Duration.from({ milliseconds: 500 });
+
+/** When the next progress update of each model may be reported */
+const nextProgress = new Map<string, Temporal.Instant>();
 
 /** Whether a progress update for `name` arrived too soon after the last one to be worth reporting */
 function throttled(name: string): boolean {
-	const now = Date.now();
-	if (now - (lastProgress.get(name) ?? 0) < 500) return true;
-	lastProgress.set(name, now);
+	const now = Temporal.Now.instant();
+	const next = nextProgress.get(name);
+	if (next && Temporal.Instant.compare(now, next) < 0) return true;
+	nextProgress.set(name, now.add(progressInterval));
 	return false;
 }
 
@@ -298,12 +309,12 @@ export function track({ model: name, event, data }: llama.RouterEvent): boolean 
 		case 'download_finished':
 		case 'download_failed':
 			downloads.delete(name);
-			lastProgress.delete(name);
+			nextProgress.delete(name);
 			return true;
 		case 'model_status':
 		case 'status_change':
 			if (data?.status == 'loading') return !(data.progress && throttled(name));
-			lastProgress.delete(name);
+			nextProgress.delete(name);
 			return true;
 		default:
 			return true;

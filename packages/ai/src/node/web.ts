@@ -109,6 +109,9 @@ interface Page {
 	body: string;
 }
 
+/** How long a site may send nothing */
+const fetchTimeout = Temporal.Duration.from({ seconds: 15 });
+
 async function fetchPublic(url: URL, signal: AbortSignal, redirects: number = 5, cookies: Cookies = new Map()): Promise<Page> {
 	if (url.protocol != 'http:' && url.protocol != 'https:') throw new Error('Only http and https URLs can be fetched');
 
@@ -119,7 +122,11 @@ async function fetchPublic(url: URL, signal: AbortSignal, redirects: number = 5,
 	if (cookie) headers.Cookie = cookie;
 
 	const { promise, resolve, reject } = Promise.withResolvers<http.IncomingMessage>();
-	const request = (url.protocol == 'https:' ? https : http).get(url, { lookup: publicLookup, signal, timeout: 15_000, headers }, resolve);
+	const request = (url.protocol == 'https:' ? https : http).get(
+		url,
+		{ lookup: publicLookup, signal, timeout: fetchTimeout.total('milliseconds'), headers },
+		resolve
+	);
 	request.on('error', reject);
 	request.on('timeout', () => request.destroy(new Error('Timed out')));
 
@@ -174,21 +181,21 @@ interface Readable {
 }
 
 /** Recently fetched content by how it was read and the requested URL, so reading further into it doesn't fetch it again */
-const recent = new Map<string, { expires: number; readable: Readable }>();
+const recent = new Map<string, { expires: Temporal.Instant; readable: Readable }>();
 
-/** Milliseconds content is kept */
-const keepTime = 15 * 60_000;
+/** How long content is kept */
+const keepTime = Temporal.Duration.from({ minutes: 15 });
 const keepCount = 32;
 
 async function remembered(key: string, load: () => Promise<Readable>): Promise<Readable> {
-	const now = Date.now();
-	for (const [existing, entry] of recent) if (entry.expires < now) recent.delete(existing);
+	const now = Temporal.Now.instant();
+	for (const [existing, entry] of recent) if (Temporal.Instant.compare(entry.expires, now) < 0) recent.delete(existing);
 
 	const cached = recent.get(key);
 	if (cached) return cached.readable;
 
 	const readable = await load();
-	recent.set(key, { expires: now + keepTime, readable });
+	recent.set(key, { expires: now.add(keepTime), readable });
 	if (recent.size > keepCount) recent.delete(recent.keys().next().value!);
 	return readable;
 }
@@ -287,8 +294,14 @@ tools.add({
 /** Where the browser keeps its output and profile in the sandbox, which file listings leave out */
 const browserFolder = '.cache/axium-browser';
 
-/** Seconds a page may take to load */
-const browserTimeout = 45;
+/** How long a page may take to load */
+const browserTimeout = Temporal.Duration.from({ seconds: 45 });
+
+/** How long a page's scripts may think has passed before it is read */
+const scriptTime = Temporal.Duration.from({ seconds: 10 });
+
+/** How long the browser waits before reading a page that is still loading */
+const loadTime = Temporal.Duration.from({ seconds: 30 });
 
 /** Exits with this when the sandbox has no browser */
 const missingBrowserExitCode = 127;
@@ -303,17 +316,17 @@ async function browse(url: string, sandbox: tools.Sandbox, signal: AbortSignal):
 	const command = `set -e
 rm -rf ${browserFolder} && mkdir -p ${browserFolder}/profile
 command -v chromium > /dev/null || exit ${missingBrowserExitCode}
-timeout ${browserTimeout} chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run \\
+timeout ${browserTimeout.total('seconds')} chromium --headless --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run \\
 	--disable-background-networking --disable-sync --disable-extensions --mute-audio \\
 	--user-data-dir=${browserFolder}/profile --proxy-server="$https_proxy" \\
-	--virtual-time-budget=10000 --timeout=30000 --dump-dom ${quote(url)} > ${browserFolder}/page.html`;
+	--virtual-time-budget=${scriptTime.total('milliseconds')} --timeout=${loadTime.total('milliseconds')} --dump-dom ${quote(url)} > ${browserFolder}/page.html`;
 
-	const result = await sandbox.run(command, { timeout: { seconds: browserTimeout + 15 }, signal });
+	const result = await sandbox.run(command, { timeout: browserTimeout.add({ seconds: 15 }), signal });
 	if (result.exitCode == missingBrowserExitCode) {
 		throw new Error('The sandbox has no browser. An administrator can add chromium to the sandbox setup script.');
 	}
 	if (result.timedOut || result.exitCode == timeoutExitCode)
-		throw new Error(`The page took longer than ${browserTimeout} seconds to load`);
+		throw new Error(`The page took longer than ${browserTimeout.total('seconds')} seconds to load`);
 	if (result.exitCode !== 0) {
 		const errors = result.stderr.trim().split('\n').slice(-5).join('\n');
 		throw new Error('The browser failed' + (errors ? ':\n' + errors : ''));
@@ -393,18 +406,18 @@ function hasClass(element: Element, name: string): boolean {
 	return element.attribs.class?.split(/\s+/).includes(name) ?? false;
 }
 
-/** Milliseconds between searches sent to DuckDuckGo */
-const duckDuckGoSpacing = 1500;
+/** The time between searches sent to DuckDuckGo */
+const duckDuckGoSpacing = Temporal.Duration.from({ milliseconds: 1500 });
 
-/** When the next DuckDuckGo search may be sent, as a timestamp */
-let nextDuckDuckGo = 0;
+/** When the next DuckDuckGo search may be sent */
+let nextDuckDuckGo = Temporal.Now.instant();
 
 /** DuckDuckGo's HTML results, which needs no account or key */
 async function searchDuckDuckGo(query: string, page: number, signal: AbortSignal): Promise<SearchResult[]> {
-	const now = Date.now();
-	const start = Math.max(now, nextDuckDuckGo);
-	nextDuckDuckGo = start + duckDuckGoSpacing;
-	if (start > now) await sleep(start - now, undefined, { signal });
+	const now = Temporal.Now.instant();
+	const start = Temporal.Instant.compare(nextDuckDuckGo, now) > 0 ? nextDuckDuckGo : now;
+	nextDuckDuckGo = start.add(duckDuckGoSpacing);
+	if (start != now) await sleep(now.until(start).total('milliseconds'), undefined, { signal });
 
 	const url = new URL('https://html.duckduckgo.com/html/');
 	url.searchParams.set('q', query);

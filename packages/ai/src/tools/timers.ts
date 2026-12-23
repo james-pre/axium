@@ -10,8 +10,8 @@ function describe(timer: ai.Timer) {
 		label: timer.label ?? undefined,
 		message: timer.message ?? undefined,
 		duration: timer.duration.round({ largestUnit: 'days' }).toLocaleString('en', { style: 'long' }),
-		remaining: timeSpan(new Date(timer.ends).getTime() - Date.now()),
-		ends: new Date(timer.ends).toISOString(),
+		remaining: timeSpan(Temporal.Now.instant().until(timer.ends.toTemporalInstant()).total('milliseconds')),
+		ends: timer.ends.toISOString(),
 	};
 }
 

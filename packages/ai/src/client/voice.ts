@@ -43,37 +43,39 @@ export interface AudioDevice<Audio> {
 	unlock?(this: void): void;
 }
 
-/** How long a pause ends a recording, in milliseconds */
-const pauseLength = 1200;
+/** How long a pause ends a recording */
+const pauseLength = Temporal.Duration.from({ milliseconds: 1200 });
 
-/** How long to wait for someone to talk, in milliseconds */
-const silenceLength = 8000;
+/** How long to wait for someone to talk */
+const silenceLength = Temporal.Duration.from({ seconds: 8 });
 
-/** How long background noise is measured before listening for speech, in milliseconds */
-const noiseLength = 300;
+/** How long background noise is measured before listening for speech */
+const noiseLength = Temporal.Duration.from({ milliseconds: 300 });
 
 /**
  * Tells speech from background noise by a recording's level.
  * @returns a function to call with the root mean square of the latest samples, which gives whether to keep listening
  */
 export function speechDetector(options: RecordOptions): (level: number) => boolean {
-	const started = performance.now();
+	const started = Temporal.Now.instant();
+	const noiseEnd = started.add(noiseLength),
+		silenceEnd = started.add(silenceLength);
 	let noise = 0.01,
 		spoke = false,
-		lastSpeech = started;
+		pauseEnd = started;
 
 	return level => {
-		const now = performance.now();
+		const now = Temporal.Now.instant();
 		options.onlevel?.(Math.min(1, level * 8));
 
-		if (now - started < noiseLength) noise = Math.max(noise, level);
+		if (Temporal.Instant.compare(now, noiseEnd) < 0) noise = Math.max(noise, level);
 		else if (level > Math.max(0.02, noise * 2.5)) {
 			spoke = true;
-			lastSpeech = now;
+			pauseEnd = now.add(pauseLength);
 		}
 
-		if (spoke && now - lastSpeech > pauseLength) options.onpause?.();
-		else if (!spoke && now - started > silenceLength) options.onsilence?.();
+		if (spoke && Temporal.Instant.compare(now, pauseEnd) > 0) options.onpause?.();
+		else if (!spoke && Temporal.Instant.compare(now, silenceEnd) > 0) options.onsilence?.();
 		else return true;
 		return false;
 	};

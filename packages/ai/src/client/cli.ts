@@ -273,11 +273,14 @@ const cli_claude = cli
 		'Have Claude Code use this device’s proxy, which reaches Claude with your Claude login and self-hosted models with your Axium login'
 	);
 
+/** How long to wait between checks of the proxy */
+const proxyCheckInterval = Temporal.Duration.from({ milliseconds: 500 });
+
 /** Waits briefly for the daemon to start or stop the proxy after a config change */
 async function proxyRunning(expected: boolean): Promise<boolean> {
 	for (let attempt = 0; attempt < 10; attempt++) {
 		if ((await proxy.isRunning()) == expected) return expected;
-		await setTimeout(500);
+		await setTimeout(proxyCheckInterval.total('milliseconds'));
 	}
 	return !expected;
 }
