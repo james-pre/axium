@@ -402,6 +402,28 @@
 				"responding": "Interrupt",
 				"speaking": "Interrupt"
 			}
+		},
+		"mobile": {
+			"add": "Add to the message",
+			"add_photos": "Add photos",
+			"chats": "Chats",
+			"delete_confirm": "Delete this conversation? Its files are deleted too.",
+			"editing": "Editing your message",
+			"microphone_denied": "allow it in Android's settings",
+			"no_chats": "No conversations yet. Start one with the button below.",
+			"no_results": "No conversations match",
+			"open": "Open",
+			"past_week": "Past week",
+			"playback_failed": "Could not play the speech",
+			"repo_statistics": "{downloads} downloads   {likes} likes",
+			"save": "Save to Downloads",
+			"scroll_to_end": "Scroll to the end",
+			"search": "Search conversations",
+			"select_text": "Select text",
+			"share": "Share",
+			"take_photo": "Take photo",
+			"today": "Today",
+			"yesterday": "Yesterday"
 		}
 	}
 }
