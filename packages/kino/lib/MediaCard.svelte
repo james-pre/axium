@@ -1,12 +1,13 @@
 <script lang="ts">
+	import { mediaDate, mediaTitle } from '@axium/kino/client';
 	import type { KinoSearchResults } from '@axium/kino/common';
 	import Poster from './Poster.svelte';
 
 	const { item }: { item: KinoSearchResults[number] } = $props();
 
 	const href = $derived(item.type == 'movie' ? `/movies/${item.id}` : `/tv/${item.id}`);
-	const title = $derived(item.type == 'movie' ? item.title : item.name);
-	const date = $derived(item.type == 'movie' ? item.release_date : item.first_air_date);
+	const title = $derived(mediaTitle(item));
+	const date = $derived(mediaDate(item));
 </script>
 
 <a class="MediaCard" {href}>

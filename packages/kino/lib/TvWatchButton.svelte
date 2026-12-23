@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon, ProgressBar } from '@axium/client/components';
-	import { getSeason } from '@axium/kino/client';
+	import { episodeToWatch, isResumable } from '@axium/kino/client';
 	import { viewProgress, type KinoSeason, type KinoView } from '@axium/kino/common';
 
 	interface Props {
@@ -15,9 +15,7 @@
 
 	const { id, view, season }: Props = $props();
 
-	const episode = $derived(
-		view?.episode || (season || (await getSeason(id, 1)))?.episodes?.filter(e => e.episode_number === 1 && e.upload)?.[0]
-	);
+	const episode = $derived(await episodeToWatch(id, view, season));
 </script>
 
 {#if episode}
@@ -25,7 +23,7 @@
 		<Icon i="play" />
 
 		<span class="info">
-			<span>{text(!!view?.position && (!view.duration || view.position < view.duration - 10) ? 'kino.resume' : 'kino.watch')}</span>
+			<span>{text(isResumable(view) ? 'kino.resume' : 'kino.watch')}</span>
 			{#if view}
 				<span class="subtle episode">
 					{season

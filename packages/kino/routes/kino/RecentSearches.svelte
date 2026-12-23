@@ -1,96 +1,59 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { ProgressBar } from '@axium/client/components';
-	import { getAddOptions, getMovie, getTv } from '@axium/kino/client';
-	import type { KinoDownload, KinoDownloadTarget, KinoSearchResults } from '@axium/kino/common';
+	import {
+		getAddOptions,
+		getTargetMedia,
+		mediaDate,
+		mediaKey,
+		mediaTitle,
+		pinnedDownloads,
+		recentEntries,
+		targetKey,
+		targetLabel,
+		type Media,
+		type RecentEntry,
+	} from '@axium/kino/client';
+	import type { KinoSearchResults } from '@axium/kino/common';
 	import * as io from 'ioium';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { downloads, watchDownloads } from '@axium/kino/downloads';
 	import { Poster } from '@axium/kino/components';
-
-	type Media = KinoSearchResults[number];
-
-	interface Entry {
-		media: Media;
-		download?: KinoDownload;
-	}
 
 	/** Recently searched media, most recent first. Media being downloaded is pinned ahead of it. */
 	const { items }: { items: KinoSearchResults } = $props();
 
 	if ((await getAddOptions()).downloads) void watchDownloads();
 
-	function mediaKey(media: Media): string {
-		return `${media.type}:${media.id}`;
-	}
-
-	function targetKey(target: KinoDownloadTarget): string {
-		return `${target.type == 'movie' ? 'movie' : 'tv'}:${target.id}`;
-	}
-
-	const searched = $derived(new Map(items.map(item => [mediaKey(item), item])));
-
-	/** Seeded downloads are already in the library */
-	const pinned = $derived(
-		downloads
-			.values()
-			.filter(download => download.state != 'seeding')
-			.toArray()
-			.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
-	);
+	const pinned = $derived(pinnedDownloads(downloads.values()));
 
 	/** Media for downloads that weren't searched for recently */
 	const fetched = new SvelteMap<string, Media>();
 	const requested = new Set<string>();
 
 	$effect(() => {
+		const searched = new Set(items.map(mediaKey));
+
 		for (const { target } of pinned) {
 			const key = targetKey(target);
 			if (searched.has(key) || requested.has(key)) continue;
 			requested.add(key);
 
-			const media: Promise<Media> =
-				target.type == 'movie'
-					? getMovie(target.id).then(movie => ({ ...movie, type: 'movie' }))
-					: getTv(target.id).then(show => ({ ...show, type: 'tv' }));
-
-			media.then(
+			getTargetMedia(target).then(
 				loaded => fetched.set(key, loaded),
 				error => io.debug('Kino: could not load a download’s metadata: ' + io.errorText(error))
 			);
 		}
 	});
 
-	const entries = $derived.by(() => {
-		const list: Entry[] = [];
-		const downloading = new Set<string>();
+	const entries = $derived(recentEntries(items, pinned, fetched));
 
-		for (const download of pinned) {
-			const key = targetKey(download.target);
-			const media = searched.get(key) ?? fetched.get(key);
-			if (!media) continue;
-			downloading.add(key);
-			list.push({ media, download });
-		}
-
-		for (const item of items) {
-			if (!downloading.has(mediaKey(item))) list.push({ media: item });
-		}
-
-		return list;
-	});
-
-	function href({ media, download }: Entry): string {
+	function href({ media, download }: RecentEntry): string {
 		if (media.type == 'movie') return `/movies/${media.id}`;
 		const target = download?.target;
 		if (target?.type == 'season') return `/tv/${media.id}/${target.season}`;
 		if (target?.type == 'episode') return `/tv/${media.id}/${target.season}/${target.episode}`;
 		return `/tv/${media.id}`;
-	}
-
-	function targetLabel(target: KinoDownloadTarget): string | undefined {
-		if (target.type == 'season') return text('kino.season', { number: target.season });
-		if (target.type == 'episode') return text('kino.episode_code', { season: target.season, episode: target.episode });
 	}
 </script>
 
@@ -101,7 +64,7 @@
 		<div class="grid">
 			{#each entries as entry (entry.download?.hash ?? mediaKey(entry.media))}
 				{const { media, download } = entry}
-				{const title = media.type == 'movie' ? media.title : media.name}
+				{const title = mediaTitle(media)}
 				<a class="item" href={href(entry)}>
 					<Poster path={media.poster_path} type="poster" size="w342" alt={title} />
 
@@ -118,7 +81,7 @@
 							{text(`kino.torrent.state.${download.state}`)}
 						</span>
 					{:else}
-						{const date = media.type == 'movie' ? media.release_date : media.first_air_date}
+						{const date = mediaDate(media)}
 						{#if date}
 							<span class="subtle detail">{date.getFullYear()}</span>
 						{/if}

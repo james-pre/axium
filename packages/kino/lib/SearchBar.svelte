@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { recordSearchPick, searchMedia } from '@axium/kino/client';
+	import { mediaDate, mediaTitle, recordSearchPick, searchMedia } from '@axium/kino/client';
 	import type { KinoSearchResults } from '@axium/kino/common';
 	import * as io from 'ioium';
 	import Poster from './Poster.svelte';
@@ -90,8 +90,8 @@
 				<i class="subtle message">{text('kino.search.failed')}</i>
 			{:else}
 				{#each results as item (item.type + item.id)}
-					{const title = item.type == 'movie' ? item.title : item.name}
-					{const date = item.type == 'movie' ? item.release_date : item.first_air_date}
+					{const title = mediaTitle(item)}
+					{const date = mediaDate(item)}
 					<a class="result" href={item.type == 'movie' ? `/movies/${item.id}` : `/tv/${item.id}`} onclick={() => pick(item)}>
 						<Poster path={item.poster_path} type="poster" size="w92" alt={title} />
 						<span class="name">{title}</span>

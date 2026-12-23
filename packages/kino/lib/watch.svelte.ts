@@ -1,7 +1,6 @@
 import type { MediaState } from '@axium/client/reactive';
-import { recordView, recordViewClosing } from '@axium/kino/client';
-import type { KinoViewInit, KinoViewTarget } from '@axium/kino/common';
-import * as io from 'ioium';
+import { isResumable, ProgressReporter } from '@axium/kino/client';
+import type { KinoViewTarget } from '@axium/kino/common';
 
 export interface WatchTrackerOptions {
 	/** Identifies the movie or episode, without the progress fields */
@@ -19,41 +18,17 @@ export interface WatchTrackerOptions {
  * Registers effects, so it has to be called while a component is initializing.
  */
 export function trackWatch({ target, media, resumeFrom, interval = 15_000 }: WatchTrackerOptions): void {
-	let lastSent = -1;
+	const reporter = new ProgressReporter(target);
 
-	function current(): KinoViewInit {
-		// `duration` is NaN until metadata loads, and Infinity for streams of unknown length
-		const duration = Number.isFinite(media.duration) && media.duration > 0 ? media.duration : undefined;
-
-		return { ...target, position: media.currentTime || 0, duration } as KinoViewInit;
-	}
-
-	/** Skip writes from a player sitting on the same frame */
-	function changed(init: KinoViewInit): boolean {
-		if (Math.abs(init.position - lastSent) < 1) return false;
-		lastSent = init.position;
-		return true;
-	}
-
-	function send(): void {
-		const init = current();
-		if (!changed(init)) return;
-
-		// A failed progress update should never interrupt playback
-		recordView(init).catch(e => io.debug('Kino: could not record progress: ' + io.errorText(e)));
-	}
-
-	function sendClosing(): void {
-		const init = current();
-		if (changed(init)) recordViewClosing(init);
-	}
+	const send = () => void reporter.report(media.currentTime || 0, media.duration);
+	const sendClosing = () => reporter.reportClosing(media.currentTime || 0, media.duration);
 
 	let started = false;
 
 	$effect(() => {
 		if (started || !media.element || !media.duration) return;
 		started = true;
-		if (resumeFrom && resumeFrom < media.duration - 10) media.currentTime = resumeFrom;
+		if (resumeFrom && isResumable({ position: resumeFrom, duration: media.duration })) media.currentTime = resumeFrom;
 	});
 
 	$effect(() => {

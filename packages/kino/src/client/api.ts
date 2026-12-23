@@ -19,6 +19,7 @@ import type {
 	KinoViewInit,
 } from '../common.js';
 import { KinoUpload } from '../common.js';
+import { mediaTypeOf, type UploadFile } from './files.js';
 
 /** Build an absolute URL for one of kino's `/raw` endpoints */
 function raw(suffix: string): URL {
@@ -182,7 +183,13 @@ export interface UploadOptions {
 	signal?: AbortSignal;
 }
 
-async function _upload(endpoint: URL, token: string, maxTransferSize: number, file: File, options: UploadOptions): Promise<KinoUpload> {
+async function _upload(
+	endpoint: URL,
+	token: string,
+	maxTransferSize: number,
+	file: UploadFile,
+	options: UploadOptions
+): Promise<KinoUpload> {
 	const result = await uploadChunked({
 		endpoint,
 		token,
@@ -204,14 +211,14 @@ async function _upload(endpoint: URL, token: string, maxTransferSize: number, fi
  * Upload a movie file.
  * When `id` is omitted the server resolves the movie from the file name.
  */
-export async function uploadMovie(file: File, id?: number, options: UploadOptions = {}): Promise<KinoUpload> {
+export async function uploadMovie(file: UploadFile, id?: number, options: UploadOptions = {}): Promise<KinoUpload> {
 	options.onProgress?.(0, file.size);
 
 	const { max_transfer_size, token } = await fetchAPI('PUT', 'kino/movies/upload', {
 		id,
 		name: file.name,
 		size: file.size,
-		type: file.type,
+		type: mediaTypeOf(file),
 		hash: null,
 	});
 
@@ -219,7 +226,7 @@ export async function uploadMovie(file: File, id?: number, options: UploadOption
 }
 
 export async function uploadEpisode(
-	file: File,
+	file: UploadFile,
 	id: number,
 	season: number,
 	episode: number,
@@ -230,7 +237,7 @@ export async function uploadEpisode(
 	const { max_transfer_size, token } = await fetchAPI(
 		'PUT',
 		'kino/tv/:id/upload',
-		{ season, episode, name: file.name, size: file.size, type: file.type, hash: null },
+		{ season, episode, name: file.name, size: file.size, type: mediaTypeOf(file), hash: null },
 		String(id)
 	);
 
