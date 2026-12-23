@@ -76,6 +76,7 @@
 	const setup = $derived(store.setup);
 	const models = $derived(setup?.models.models.filter(ai.isUsable) ?? []);
 	const selected = $derived(models.find(option => option.id == model));
+	const modelName = $derived(setup?.models.models.find(option => option.id == model)?.name ?? model);
 	const choices = $derived(reasoningChoices(selected, reasoning));
 	const reasoningLabel = $derived(choices.options.find(option => option.value == choices.value)?.label);
 	const isAdmin = $derived(!!setup?.isAdmin);
@@ -281,7 +282,7 @@
 			<flexboxLayout col="1" alignItems="center" visibility={recording ? 'collapse' : 'visible'}>
 				<label
 					class="model"
-					text={selected?.name ?? (model || text('ai.no_models'))}
+					text={modelName || text('ai.no_models')}
 					maxLines={1}
 					flexShrink={1}
 					ontap={() => attempt(chooseModel)}
