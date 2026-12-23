@@ -62,6 +62,12 @@ export function toEmailHTML(document: RichTextNode, options: EmailOptions = {}):
 		return (node.content ?? []).map(render).join('');
 	}
 
+	/** A leading paragraph is written without its element, which would add space around it */
+	function compactChildren(node: RichTextNode): string {
+		const [first, ...rest] = node.content ?? [];
+		return first?.type == 'paragraph' ? children(first) + rest.map(render).join('') : children(node);
+	}
+
 	function render(node: RichTextNode): string {
 		if (Object.hasOwn(nodes, node.type)) return (node.marks ?? []).reduce(markHTML, nodes[node.type](node));
 
@@ -87,7 +93,7 @@ export function toEmailHTML(document: RichTextNode, options: EmailOptions = {}):
 			case 'orderedList':
 				return `<ol start="${count(node, 'start')}" style="${styles.block}">${children(node)}</ol>`;
 			case 'listItem':
-				return `<li>${children(node)}</li>`;
+				return `<li>${compactChildren(node)}</li>`;
 			case 'table':
 				return `<table style="${styles.table}">${children(node)}</table>`;
 			case 'tableRow':
@@ -96,7 +102,7 @@ export function toEmailHTML(document: RichTextNode, options: EmailOptions = {}):
 			case 'tableCell': {
 				const tag = node.type == 'tableHeader' ? 'th' : 'td';
 				const spans = `colspan="${count(node, 'colspan')}" rowspan="${count(node, 'rowspan')}"`;
-				return `<${tag} ${spans} style="${styles.cell}">${children(node)}</${tag}>`;
+				return `<${tag} ${spans} style="${styles.cell}">${compactChildren(node)}</${tag}>`;
 			}
 			default:
 				return children(node);
