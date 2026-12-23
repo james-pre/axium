@@ -17,6 +17,8 @@ const device = 'pixel_9';
 const emulatorPort = 5554;
 const serial = 'emulator-' + emulatorPort;
 const memory = '2048';
+/** Limits the memory Gradle uses */
+const gradleArguments = '-Dorg.gradle.jvmargs=-Xmx4g';
 const proxyPort = 8899;
 const systemImage = 'system-images;android-36;google_apis_playstore;x86_64';
 const sdkPackages = ['platform-tools', 'emulator', 'platforms;android-36', 'build-tools;36.0.0', systemImage];
@@ -193,7 +195,10 @@ program
 
 			if (
 				options.build &&
-				!(await io.tryTrack(`Building ${workspace.id}`, logged('npx', ['-s', 'ns', 'build', 'android', '--no-hmr'], log, dir)))
+				!(await io.tryTrack(
+					`Building ${workspace.id}`,
+					logged('npx', ['-s', 'ns', 'build', 'android', '--no-hmr', '--gradleArgs=' + gradleArguments], log, dir)
+				))
 			) {
 				failed.push(workspace.id);
 				continue;
