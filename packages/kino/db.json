@@ -136,6 +136,10 @@
 			"add_indexes": {
 				"kino_searches_userId": { "on": "kino_searches", "columns": ["userId"] }
 			}
+		},
+		{
+			"delta": true,
+			"scripts": [{ "when": "after", "path": "db-scripts/release_days.sql" }]
 		}
 	],
 	"wipe": []

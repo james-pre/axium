@@ -18,6 +18,15 @@ export function mediaDate(media: Media): Date | null | undefined {
 	return media.type == 'movie' ? media.release_date : media.first_air_date;
 }
 
+/** Release and air dates are days without a time, which are at midnight UTC. */
+export function releaseYear(date: Date | null | undefined): string {
+	return date ? String(date.getUTCFullYear()) : '';
+}
+
+export function formatDay(date: Date): string {
+	return date.toLocaleDateString(undefined, { timeZone: 'UTC' });
+}
+
 export function mediaKey({ type, id }: Pick<Media, 'type' | 'id'>): string {
 	return `${type}:${id}`;
 }

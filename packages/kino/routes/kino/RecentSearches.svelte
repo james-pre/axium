@@ -9,6 +9,7 @@
 		mediaTitle,
 		pinnedDownloads,
 		recentEntries,
+		releaseYear,
 		targetKey,
 		targetLabel,
 		type Media,
@@ -83,7 +84,7 @@
 					{:else}
 						{const date = mediaDate(media)}
 						{#if date}
-							<span class="subtle detail">{date.getFullYear()}</span>
+							<span class="subtle detail">{releaseYear(date)}</span>
 						{/if}
 					{/if}
 				</a>

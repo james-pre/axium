@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { text } from '@axium/client';
+	import { releaseYear } from '@axium/kino/client';
 	import type * as kt from 'kinotool';
 	import Poster from './Poster.svelte';
 
@@ -12,7 +13,7 @@
 			<Poster path={season.poster_path} type="poster" size="w185" alt={season.name} />
 			<span class="name">{season.name}</span>
 			{#if season.air_date}
-				<span class="subtle year">{season.air_date.getFullYear()}</span>
+				<span class="subtle year">{releaseYear(season.air_date)}</span>
 			{/if}
 		</a>
 	{:else}

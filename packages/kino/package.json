@@ -33,7 +33,8 @@
 		"lib",
 		"routes",
 		"locales",
-		"db.json"
+		"db.json",
+		"db-scripts"
 	],
 	"scripts": {
 		"build": "tsc"

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { mediaDate, mediaTitle } from '@axium/kino/client';
+	import { mediaDate, mediaTitle, releaseYear } from '@axium/kino/client';
 	import type { KinoSearchResults } from '@axium/kino/common';
 	import Poster from './Poster.svelte';
 
@@ -14,7 +14,7 @@
 	<Poster path={item.poster_path} type="poster" size="w342" alt={title} />
 	<span class="title">{title}</span>
 	{#if date}
-		<span class="subtle year">{date.getFullYear()}</span>
+		<span class="subtle year">{releaseYear(date)}</span>
 	{/if}
 </a>
 

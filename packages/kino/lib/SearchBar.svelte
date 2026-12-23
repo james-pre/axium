@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { mediaDate, mediaTitle, recordSearchPick, searchMedia } from '@axium/kino/client';
+	import { mediaDate, mediaTitle, recordSearchPick, releaseYear, searchMedia } from '@axium/kino/client';
 	import type { KinoSearchResults } from '@axium/kino/common';
 	import * as io from 'ioium';
 	import Poster from './Poster.svelte';
@@ -97,7 +97,7 @@
 						<span class="name">{title}</span>
 						<span class="subtle meta">
 							{text(item.type == 'movie' ? 'kino.search.movie' : 'kino.search.tv')}
-							{#if date}· {date.getFullYear()}{/if}
+							{#if date}· {releaseYear(date)}{/if}
 						</span>
 					</a>
 				{:else}

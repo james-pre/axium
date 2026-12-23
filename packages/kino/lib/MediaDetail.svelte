@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { imageURL } from '@axium/kino/client';
+	import { formatDay, imageURL } from '@axium/kino/client';
 	import type { ImageType } from '@axium/kino/common';
 	import type { Snippet } from 'svelte';
 	import Poster from './Poster.svelte';
@@ -51,9 +51,7 @@
 			{#if context}<span class="subtle">{@render context()}</span>{/if}
 			<h1>{title}</h1>
 			<span class="subtle">
-				{date
-					? text(dateKind == 'aired' ? 'kino.aired' : 'kino.released', { date: date.toLocaleDateString() })
-					: text('kino.unreleased')}
+				{date ? text(dateKind == 'aired' ? 'kino.aired' : 'kino.released', { date: formatDay(date) }) : text('kino.unreleased')}
 			</span>
 
 			{#if actions}<div class="actions">{@render actions()}</div>{/if}
