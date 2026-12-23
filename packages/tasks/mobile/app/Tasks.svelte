@@ -7,6 +7,7 @@
 	import AppHeader from '@axium/mobile/components/AppHeader';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import { showForm } from '@axium/mobile/forms';
 	import chevronDown from '@axium/mobile/icons/chevron-down';
 	import chevronRight from '@axium/mobile/icons/chevron-right';
@@ -21,7 +22,8 @@
 	import deleteCompletedIcon from '@axium/mobile/icons/regular/trash-can-check';
 	import share from '@axium/mobile/icons/share-nodes';
 	import trash from '@axium/mobile/icons/trash';
-	import { attempt, confirmAction, copyText, errorMessage, onBack, shareText, showMenu, toast } from '@axium/mobile/ui';
+	import { Loader } from '@axium/mobile/loader.svelte';
+	import { attempt, confirmAction, copyText, onBack, shareText, showMenu, toast } from '@axium/mobile/ui';
 	import { TaskListInit, TasksPreferences, type Task } from '@axium/tasks/common';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
@@ -47,9 +49,7 @@
 
 	const sync = taskSync(account);
 
-	let loading = $state(false),
-		error = $state<string | null>(null),
-		expanded = $state(false),
+	let expanded = $state(false),
 		tasksPreferences = $state.raw<TasksPreferences | null>(savedPreferences(account.userId)),
 		editing = $state<{ id: string; isNew: boolean; mirror: boolean } | null>(null);
 
@@ -63,17 +63,9 @@
 	const listInfo = { prefix: 'tasks.mobile.list_init' };
 
 	/** Brings the lists and settings up to date, keeping the saved lists when that fails, such as offline. */
-	async function load(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			[, tasksPreferences] = await Promise.all([sync.pull(), preferences.get(account.userId, 'tasks')]);
-		} catch (thrown) {
-			error = errorMessage(thrown);
-		} finally {
-			loading = false;
-		}
-	}
+	const loader = new Loader(async () => {
+		[, tasksPreferences] = await Promise.all([sync.pull(), preferences.get(account.userId, 'tasks')]);
+	});
 
 	/** Selects the list a link opens, such as a reminder for `/tasks/<list ID>`, returning whether there was one. */
 	function selectLinkedList(intent: android.content.Intent | null | undefined): boolean {
@@ -90,12 +82,12 @@
 
 	onDestroy(openLists(account));
 	selectLinkedList(Utils.android.getCurrentActivity()?.getIntent());
-	void load();
+	void loader.run();
 	onDestroy(syncWhileOpen(sync));
 
 	onDestroy(
 		onIntent(intent => {
-			if (selectLinkedList(intent)) void load();
+			if (selectLinkedList(intent)) void loader.run();
 		})
 	);
 
@@ -214,7 +206,7 @@
 </script>
 
 <gridLayout rows="auto, auto, *" class="Tasks">
-	<AppHeader row="0" title={text('app_name.tasks')} {account} {sync} refresh={load}>
+	<AppHeader row="0" title={text('app_name.tasks')} {account} {sync} refresh={loader.run}>
 		<gridLayout class="header-action" verticalAlignment="middle" ontap={() => attempt(menu)}>
 			<Icon icon={ellipsis} size={20} />
 		</gridLayout>
@@ -233,7 +225,7 @@
 	</scrollView>
 
 	<gridLayout row="2">
-		<pullToRefresh refreshing={loading} onrefresh={load}>
+		<pullToRefresh refreshing={loader.loading} onrefresh={loader.run}>
 			<scrollView>
 				<stackLayout class="rows">
 					{#each rows as row (rowKey(row))}
@@ -261,10 +253,8 @@
 			</scrollView>
 		</pullToRefresh>
 
-		{#if !store.ready && !error}
-			<activityIndicator busy verticalAlignment="top" marginTop={32} />
-		{:else if !store.ready}
-			<label class="error list-message" text={error ?? ''} textWrap verticalAlignment="top" />
+		{#if !store.ready}
+			<LoadStatus error={loader.error} onretry={loader.run} />
 		{:else if !store.lists.length}
 			<label class="subtle list-message" text={text('tasks.no_lists')} textWrap verticalAlignment="top" />
 		{:else if !rows.length}

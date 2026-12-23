@@ -58,12 +58,10 @@
 			"date": "Date",
 			"time": "Time",
 			"all_day": "All day",
-			"overdue": "Overdue",
 			"time_hint": "(optional)"
 		},
 		"reminder": {
 			"due_now": "Due now",
-			"due_today": "Due today",
 			"in_list": "In {list}"
 		}
 	},
