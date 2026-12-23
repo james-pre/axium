@@ -7,9 +7,11 @@
 	interface Props extends MediaProps {
 		extraControls?: Snippet;
 		media?: MediaState;
+		/** The WebVTT file to show, if any */
+		subtitles?: { src: string; label: string; language?: string | null } | null;
 	}
 
-	const { extraControls, autoplay, media = new MediaState(), ...rest }: Props = $props();
+	const { extraControls, autoplay, media = new MediaState(), subtitles, ...rest }: Props = $props();
 
 	const overlay = $derived(media.fullscreen || media.touch);
 
@@ -57,7 +59,21 @@
 		bind:ended={media.ended}
 		{autoplay}
 	>
-		<track kind="captions" />
+		{#if subtitles}
+			{#key subtitles.src}
+				<track
+					kind="subtitles"
+					src={subtitles.src}
+					label={subtitles.label}
+					srclang={subtitles.language ?? 'und'}
+					{@attach (element: HTMLTrackElement) => {
+						element.track.mode = 'showing';
+					}}
+				/>
+			{/key}
+		{:else}
+			<track kind="captions" />
+		{/if}
 	</video>
 	{#if media.touch}
 		<button class="reset play-toggle" onclick={media.click}>
