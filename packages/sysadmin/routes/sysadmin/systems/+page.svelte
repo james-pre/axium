@@ -1,14 +1,11 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { getOnlineHosts } from '@axium/sysadmin/client/web';
-	import { SystemCard, SystemInitDialog } from '@axium/sysadmin/components';
+	import { SystemInitDialog, SystemList } from '@axium/sysadmin/components';
 
 	const { data } = $props();
 
 	let systems = $state(data.systems);
-
-	const onlineHosts = $derived(await getOnlineHosts());
 </script>
 
 <svelte:head>
@@ -31,19 +28,7 @@
 		</button>
 	</div>
 
-	{#if systems.length}
-		<div class="cards">
-			{#each systems as system, i (system.id)}
-				<SystemCard
-					bind:system={systems[i]}
-					online={!!onlineHosts?.includes(system.hostname)}
-					deleted={() => systems.splice(i, 1)}
-				/>
-			{/each}
-		</div>
-	{:else}
-		<p class="subtle">{text('sysadmin.no_systems')}</p>
-	{/if}
+	<SystemList bind:systems empty={text('sysadmin.no_systems')} />
 </div>
 
 <SystemInitDialog userId={data.session.userId} created={system => systems.push(system)} />
@@ -73,20 +58,10 @@
 		}
 	}
 
-	.cards {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-		gap: 1em;
-	}
-
 	@media (width < 700px) {
 		.systems {
 			padding: 1em;
 			padding-bottom: 5em;
-		}
-
-		.cards {
-			grid-template-columns: 1fr;
 		}
 	}
 </style>

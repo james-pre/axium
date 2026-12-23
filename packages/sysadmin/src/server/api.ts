@@ -12,17 +12,12 @@ function parseSystem<T extends Selectable<Schema['systems']> & { acl?: AccessCon
 	return Object.assign({ acl: [] }, system, { isShared }) satisfies Omit<System, 'type'> & { type: string } as System;
 }
 
-/**
- * Ensure the requester owns the system user they are connecting a system to.
- * No-op when `connectedUserId` is unset (`undefined` leaves it unchanged, `null` disconnects).
- */
-async function checkConnectedUser(request: Request, connectedUserId?: string | null): Promise<void> {
-	if (!connectedUserId) return;
-
+/** Checks that the requester owns a system user. */
+async function checkSystemUser(request: Request, id: string): Promise<void> {
 	const systemUser = await database
 		.selectFrom('system_users')
 		.select('userId')
-		.where('id', '=', connectedUserId)
+		.where('id', '=', id)
 		.executeTakeFirstOrThrow()
 		.catch(withError('Could not get system user', 404));
 
@@ -49,7 +44,7 @@ addRoute({
 		const init = await parseBody(request, SystemInit);
 
 		await checkAuthForUser(request, userId);
-		await checkConnectedUser(request, init.connectedUserId);
+		if (init.connectedUserId) await checkSystemUser(request, init.connectedUserId);
 
 		return parseSystem(
 			await database
@@ -75,7 +70,7 @@ addRoute({
 		const init = await parseBody(request, SystemInit);
 
 		const { fromACL } = await authRequestForItem(request, 'systems', id, { edit: true });
-		await checkConnectedUser(request, init.connectedUserId);
+		if (init.connectedUserId) await checkSystemUser(request, init.connectedUserId);
 
 		const system = await database
 			.updateTable('systems')
@@ -148,14 +143,7 @@ addRoute({
 	async PATCH(request, { id }): AsyncResult<'PATCH', 'sysadmin/users/:id'> {
 		const init = await parseBody(request, SystemUserInit);
 
-		const existing = await database
-			.selectFrom('system_users')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Could not get system user', 404));
-
-		await checkAuthForUser(request, existing.userId);
+		await checkSystemUser(request, id);
 
 		return await database
 			.updateTable('system_users')
@@ -166,14 +154,7 @@ addRoute({
 			.catch(withError('Could not update system user'));
 	},
 	async DELETE(request, { id }): AsyncResult<'DELETE', 'sysadmin/users/:id'> {
-		const existing = await database
-			.selectFrom('system_users')
-			.select('userId')
-			.where('id', '=', id)
-			.executeTakeFirstOrThrow()
-			.catch(withError('Could not get system user', 404));
-
-		await checkAuthForUser(request, existing.userId);
+		await checkSystemUser(request, id);
 
 		return await database
 			.deleteFrom('system_users')

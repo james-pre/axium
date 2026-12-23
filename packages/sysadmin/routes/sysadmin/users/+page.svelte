@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { UserCard, UserInitDialog } from '@axium/sysadmin/components';
+	import { UserInitDialog, UserList } from '@axium/sysadmin/components';
 
 	const { data } = $props();
 
@@ -28,15 +28,7 @@
 		</button>
 	</div>
 
-	{#if users.length}
-		<div class="cards">
-			{#each users as user, i (user.id)}
-				<UserCard bind:user={users[i]} deleted={() => users.splice(i, 1)} />
-			{/each}
-		</div>
-	{:else}
-		<p class="subtle">{text('sysadmin.no_system_users')}</p>
-	{/if}
+	<UserList bind:users />
 </div>
 
 <UserInitDialog userId={data.session.userId} created={user => users.push(user)} />
@@ -66,20 +58,10 @@
 		}
 	}
 
-	.cards {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-		gap: 1em;
-	}
-
 	@media (width < 700px) {
 		.users {
 			padding: 1em;
 			padding-bottom: 5em;
-		}
-
-		.cards {
-			grid-template-columns: 1fr;
 		}
 	}
 </style>
