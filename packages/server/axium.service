@@ -22,6 +22,8 @@ SyslogIdentifier=axium
 Restart=on-failure
 RestartSec=3s
 TimeoutStopSec=15s
+MemoryMax=90%
+OOMPolicy=continue
 
 [Install]
 WantedBy=multi-user.target
