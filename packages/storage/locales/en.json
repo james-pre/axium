@@ -15,8 +15,6 @@
 			"copy_link": "Copy link",
 			"trash": "Trash",
 			"rename_submit": "Rename",
-			"trash_folder_confirm": "Are you sure you want to trash this folder?",
-			"download_folder_confirm": "Are you sure you want to download this folder?",
 			"shared": {
 				"title": "Files - Shared With You",
 				"empty": "No items have been shared with you."
@@ -62,7 +60,6 @@
 				"trashed": "This folder is in the trash",
 				"device_summary": "{host}, {time}",
 				"usage": "{size} in {count} item(s)",
-				"settings": "Settings",
 				"open": "Open folder",
 				"devices": "Devices",
 				"no_devices": "No devices are syncing this folder.",

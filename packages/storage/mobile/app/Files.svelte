@@ -3,6 +3,7 @@
 	import AppHeader from '@axium/mobile/components/AppHeader';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
+	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import NavigationBar from '@axium/mobile/components/NavigationBar';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
 	import arrowsRotate from '@axium/mobile/icons/arrows-rotate';
@@ -13,8 +14,9 @@
 	import trash from '@axium/mobile/icons/trash';
 	import trashCanXmark from '@axium/mobile/icons/trash-can-xmark';
 	import userGroup from '@axium/mobile/icons/user-group';
+	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
-	import { attempt, confirmAction, errorMessage, onBack, showMenu, toast } from '@axium/mobile/ui';
+	import { attempt, confirmAction, errorMessage, onBack, toast } from '@axium/mobile/ui';
 	import { getDirectoryMetadata } from '@axium/storage/client';
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import { text } from '@james-pre/locales';
@@ -45,8 +47,6 @@
 		largest = $state(false),
 		/** The contents of the open folder, when the device doesn't sync them because it is shared with the user */
 		fetched = $state<StorageItemMetadata[] | null>(null),
-		loading = $state(false),
-		error = $state<string | null>(null),
 		pathView = $state<ScrollView>();
 
 	const folder = $derived(trail.at(-1));
@@ -76,19 +76,11 @@
 	}
 
 	/** Brings everything up to date, keeping the saved files when that fails, such as offline. */
-	async function refresh(): Promise<void> {
-		loading = true;
-		error = null;
-		try {
-			await load(account.userId);
-			if (tab == 'settings') await loadUsage(account.userId);
-			if (folder && !owned) fetched = await getDirectoryMetadata(folder.id);
-		} catch (thrown) {
-			error = errorMessage(thrown);
-		} finally {
-			loading = false;
-		}
-	}
+	const loader = new Loader(async () => {
+		await load(account.userId);
+		if (tab == 'settings') await loadUsage(account.userId);
+		if (folder && !owned) fetched = await getDirectoryMetadata(folder.id);
+	});
 
 	$effect(() => {
 		fetched = null;
@@ -96,7 +88,7 @@
 		const { id } = folder;
 		getDirectoryMetadata(id)
 			.then(contents => folder?.id == id && (fetched = contents))
-			.catch(thrown => (error = errorMessage(thrown)));
+			.catch(thrown => (loader.error = errorMessage(thrown)));
 	});
 
 	/** Scrolls the path to the open folder. */
@@ -127,19 +119,18 @@
 	onDestroy(syncWhileOpen(sync));
 	onDestroy(
 		onBack(() => {
-			if (previewing) previewing = null;
-			else if (largest) largest = false;
+			if (largest) largest = false;
 			else if (trail.length) trail.pop();
 			else if (tab != 'files') tab = 'files';
 			else return false;
 			return true;
 		})
 	);
-	void refresh();
+	void loader.run();
 </script>
 
 <gridLayout rows="auto, auto, *, auto" class="Files">
-	<AppHeader row="0" title={text('app_name.files')} {account} {sync} {refresh}>
+	<AppHeader row="0" title={text('app_name.files')} {account} {sync} refresh={loader.run}>
 		{#if folder}
 			<gridLayout
 				class="header-action"
@@ -187,22 +178,23 @@
 
 	<gridLayout row="2">
 		{#if !store.ready}
-			{#if error}
-				<label class="error list-message" text={error} textWrap verticalAlignment="top" />
-			{:else}
-				<activityIndicator busy verticalAlignment="top" marginTop={32} />
-			{/if}
+			<LoadStatus error={loader.error} onretry={loader.run} />
 		{:else if tab == 'synced' && !trail.length}
 			<Synced
-				refreshing={loading}
-				onrefresh={refresh}
+				refreshing={loader.loading}
+				onrefresh={loader.run}
 				onopen={sync => {
 					tab = 'files';
 					trail = [...parentsOf(sync.item), sync.item];
 				}}
 			/>
 		{:else if tab == 'settings' && largest}
-			<LargestFiles refreshing={loading} onrefresh={refresh} onopen={open} onmenu={item => attempt(() => itemMenu(item, account))} />
+			<LargestFiles
+				refreshing={loader.loading}
+				onrefresh={loader.run}
+				onopen={open}
+				onmenu={item => attempt(() => itemMenu(item, account))}
+			/>
 		{:else if tab == 'settings' && !trail.length}
 			<Settings {account} onlargest={() => (largest = true)} />
 		{:else}
@@ -216,8 +208,8 @@
 							? text('page.files.shared.empty')
 							: text('storage.List.empty')}
 				showPath={tab == 'trash' && store.preferences.full_path_in_special}
-				refreshing={loading}
-				onrefresh={refresh}
+				refreshing={loader.loading}
+				onrefresh={loader.run}
 				onopen={open}
 				onmenu={item => attempt(() => itemMenu(item, account))}
 			/>

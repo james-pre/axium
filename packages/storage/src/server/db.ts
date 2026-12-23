@@ -188,20 +188,23 @@ export function withParents(
 	).as('parents');
 }
 
+/** Selects the devices that sync a folder as `devices`. */
+export function withDevices(eb: ExpressionBuilder<Schema, 'storage_syncs'>) {
+	return jsonArrayFrom(
+		eb
+			.selectFrom('storage_sync_devices')
+			.selectAll('storage_sync_devices')
+			.whereRef('storage_sync_devices.itemId', '=', 'storage_syncs.itemId')
+	).as('devices');
+}
+
 /** Selects the settings and devices of synced folders as `sync`, which is `null` for other items. */
 export function withSync(eb: ExpressionBuilder<Schema, 'storage'>) {
 	return jsonObjectFrom(
 		eb
 			.selectFrom('storage_syncs')
 			.select(['storage_syncs.rules', 'storage_syncs.hidden', 'storage_syncs.createdAt'])
-			.select(eb =>
-				jsonArrayFrom(
-					eb
-						.selectFrom('storage_sync_devices')
-						.selectAll('storage_sync_devices')
-						.whereRef('storage_sync_devices.itemId', '=', 'storage_syncs.itemId')
-				).as('devices')
-			)
+			.select(withDevices)
 			.whereRef('storage_syncs.itemId', '=', 'storage.id')
 	).as('sync');
 }

@@ -8,10 +8,6 @@ export const items = $state<StorageItemMetadata[]>([]);
 
 let lastSelected = $state<string>();
 
-export function getLastSelected() {
-	return lastSelected;
-}
-
 export async function getDirectory(id: string, assignTo?: StorageItemMetadata[]) {
 	const data = await getDirectoryMetadata(id);
 	items.push(...data);

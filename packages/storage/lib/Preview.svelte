@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { Audio, FormDialog, Icon, Popover, Video } from '@axium/client/components';
+	import { Audio, Icon, Popover, Video } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import type { AccessControllable } from '@axium/core';
 	import { downloadItem, downloadItemStream, updateItemMetadata } from '@axium/storage/client';
@@ -9,6 +9,7 @@
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import '@axium/storage/polyfills';
 	import './Preview.css';
+	import RenameDialog from './RenameDialog.svelte';
 
 	const {
 		item,
@@ -138,16 +139,4 @@
 	{/if}
 </div>
 
-<FormDialog
-	bind:dialog={dialogs.rename}
-	submitText={text('storage.generic.rename')}
-	submit={async (data: { name: string }) => {
-		await updateItemMetadata(item.id, data);
-		item.name = data.name;
-	}}
->
-	<div>
-		<label for="name">{text('storage.generic.name')}</label>
-		<input name="name" type="text" required value={item.name} />
-	</div>
-</FormDialog>
+<RenameDialog bind:dialog={dialogs.rename} {item} />

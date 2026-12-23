@@ -1,8 +1,7 @@
 import { text } from '@axium/client';
 import { connect } from '@axium/client/socket';
 import { schemas } from '@axium/client/sync';
-import { currentSession } from '@axium/client/user';
-import type { Session, User } from '@axium/core';
+import { layoutSession } from '@axium/client/user';
 import { StorageItemMetadata } from '@axium/storage/common';
 
 schemas.set('storage', StorageItemMetadata);
@@ -10,9 +9,7 @@ schemas.set('storage', StorageItemMetadata);
 export const ssr = false;
 
 export async function load({ route, parent }) {
-	let { session }: { session?: (Session & { user: User }) | null } = await parent();
-
-	session ||= await currentSession();
+	const session = await layoutSession(parent);
 
 	if (session) await connect().catch(() => null);
 

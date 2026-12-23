@@ -2,12 +2,12 @@
 	import { goto } from '$app/navigation';
 	import { preferences, text } from '@axium/client';
 	import { drag } from '@axium/client/attachments';
-	import { AccessControlDialog, FormDialog, Icon } from '@axium/client/components';
+	import { AccessControlDialog, Icon } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import { toastStatus } from '@axium/client/toast';
 	import { getDirectoryMetadata, updateItemMetadata } from '@axium/storage/client';
 	import { _downloadItem, copyShortURL, moveItems } from '@axium/storage/client/frontend';
-	import { Path, Preview } from '@axium/storage/components';
+	import { Path, Preview, RenameDialog } from '@axium/storage/components';
 	import type { Attachment } from 'svelte/attachments';
 	import Folder from '../Folder.svelte';
 	import type { PageProps } from './$types';
@@ -97,19 +97,7 @@
 			<Preview {item} {shareDialog} onDelete={() => goto(parentHref)} noTopBar />
 		</div>
 	{/if}
-	<FormDialog
-		bind:dialog={dialogs.rename}
-		submitText={text('page.files.rename_submit')}
-		submit={async (data: { name: string }) => {
-			await updateItemMetadata(item.id, data);
-			item.name = data.name;
-		}}
-	>
-		<div>
-			<label for="name">{text('storage.generic.name')}</label>
-			<input name="name" type="text" required value={item.name} />
-		</div>
-	</FormDialog>
+	<RenameDialog bind:dialog={dialogs.rename} {item} />
 {/if}
 
 <style>

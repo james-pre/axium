@@ -47,7 +47,7 @@ export async function openItem(item: StorageItemMetadata): Promise<void> {
 
 async function downloadItem(item: StorageItemMetadata): Promise<void> {
 	const { path, name, type } = await fetchItem(item);
-	if (await saveToDownloads(path, name, type)) toast(text('mobile.files.saved'));
+	await saveToDownloads(path, name, type);
 }
 
 /** Asks whether to replace the items in `parentId` with the uploads' names, resolving with them by name, or `null` if the user declines. */

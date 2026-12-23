@@ -3,24 +3,16 @@ import { authRequestForItem, checkAuthForUser } from '@axium/server/auth';
 import { database } from '@axium/server/database';
 import { error, parseBody, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
-import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import * as z from 'zod';
 import { StorageSync, StorageSyncDeviceInit, StorageSyncSettings, type StorageSyncInfo } from '../common.js';
-import { get } from './db.js';
+import { get, withDevices } from './db.js';
 import '../polyfills.js';
 
 export async function getSync(itemId: string): Promise<StorageSync | undefined> {
 	const sync = await database
 		.selectFrom('storage_syncs')
 		.selectAll()
-		.select(eb =>
-			jsonArrayFrom(
-				eb
-					.selectFrom('storage_sync_devices')
-					.selectAll('storage_sync_devices')
-					.whereRef('storage_sync_devices.itemId', '=', 'storage_syncs.itemId')
-			).as('devices')
-		)
+		.select(withDevices)
 		.where('itemId', '=', itemId)
 		.executeTakeFirst()
 		.catch(withError('Could not get sync'));

@@ -4,10 +4,11 @@
 	import { FormDialog, Icon } from '@axium/client/components';
 	import { copy } from '@axium/client/web';
 	import * as icon from '@axium/core/icons';
-	import { deleteItem, updateItemMetadata } from '@axium/storage/client';
+	import { deleteItem } from '@axium/storage/client';
 	import { _downloadItem, formatItemName } from '@axium/storage/client/frontend';
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import { getDirectory, selection, toggle, toggleRange } from '@axium/storage/sidebar';
+	import RenameDialog from './RenameDialog.svelte';
 	import SidebarItem from './SidebarItem.svelte';
 
 	let {
@@ -99,13 +100,10 @@
 <div popover bind:this={popover}>
 	{@render action('rename', 'pen', text('storage.generic.rename'))}
 	{@render action('delete', 'trash', text('storage.SidebarItem.delete'))}
-	{#if item.type == 'cas_item'}
-		{@render action('download', 'download')}
-		<div onclick={() => _downloadItem(item)} class="action icon-text">
-			<Icon i="download" --size="14px" />
-			{text('storage.generic.download')}
-		</div>
-	{/if}
+	<div onclick={() => _downloadItem(item)} class="action icon-text">
+		<Icon i="download" --size="14px" />
+		{text('storage.generic.download')}
+	</div>
 	{#if page.data.session?.user.preferences.debug}
 		<div class="action icon-text" onclick={() => copy('text/plain', item.id)}>
 			<Icon i="copy" --size="14px" />
@@ -114,19 +112,7 @@
 	{/if}
 </div>
 
-<FormDialog
-	bind:dialog={dialogs.rename}
-	submitText={text('storage.generic.rename')}
-	submit={async (data: { name: string }) => {
-		await updateItemMetadata(item.id, data);
-		item.name = data.name;
-	}}
->
-	<div>
-		<label for="name">{text('storage.generic.name')}</label>
-		<input name="name" type="text" required value={item.name} />
-	</div>
-</FormDialog>
+<RenameDialog bind:dialog={dialogs.rename} {item} />
 <FormDialog
 	bind:dialog={dialogs.delete}
 	submitText={text('storage.SidebarItem.delete')}
