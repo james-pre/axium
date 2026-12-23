@@ -9,6 +9,11 @@ External mail is received by the plugin's built-in SMTP listener.
 Outbound delivery is handled by `@axium/server`: mail is sent using a configured relay,
 or delivered directly to the recipient's mail server if no relay is configured.
 
+Received messages are checked with SPF, DKIM, DMARC and ARC. Messages and their attachments are stored together in the database,
+before the sending server is told that they were accepted. `postmaster@` and `abuse@` are delivered to all admins.
+
+If `@axium/storage` is installed, attachments can be saved to and added from Files.
+
 ## Setup
 
 1. Generate a DKIM key: `axium dkim-keygen` (writes to `email.dkim.key_file`, or pass `--out`).
@@ -39,10 +44,22 @@ Inbound receiving is configured on the plugin (`@axium/email`):
 		"enabled": true,
 		"port": 25,
 		"max_size": 25000, // in KB
+		// What to do with messages that aren't from the domain they claim to be from:
+		// "policy" follows the domain's DMARC policy, which can be to refuse them,
+		// "spam" puts them in spam, and "inbox" only shows a warning
+		"spoofed": "policy",
+		"max_clients": 50,
+		// Deliver messages to addresses that nobody has to all admins, or only to `username`
+		"catch_all": { "enabled": false, "username": "" },
 		// Override the web SSL certificate for STARTTLS
 		"ssl_key": "",
 		"ssl_cert": "",
 	},
+	"limits": {
+		"user_size": 0, // Mailbox size in MB, 0 for no limit
+		"attachments_size": 18000, // Attachments of a sent message, in KB
+	},
+	"trash_duration": "P30D", // How long messages stay in trash and spam, "PT0S" to keep them
 }
 ```
 

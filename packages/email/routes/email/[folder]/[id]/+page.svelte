@@ -1,61 +1,111 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import { fetchAPI, text } from '@axium/client';
+	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
+	import { confirm } from '@axium/client/dialogs';
 	import { toast, toastStatus } from '@axium/client/toast';
-	import type { Email, EmailChangeable } from '@axium/email/common';
-	import { ThreadMessage } from '@axium/email/components';
+	import { changeEmails, deleteEmails, isDeletedForever, moveActions, type BulkChanges } from '@axium/email/client';
+	import type { Email } from '@axium/email/common';
+	import { LabelMenu, ThreadMessage } from '@axium/email/components';
 	import { getContext, untrack } from 'svelte';
 	import { emailApp, type EmailApp } from '../../context.js';
+	import { isTyping } from '../../keyboard.js';
 
 	const { data } = $props();
 
 	const app = getContext<EmailApp>(emailApp);
 
-	/** Expand the opened and unread messages by default */
-	function initExpanded(): Record<string, boolean> {
-		const init: Record<string, boolean> = {};
-		for (const email of data.thread) init[email.id] = email.id == data.id || !email.read;
-		return init;
+	/** The opened, last and unread messages are expanded at first */
+	function initiallyExpanded(): Record<string, boolean> {
+		const { thread, id } = data;
+		return Object.fromEntries(thread.map(email => [email.id, email.id == id || email == thread.at(-1) || !email.read]));
 	}
 
 	let thread = $state(data.thread);
-	let expanded = $state(initExpanded());
+	let expanded = $state(initiallyExpanded());
 
 	$effect(() => {
 		thread = data.thread;
-		// keep the user's manual expansion when the thread refreshes (e.g. new mail arrives)
-		expanded = { ...initExpanded(), ...untrack(() => expanded) };
+		expanded = { ...initiallyExpanded(), ...untrack(() => expanded) };
 	});
 
 	const focused = $derived(thread.find(email => email.id == data.id) ?? thread.at(-1)!);
+	const last = $derived(thread.findLast(email => email.folder != 'drafts') ?? focused);
 	const back = $derived(`/email/${data.folder}`);
 
-	async function patch(changes: EmailChangeable) {
+	/** The messages that actions apply to, which are the ones in the same folder */
+	const affected = $derived(thread.filter(email => email.folder == focused.folder));
+
+	const allRead = $derived(thread.every(email => email.read));
+	$effect(() => {
+		if (allRead) void app.refreshCounts();
+	});
+
+	function isTrusted(email: Email): boolean {
+		return email.verification?.result == 'pass' && app.settings.trustedSenders.includes(email.from.address.toLowerCase());
+	}
+
+	async function change(changes: BulkChanges) {
 		try {
-			const result = await fetchAPI('PATCH', 'email/:id', changes, focused.id);
-			Object.assign(focused, result, { attachments: focused.attachments });
-			if ('folder' in changes) await goto(back);
-		} catch (e) {
-			toast('error', e);
+			const ids = affected.map(email => email.id);
+			await changeEmails(app.user.id, ids, changes);
+			if (changes.folder || changes.read === false) return await goto(back);
+
+			for (const email of affected) {
+				email.starred = changes.starred ?? email.starred;
+				const kept = email.labels.filter(label => !changes.removeLabels?.includes(label));
+				email.labels = [...new Set([...kept, ...(changes.addLabels ?? [])])];
+			}
+		} catch (error) {
+			void toast('error', error);
 		}
 	}
 
-	function remove() {
-		toastStatus(
-			fetchAPI('DELETE', 'email/:id', {}, focused.id).then(() => goto(back)),
+	async function remove() {
+		const ids = affected.map(email => email.id);
+
+		if (isDeletedForever(focused.folder)) {
+			const message = text('email.delete_confirm', { count: ids.length });
+			if (!(await confirm(message, { danger: true, confirmText: text('email.delete_forever') }))) return;
+		}
+
+		await toastStatus(
+			deleteEmails(app.user.id, ids).then(() => goto(back)),
 			text('email.toast_deleted')
 		);
 	}
 
-	function reply(email: Email) {
-		app.composer()?.reply(email);
+	async function trust(address: string) {
+		try {
+			await app.updateSettings({ trustedSenders: [...app.settings.trustedSenders, address] });
+		} catch (error) {
+			void toast('error', error);
+		}
 	}
 
-	function forward(email: Email) {
-		app.composer()?.forward(email);
+	function onkeydown(event: KeyboardEvent) {
+		if (isTyping(event)) return;
+
+		const actions: Record<string, () => unknown> = {
+			r: () => app.composer()?.reply(last),
+			a: () => app.composer()?.reply(last, true),
+			f: () => app.composer()?.forward(last),
+			e: () => focused.folder == 'inbox' && change({ folder: 'archive' }),
+			u: () => change({ read: false }),
+			s: () => change({ starred: !focused.starred }),
+			c: () => app.composer()?.compose(),
+			'#': remove,
+			Delete: remove,
+			Escape: () => goto(back),
+		};
+
+		if (!Object.hasOwn(actions, event.key)) return;
+		event.preventDefault();
+		void actions[event.key]();
 	}
 </script>
+
+<svelte:window {onkeydown} />
 
 <svelte:head>
 	<title>{focused.subject || text('email.no_subject')} — {text('app_name.email')}</title>
@@ -63,37 +113,27 @@
 
 <div id="email-view-container">
 	<div class="view-actions">
-		<a href={back} title={text('email.back')}>
-			<button class="reset"><Icon i="arrow-left" /></button>
-		</a>
+		<a href={back} title={text('email.back')}><Icon i="arrow-left" /></a>
 		<button
+			type="button"
 			class="reset"
-			onclick={() => patch({ starred: !focused.starred })}
+			onclick={() => change({ starred: !focused.starred })}
 			title={focused.starred ? text('email.unstar') : text('email.star')}
 		>
 			<Icon i={focused.starred ? 'star' : 'regular/star'} --fill={focused.starred ? 'var(--fg-warning)' : undefined} />
 		</button>
-		{#if focused.folder != 'archive' && focused.folder != 'sent' && focused.folder != 'drafts'}
-			<button class="reset" onclick={() => patch({ folder: 'archive' })} title={text('email.archive')}>
-				<Icon i="box-archive" />
-			</button>
-		{/if}
-		{#if focused.folder == 'spam' || focused.folder == 'trash' || focused.folder == 'archive'}
-			<button class="reset" onclick={() => patch({ folder: 'inbox' })} title={text('email.move_to_inbox')}>
-				<Icon i="inbox" />
-			</button>
-		{:else if focused.folder == 'inbox'}
-			<button class="reset" onclick={() => patch({ folder: 'spam' })} title={text('email.mark_spam')}>
-				<Icon i="triangle-exclamation" />
-			</button>
-		{/if}
-		<button class="reset" onclick={() => patch({ read: false }).then(() => goto(back))} title={text('email.mark_unread')}>
+		{#each moveActions(app.user, focused) as { folder, icon, text } (folder)}
+			<button type="button" class="reset" title={text} onclick={() => change({ folder })}><Icon i={icon} /></button>
+		{/each}
+		<LabelMenu labels={app.settings.labels} emails={affected} onchange={change} />
+		<button type="button" class="reset" onclick={() => change({ read: false })} title={text('email.mark_unread')}>
 			<Icon i="envelope" />
 		</button>
 		<button
+			type="button"
 			class="reset danger"
 			onclick={remove}
-			title={focused.folder == 'trash' || focused.folder == 'drafts' ? text('email.delete_forever') : text('generic.delete')}
+			title={isDeletedForever(focused.folder) ? text('email.delete_forever') : text('generic.delete')}
 		>
 			<Icon i="trash" />
 		</button>
@@ -103,7 +143,23 @@
 
 	<div class="thread">
 		{#each thread as email, i (email.id)}
-			<ThreadMessage bind:email={thread[i]} bind:expanded={expanded[email.id]} onreply={reply} onforward={forward} />
+			{#if email.folder == 'drafts'}
+				<button type="button" class="reset draft" onclick={() => app.composer()?.editDraft($state.snapshot(email) as Email)}>
+					<Icon i="pen" --size="14px" />
+					<strong>{text('email.draft')}</strong>
+					<span class="subtle">{email.snippet ?? ''}</span>
+				</button>
+			{:else}
+				<ThreadMessage
+					bind:email={thread[i]}
+					bind:expanded={expanded[email.id]}
+					labels={app.settings.labels}
+					trusted={isTrusted(email)}
+					ontrust={trust}
+					onreply={(email, all) => app.composer()?.reply(email, all)}
+					onforward={email => app.composer()?.forward(email)}
+				/>
+			{/if}
 		{/each}
 	</div>
 </div>
@@ -114,6 +170,7 @@
 		align-items: center;
 		gap: 1.25em;
 
+		a,
 		button {
 			display: inline-flex;
 		}
@@ -121,6 +178,7 @@
 
 	.subject {
 		margin: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.thread {
@@ -129,5 +187,20 @@
 		overflow-y: auto;
 		display: flex;
 		flex-direction: column;
+	}
+
+	.draft {
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+		padding: 0.75em 0;
+		min-width: 0;
+		text-align: left;
+
+		span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
 	}
 </style>

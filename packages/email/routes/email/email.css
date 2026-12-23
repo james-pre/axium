@@ -10,6 +10,11 @@
 	flex-direction: column;
 	gap: 0.25em;
 	padding: 1em;
+	overflow-y: auto;
+
+	.heading {
+		padding: 1em 1em 0.25em;
+	}
 
 	button.compose {
 		background-color: var(--bg-alt);
@@ -31,6 +36,19 @@
 
 		&.active {
 			background-color: var(--bg-accent);
+			font-weight: bold;
+		}
+
+		> span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		.count {
+			flex-shrink: 0;
+			margin-left: auto;
+			font-size: 0.85em;
 			font-weight: bold;
 		}
 	}
@@ -67,8 +85,30 @@
 		}
 	}
 
-	.warning {
-		margin: 1em 1em 0;
+	.search {
+		display: flex;
+		align-items: center;
+		gap: 0.5em;
+		flex: 0 1 22em;
+		min-width: 0;
+		padding: 0.25em 0.75em;
+		border: var(--border-accent);
+		border-radius: 1em;
+		font-weight: normal;
+
+		input {
+			flex: 1;
+			min-width: 0;
+			padding: 0.1em 0;
+			border: none;
+			background: none;
+		}
+	}
+
+	.search-note {
+		display: flex;
+		gap: 1em;
+		padding: 0 1em 0.5em;
 	}
 
 	.email-list {
@@ -78,8 +118,16 @@
 		flex-direction: column;
 
 		.empty {
-			text-align: center;
-			margin-top: 3em;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			margin-top: 4em;
+			opacity: 0.6;
+		}
+
+		.load-more {
+			align-self: center;
+			margin: 1em;
 		}
 	}
 }
