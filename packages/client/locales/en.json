@@ -127,7 +127,6 @@
 			"greeting": "Welcome, {name}",
 			"load_failed": {
 				"passkeys": "Couldn't load your passkeys",
-				"recovery": "Couldn't load your recovery options",
 				"sessions": "Couldn't load your sessions",
 				"device_preferences": "Couldn't load this device's preferences"
 			},
@@ -219,7 +218,6 @@
 				"title": "Admin — Configuration"
 			},
 			"dashboard": {
-				"audit_link": "Audit Log",
 				"config_files": "{count} files loaded.",
 				"config_link": "Configuration",
 				"plugins_link": "Plugins",

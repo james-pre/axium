@@ -67,6 +67,12 @@ export async function currentSession(): Promise<(Session & { user: User }) | nul
 	}
 }
 
+/** The session a parent layout loaded, or the current one when it has none */
+export async function layoutSession(parent: () => Promise<object>): Promise<(Session & { user: User }) | null> {
+	const { session }: { session?: (Session & { user: User }) | null } = await parent();
+	return session || (await currentSession());
+}
+
 export async function getSessions(userId: string): Promise<Session[]> {
 	_checkId(userId);
 	return await fetchAPI('GET', 'users/:id/sessions', {}, userId);
