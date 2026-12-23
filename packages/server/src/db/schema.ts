@@ -6,7 +6,7 @@ import { dirname, resolve } from 'node:path';
 import type { Expand, MutableRecursive, ReadonlyRecursive } from 'utilium';
 import * as z from 'zod';
 import { database } from './connection.js';
-import { createTable, Index, Script, Table, type Column, type TableValue } from './data.js';
+import { createTable, createTrigger, Index, Script, Table, type Column, type TableValue } from './data.js';
 import * as delta from './delta.js';
 import raw from './schema.json' with { type: 'json' };
 export * from './data.js';
@@ -309,13 +309,7 @@ export function* toSQL(schema: SchemaDecl): Generator<string> {
 		yield query.compile().sql.replace('(', '(\n\t').replaceAll(', ', ',\n\t').replace(/\)$/, '\n);\n');
 
 		for (const [triggerName, trigger] of Object.entries(table.triggers)) {
-			let query = `CREATE TRIGGER "${triggerName}" ${trigger.when.toUpperCase()} ${trigger.events.map(e => e.toUpperCase()).join(' OR ')} ON "${tableName}"`;
-			if (trigger.from) query += ` FROM "${trigger.from}"`;
-			if (trigger.referenceOldAs) query += ` REFERENCING OLD TABLE AS ${trigger.referenceOldAs}`;
-			if (trigger.referenceNewAs) query += ` REFERENCING NEW TABLE AS ${trigger.referenceNewAs}`;
-			query += ` FOR EACH ${trigger.forEach.toUpperCase()}`;
-			query += ` EXECUTE FUNCTION ${trigger.execute}()`;
-			yield query + ';\n';
+			yield createTrigger(tableName, triggerName, trigger) + ';\n';
 		}
 	}
 

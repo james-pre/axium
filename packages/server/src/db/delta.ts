@@ -655,14 +655,8 @@ export async function apply(delta: Version, forceAbort: boolean = false): Promis
 			}
 
 			for (const [triggerName, trigger] of Object.entries(tableDelta.add_triggers)) {
-				let query = `CREATE TRIGGER "${triggerName}" ${trigger.when.toUpperCase()} ${trigger.events.map(e => e.toUpperCase()).join(' OR ')} ON "${tableName}"`;
-				if (trigger.from) query += ` FROM "${trigger.from}"`;
-				if (trigger.referenceOldAs) query += ` REFERENCING OLD TABLE AS ${trigger.referenceOldAs}`;
-				if (trigger.referenceNewAs) query += ` REFERENCING NEW TABLE AS ${trigger.referenceNewAs}`;
-				query += ` FOR EACH ${trigger.forEach.toUpperCase()}`;
-				query += ` EXECUTE FUNCTION ${trigger.execute}()`;
-
-				await io.track('Creating trigger ' + triggerName, sql.raw(query).execute(tx));
+				const query = sql.raw(data.createTrigger(tableName, triggerName, trigger));
+				await io.track('Creating trigger ' + triggerName, query.execute(tx));
 			}
 
 			if (tableDelta.rename_to) await io.track('Renaming table ' + tableName, query.renameTo(tableDelta.rename_to).execute());

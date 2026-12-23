@@ -386,6 +386,17 @@ export function initUpgrade(filter?: string[]): Upgrade | null {
 	return empty ? null : { delta: delta.collapse(deltas), info };
 }
 
+/** @param dryRun Undo the changes afterwards */
+export async function applyUpgrade(upgrade: Upgrade, dryRun?: boolean): Promise<void> {
+	io.track('Validating delta', () => delta.validate(upgrade.delta));
+
+	console.log('Applying delta.');
+	await delta.apply(upgrade.delta, dryRun);
+
+	if (dryRun) io.warn('--dry-run: No changes were applied.');
+	else setUpgradeInfo(upgrade.info);
+}
+
 export interface CheckOptions extends OpOptions {
 	/** Whether to throw an error instead of emitting a warning on most column issues */
 	strict?: boolean;

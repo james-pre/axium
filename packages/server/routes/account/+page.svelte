@@ -19,9 +19,8 @@
 	import type { PageProps } from './$types';
 	import { toast, toastStatus } from '@axium/client/toast';
 	import { contextMenu } from '@axium/client/attachments';
-	import { upload } from 'utilium/dom';
 	import { refreshAll } from '$app/navigation';
-	import { push } from '@axium/client/web';
+	import { push, uploadImage } from '@axium/client/web';
 	import feature from '@axium/core/features';
 	import DevicePreferences from './DevicePreferences.svelte';
 	import Passkeys from './Passkeys.svelte';
@@ -45,20 +44,7 @@
 
 	async function updatePFP() {
 		try {
-			const file = await upload('image/*');
-			const response = await fetch('/raw/pfp/' + user.id, {
-				method: 'POST',
-				headers: { 'content-type': file.type, 'content-length': file.size.toString() },
-				body: file,
-			});
-			if (!response.ok) {
-				if (response.headers.get('content-type')?.endsWith('/json')) {
-					const error = await response.json();
-					throw error.message;
-				} else {
-					throw new Error('Failed to update profile picture');
-				}
-			}
+			await uploadImage('/raw/pfp/' + user.id);
 			await toast('success', text('page.account.pfp.toast_updated'));
 		} catch (e) {
 			await toast('error', e);

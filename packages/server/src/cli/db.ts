@@ -242,16 +242,7 @@ axiumDB
 
 		await io.assertYes();
 
-		io.track('Validating delta', () => db.delta.validate(upgrade.delta));
-
-		console.log('Applying delta.');
-		await db.delta.apply(upgrade.delta, opt.dryRun);
-
-		if (opt.dryRun) {
-			io.warn('--dry-run: No changes were applied.');
-		} else {
-			db.setUpgradeInfo(upgrade.info);
-		}
+		await db.applyUpgrade(upgrade, opt.dryRun);
 	});
 
 axiumDB
