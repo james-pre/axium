@@ -23,7 +23,7 @@ export function setPrefix(value: string): void {
 	origin = new URL(prefix, origin).origin;
 }
 
-/** Thrown when a request gets no response, e.g. because the server is unreachable. */
+/** Thrown when a request gets no response from the server, e.g. because it is unreachable. */
 export class NetworkError extends Error {}
 
 export function throwNetworkError(e: unknown): never {
@@ -100,7 +100,9 @@ export async function fetchAPI<const E extends Endpoint, const M extends keyof $
 	const response = await fetch(url, options).catch(throwNetworkError);
 
 	if (!response.headers.get('Content-Type')?.includes('application/json')) {
-		throw new Error(`Unexpected response type: ${response.headers.get('Content-Type')}`);
+		const message = `Unexpected response type: ${response.headers.get('Content-Type')}`;
+		if (response.status == 404) throw Object.assign(new Error(message), { status: 404 });
+		throw new NetworkError(`Could not reach ${origin}: ${message}`);
 	}
 
 	const json: any = await response.json().catch(() => ({ message: 'Unknown server error (invalid JSON response)' }));

@@ -71,8 +71,16 @@ function isSaved({ method }: Request, pathname: string): boolean {
 		pathname.startsWith(resolve('locales/')) ||
 		pathname == resolve('api/metadata') ||
 		pathname == resolve('api/features') ||
-		/^\/users\/[^/]+\/features$/.test(pathname.slice(resolve('api').length))
+		/^\/users\/[^/]+(\/features|\/preferences\/[^/]+)?$/.test(pathname.slice(resolve('api').length))
 	);
+}
+
+/** Fetches from the server, failing when a proxy answers because it can't reach the server */
+async function fetchFromServer(request: Request): Promise<Response> {
+	const response = await fetch(request);
+	if (response.status > 500 && !response.headers.get('Content-Type')?.includes('application/json'))
+		throw new Error('The server is unreachable: ' + response.status);
+	return response;
 }
 
 async function freshOrSaved(request: Request, pathname: string): Promise<Response> {
@@ -80,7 +88,7 @@ async function freshOrSaved(request: Request, pathname: string): Promise<Respons
 
 	let response: Response;
 	try {
-		response = await fetch(request);
+		response = await fetchFromServer(request);
 	} catch (e) {
 		const saved = await cache.match(pathname, { ignoreVary: true });
 		if (saved) return saved;
@@ -103,7 +111,7 @@ globalThis.addEventListener('fetch', event => {
 	if (request.method != 'GET') return;
 
 	if (request.mode == 'navigate') {
-		const res = fetch(request).catch(async e => {
+		const res = fetchFromServer(request).catch(async e => {
 			const hit = await caches.match(shell, { cacheName });
 			if (hit) return hit;
 			throw e;
