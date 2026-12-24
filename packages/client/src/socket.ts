@@ -52,9 +52,44 @@ function runListeners(listeners: Set<() => void>, name: string): void {
 	}
 }
 
-export interface ConnectOptions extends Partial<ManagerOptions & SocketOptions> {}
+export interface ConnectOptions extends Partial<Omit<ManagerOptions, `reconnection${string}`> & SocketOptions> {}
 
 export let socket: Socket | null = null;
+
+/** The time before the first attempt to connect again, which doubles with each attempt, in milliseconds */
+const minDelay = 1000;
+
+/** The longest time between attempts to connect again, in milliseconds */
+const maxDelay = 5 * 60_000;
+
+/** How long a connection has to last for the delay to start over, in milliseconds */
+const stableTime = 60_000;
+
+let attempts = 0,
+	connectedAt = 0,
+	retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+function retry(current: Socket): void {
+	const delay = Math.min(minDelay * 2 ** attempts++, maxDelay);
+	clearTimeout(retryTimer);
+	// clients spread out, so they don't all connect at once when the server is back
+	retryTimer = setTimeout(
+		() => {
+			retryTimer = undefined;
+			current.connect();
+		},
+		delay * (0.5 + Math.random() / 2)
+	);
+}
+
+/** Connects again right away if the connection was lost, such as when the network changed. */
+export function reconnect(): void {
+	attempts = 0;
+	if (!retryTimer) return;
+	clearTimeout(retryTimer);
+	retryTimer = undefined;
+	socket?.connect();
+}
 
 export function connect(opts?: ConnectOptions): Promise<Socket> {
 	if (socket) return Promise.resolve(socket);
@@ -65,7 +100,7 @@ export function connect(opts?: ConnectOptions): Promise<Socket> {
 	if (token) extraHeaders.Authorization = 'Bearer ' + token;
 	if (userAgent) extraHeaders['User-Agent'] = userAgent;
 
-	const current: Socket = socketIO(origin, { ...opts, extraHeaders });
+	const current: Socket = socketIO(origin, { ...opts, extraHeaders, reconnection: false });
 	socket = current;
 	for (const [event, listener] of listeners) current.on(event, listener);
 
@@ -73,16 +108,22 @@ export function connect(opts?: ConnectOptions): Promise<Socket> {
 
 	current.on('connect', () => {
 		io.debug('socket: Connected as ' + current.id);
+		connectedAt = Date.now();
 		resolve(current);
 		runListeners(connectListeners, 'connect');
 	});
 
 	current.on('disconnect', reason => {
-		if (reason != 'io client disconnect') runListeners(lostListeners, 'connection lost');
+		if (reason == 'io client disconnect') return;
+		if (Date.now() - connectedAt > stableTime) attempts = 0;
+		if (current.active) retry(current);
+		else if (socket == current) socket = null;
+		runListeners(lostListeners, 'connection lost');
 	});
 
 	current.on('connect_error', err => {
-		if (!current.active && socket == current) socket = null;
+		if (current.active) retry(current);
+		else if (socket == current) socket = null;
 		reject(err);
 		runListeners(lostListeners, 'connection lost');
 	});
@@ -92,6 +133,9 @@ export function connect(opts?: ConnectOptions): Promise<Socket> {
 
 /** Closes the connection to the server, so the next `connect` opens a new one. */
 export function disconnect(): void {
+	clearTimeout(retryTimer);
+	retryTimer = undefined;
+	attempts = 0;
 	socket?.disconnect();
 	socket = null;
 }

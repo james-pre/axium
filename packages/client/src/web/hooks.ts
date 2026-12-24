@@ -1,6 +1,7 @@
 import feature from '@axium/core/features';
 import { errorText } from 'ioium';
 import themeStyles from '../themes.json' with { type: 'json' };
+import { reconnect } from '../socket.js';
 import { getCurrentSession } from '../user.js';
 import { loadFeatures } from './features.js';
 import { loadLocale } from './locales.js';
@@ -10,6 +11,9 @@ import * as offlineFiles from './offlineFiles.js';
 import { forgetSavedObjects } from './sync.js';
 
 export async function init() {
+	addEventListener('online', reconnect);
+	document.addEventListener('visibilitychange', () => document.visibilityState == 'visible' && reconnect());
+
 	const session = await getCurrentSession().catch(e => {
 		if (e?.status == 401) void Promise.all([forgetSavedObjects(), offlineFiles.forget()]);
 		return null;

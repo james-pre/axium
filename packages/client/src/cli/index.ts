@@ -14,11 +14,12 @@ import { bytes as formatBytes } from 'utilium/format';
 import * as z from 'zod';
 import $pkg from '../../package.json' with { type: 'json' };
 import { prefix, useUserAgent } from '../requests.js';
-import { connect as connectSocket, onConnect } from '../socket.js';
+import { connect as connectSocket, onConnect, reconnect } from '../socket.js';
 import { logout } from '../user.js';
 import { clientUA, login } from './auth.js';
 import * as cache from './cache.js';
 import { config, configManager, session } from './config.js';
+import { onNetworkChange } from './network.js';
 
 const safe = z.stringbool().default(false).parse(process.env.SAFE?.toLowerCase()) || process.argv.includes('--safe');
 const debug = z.stringbool().default(false).parse(process.env.DEBUG?.toLowerCase()) || process.argv.includes('--debug');
@@ -98,6 +99,7 @@ program
 	.action(async opt => {
 		if (opt.socket && config.token) {
 			onConnect(() => void cache.sync.update().catch(e => io.error('Failed to update sync cache:', io.errorText(e))));
+			onNetworkChange(reconnect);
 			connectSocket({ rejectUnauthorized: !opt.insecure }).catch(e => io.warn('Could not connect to the server:', io.errorText(e)));
 		}
 
