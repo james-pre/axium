@@ -6,7 +6,12 @@ declare namespace app.axium.calendar {
 
 	namespace PagerLayout {
 		class Listener {
-			constructor(implementation: { onStart(): void; onPage(direction: number): void });
+			constructor(implementation: {
+				onStart(): void;
+				onPage(direction: number): void;
+				onScale(factor: number, focus: number): void;
+				onScaleEnd(): void;
+			});
 		}
 	}
 }
@@ -16,6 +21,8 @@ declare namespace svelteNative.JSX {
 		pager: IntrinsicElements['gridLayout'] & {
 			onswipeStart?: () => void;
 			onpage?: (event: import('../app/pager').PageEventData) => void;
+			onscale?: (event: import('../app/pager').ScaleEventData) => void;
+			onscaleEnd?: () => void;
 		};
 	}
 }

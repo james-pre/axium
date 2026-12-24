@@ -5,6 +5,7 @@ import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.MotionEvent;
+import android.view.ScaleGestureDetector;
 import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
@@ -18,6 +19,12 @@ public class PagerLayout extends GridLayout {
 
 		/** Runs once a swipe ends on another page, which must become the middle one. */
 		void onPage(int direction);
+
+		/** Runs while pinching around a height in this view, in pixels. */
+		void onScale(float factor, float focus);
+
+		/** Runs once pinching ends. */
+		void onScaleEnd();
 	}
 
 	/** In milliseconds */
@@ -25,6 +32,7 @@ public class PagerLayout extends GridLayout {
 
 	private final int touchSlop;
 	private final int minimumVelocity;
+	private final ScaleGestureDetector scaleDetector;
 	private Listener listener;
 	private VelocityTracker velocity;
 	private ValueAnimator animator;
@@ -32,6 +40,7 @@ public class PagerLayout extends GridLayout {
 	private float startY;
 	private float offset;
 	private boolean dragging;
+	private boolean scaling;
 
 	public PagerLayout(Context context) {
 		super(context);
@@ -39,6 +48,24 @@ public class PagerLayout extends GridLayout {
 		touchSlop = configuration.getScaledTouchSlop();
 		minimumVelocity = configuration.getScaledMinimumFlingVelocity() * 4;
 		setClipChildren(true);
+		scaleDetector = new ScaleGestureDetector(context, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+			@Override
+			public boolean onScaleBegin(ScaleGestureDetector detector) {
+				return !dragging;
+			}
+
+			@Override
+			public boolean onScale(ScaleGestureDetector detector) {
+				if (listener != null) listener.onScale(detector.getScaleFactor(), detector.getFocusY());
+				return true;
+			}
+
+			@Override
+			public void onScaleEnd(ScaleGestureDetector detector) {
+				if (listener != null) listener.onScaleEnd();
+			}
+		});
+		scaleDetector.setQuickScaleEnabled(false);
 	}
 
 	public void setListener(Listener value) {
@@ -54,6 +81,22 @@ public class PagerLayout extends GridLayout {
 	protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
 		super.onLayout(changed, left, top, right, bottom);
 		arrange();
+	}
+
+	/** Leaves touches to the pages until pinching starts. */
+	@Override
+	public boolean dispatchTouchEvent(MotionEvent event) {
+		if (event.getActionMasked() == MotionEvent.ACTION_DOWN) scaling = false;
+		scaleDetector.onTouchEvent(event);
+		if (scaling) return true;
+		if (!scaleDetector.isInProgress()) return super.dispatchTouchEvent(event);
+
+		scaling = true;
+		MotionEvent cancel = MotionEvent.obtain(event);
+		cancel.setAction(MotionEvent.ACTION_CANCEL);
+		super.dispatchTouchEvent(cancel);
+		cancel.recycle();
+		return true;
 	}
 
 	@Override

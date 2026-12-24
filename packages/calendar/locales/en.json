@@ -10,6 +10,8 @@
 	"calendar": {
 		"new_event": "New Event",
 		"today": "Today",
+		"zoom_in": "Zoom in",
+		"zoom_out": "Zoom out",
 		"list_owned": "My Calendars",
 		"list_shared": "Shared Calendars",
 		"delete_confirm": "Are you sure you want to delete the calendar \"{name}\"?",

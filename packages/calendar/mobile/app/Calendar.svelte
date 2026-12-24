@@ -36,6 +36,7 @@
 	import { requested, screens } from './screens.svelte';
 	import { currentUser, findEvent, openCalendars, preferences, store } from './store.svelte';
 	import { calendarSync, pullCalendars } from './sync';
+	import type { ScaleEventData } from './pager';
 	import TimeGrid from './TimeGrid.svelte';
 
 	const { account }: { account: AccountInfo } = $props();
@@ -47,6 +48,7 @@
 	type View = (typeof views)[number];
 
 	const viewKey = 'calendar.view';
+	const hourHeightKey = 'calendar.hour_height';
 	const viewIcons = { schedule: list, day: calendarDay, week: calendarWeek, month: calendarDays };
 	const firstDay = firstDayOfWeek();
 
@@ -74,8 +76,33 @@
 		return [first.subtract(steps[view]), first, first.add(steps[view])];
 	});
 
+	let hourHeight = $state(ApplicationSettings.getNumber(hourHeightKey, 56));
+
 	/** Where the hours are scrolled to, starting a little before now */
-	const scroll = { offset: Math.max(0, now.hour - 2) * 56, views: new Set<ScrollView>() };
+	const scroll = { offset: Math.max(0, now.hour - 2) * untrack(() => hourHeight), views: new Set<ScrollView>(), isZooming: false };
+
+	/** Where the fingers were at the last change while pinching */
+	let lastFocus: number | undefined;
+
+	/** Changes the height of the hours, keeping the time that is pinched around between the fingers. */
+	function zoom({ object: pager, factor, focus }: ScaleEventData): void {
+		const shownView = [...scroll.views].find(view => Math.abs(view.getLocationRelativeTo(pager)?.x ?? Infinity) < 1);
+		if (!shownView) return;
+		scroll.isZooming = true;
+		const { y: top } = shownView.getLocationRelativeTo(pager);
+		const height = Math.min(Math.max(hourHeight * factor, 24), 240);
+		const end = height * 24 - shownView.getActualSize().height;
+		const offset = ((scroll.offset + (lastFocus ?? focus) - top) * height) / hourHeight - (focus - top);
+		scroll.offset = Math.min(Math.max(offset, 0), Math.max(end, 0));
+		lastFocus = focus;
+		hourHeight = height;
+	}
+
+	function endZoom(): void {
+		scroll.isZooming = false;
+		lastFocus = undefined;
+		ApplicationSettings.setNumber(hourHeightKey, hourHeight);
+	}
 
 	function setView(selected: View): void {
 		if (selected == view) {
@@ -261,6 +288,8 @@
 						row="2"
 						onswipeStart={() => scroll.views.forEach(view => view.scrollToVerticalOffset(scroll.offset, false))}
 						onpage={event => flushSync(() => (date = pages[event.direction + 1]))}
+						onscale={zoom}
+						onscaleEnd={endZoom}
 					>
 						{#each pages as page (page.toString())}
 							<gridLayout>
@@ -271,6 +300,7 @@
 										days={view == 'week' ? weekDaysFor(page, firstDay) : [page]}
 										{now}
 										{scroll}
+										{hourHeight}
 										onopen={open}
 										oncreate={start => screens.push({ kind: 'editor', id: null, initial: { start } })}
 										onday={openDay}

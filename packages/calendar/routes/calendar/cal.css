@@ -93,6 +93,13 @@ div.attendees {
 		font-weight: normal;
 	}
 
+	.zoom {
+		display: flex;
+		gap: 1em;
+		margin-left: auto;
+		padding-right: 1em;
+	}
+
 	@media (width < 700px) {
 		margin: 0 1em;
 
@@ -133,26 +140,43 @@ div.attendees {
 	display: flex;
 	width: 100%;
 	height: 100%;
-	padding: 1em;
+	padding: 0 0 1em 1em;
 	border-radius: 1em;
 	background-color: var(--bg-menu);
-	--day-header-height: 5.9rem;
+	overflow: hidden auto;
+	scrollbar-width: thin;
+	isolation: isolate;
+	--day-header-height: 6.9rem;
+
+	.hours-container,
+	.cal-content {
+		height: calc(var(--day-header-height) + (100% - var(--day-header-height)) * var(--zoom));
+	}
 
 	.cal-content {
 		display: flex;
 		width: 100%;
-		height: 100%;
 		justify-content: space-around;
 	}
 }
 
-#hours {
+.hours-container {
 	display: flex;
 	flex-direction: column;
-	align-items: stretch;
 	text-align: right;
-	overflow-x: visible;
-	margin-top: var(--day-header-height);
+
+	.time-zone {
+		position: sticky;
+		top: 0;
+		z-index: 11;
+		height: var(--day-header-height);
+		flex-shrink: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: flex-end;
+		background-color: var(--bg-menu);
+		box-shadow: 0 0.6em var(--bg-menu);
+	}
 
 	/* Labels are centered on the line at the top of their hour */
 	.hour {
@@ -178,6 +202,18 @@ div.attendees {
 			width: calc(100vw - 5em);
 		}
 	}
+
+	.time-zone .hour {
+		flex: none;
+	}
+}
+
+#hours {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	flex: 1 1 0;
+	min-height: 0;
 }
 
 .day {
@@ -198,6 +234,11 @@ div.attendees {
 	height: var(--day-header-height);
 	flex-shrink: 0;
 	min-width: 0;
+	position: sticky;
+	top: 0;
+	z-index: 10;
+	padding-top: 1em;
+	background-color: var(--bg-menu);
 }
 
 .day-label {

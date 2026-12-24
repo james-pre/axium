@@ -46,8 +46,10 @@
 	import { toast } from '@axium/client/toast';
 	import { push, savedSyncStore } from '@axium/client/web';
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
+	import { snapshot } from '$app/navigation';
 	import { useSwipe } from 'svelte-gestures';
-	import { untrack } from 'svelte';
+	import { flushSync, untrack } from 'svelte';
+	import { on } from 'svelte/events';
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as z from 'zod';
 	import './cal.css';
@@ -158,8 +160,86 @@
 	}
 
 	const hourLabels = Array.from({ length: 24 }, (_, hour) =>
-		hour ? Temporal.PlainTime.from({ hour }).toLocaleString(undefined, { hour: 'numeric' }) : timeZoneName
+		hour ? Temporal.PlainTime.from({ hour }).toLocaleString(undefined, { hour: 'numeric' }) : ''
 	);
+
+	const maxZoom = 8;
+
+	let grid = $state<HTMLDivElement>()!,
+		/** The height of the hours, relative to the height at which the whole day fits */
+		zoom = $state(1),
+		isPinching = false;
+
+	/** Changes the zoom, moving the time at the height `from` in the window to `to` */
+	function zoomTo(value: number, from: number, to: number = from): void {
+		const hours = grid.querySelector('#hours')!;
+		const before = hours.getBoundingClientRect();
+		const position = (from - before.top) / before.height;
+		flushSync(() => (zoom = Math.min(Math.max(value, 1), maxZoom)));
+		const after = hours.getBoundingClientRect();
+		grid.scrollTop += after.top + position * after.height - to;
+	}
+
+	/** Zooms around the middle of the shown hours. */
+	function zoomBy(factor: number): void {
+		const { top, bottom } = grid.getBoundingClientRect();
+		zoomTo(zoom * factor, (top + bottom) / 2);
+	}
+
+	/** Zooms when pinching, or when scrolling with the control key held. */
+	function zoomable(element: HTMLElement): () => void {
+		let distance = 0,
+			center = 0;
+
+		function measure([first, second]: TouchList): void {
+			distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+			center = (first.clientY + second.clientY) / 2;
+		}
+
+		const stops = [
+			on(
+				element,
+				'wheel',
+				event => {
+					if (!event.ctrlKey) return;
+					event.preventDefault();
+					const lines = event.deltaMode == WheelEvent.DOM_DELTA_LINE ? 40 : 1;
+					zoomTo(zoom * Math.exp((-event.deltaY * lines) / 400), event.clientY);
+				},
+				{ passive: false }
+			),
+			on(element, 'touchstart', ({ touches }) => {
+				isPinching = touches.length > 1;
+				if (touches.length == 2) measure(touches);
+			}),
+			on(
+				element,
+				'touchmove',
+				event => {
+					if (event.touches.length != 2) return;
+					if (event.cancelable) event.preventDefault();
+					const previous = { distance, center };
+					measure(event.touches);
+					zoomTo((zoom * distance) / previous.distance, previous.center, center);
+				},
+				{ passive: false }
+			),
+			on(element, 'touchend', ({ touches }) => {
+				if (touches.length == 2) measure(touches);
+			}),
+		];
+		return () => stops.forEach(stop => stop());
+	}
+
+	// keeps the zoom when reloading or coming back to the page
+	snapshot({
+		id: 'calendar.zoom',
+		capture: () => ({ zoom, scroll: grid.scrollTop }),
+		restore(saved) {
+			flushSync(() => (zoom = saved.zoom));
+			grid.scrollTop = saved.scroll;
+		},
+	});
 
 	let dialogs = $state<Record<string, HTMLDialogElement>>({}),
 		hiddenCalIds = new SvelteSet<string>();
@@ -327,6 +407,16 @@
 		<!-- shared -->
 		<span class="label">{weekDays[0].toLocaleString(undefined, { month: 'long', year: 'numeric' })}</span>
 
+		<!-- desktop -->
+		<div class="zoom mobile-hide">
+			<button class="reset" disabled={zoom <= 1} aria-label={text('calendar.zoom_out')} onclick={() => zoomBy(1 / 1.5)}>
+				<Icon i="magnifying-glass-minus" />
+			</button>
+			<button class="reset" disabled={zoom >= maxZoom} aria-label={text('calendar.zoom_in')} onclick={() => zoomBy(1.5)}>
+				<Icon i="magnifying-glass-plus" />
+			</button>
+		</div>
+
 		<!-- mobile -->
 		<button class="reset mobile-only" onclick={() => (weekStart = startOfWeek(today, firstDay))}>
 			<span class="day-number today">{today.day}</span>
@@ -434,9 +524,12 @@
 	</div>
 	<div
 		id="cal"
+		bind:this={grid}
+		style:--zoom={zoom}
+		{@attach zoomable}
 		{...useSwipe(
 			e => {
-				if (e.detail.pointerType != 'touch') return;
+				if (e.detail.pointerType != 'touch' || isPinching) return;
 				switch (e.detail.direction) {
 					case 'left':
 						moveWeeks(1);
@@ -451,10 +544,13 @@
 			() => ({ touchAction: 'pan-y' })
 		)}
 	>
-		<div id="hours" class="subtle">
-			{#each hourLabels as label}
-				<span class="hour">{label}</span>
-			{/each}
+		<div class="hours-container subtle">
+			<div class="time-zone"><span class="hour">{timeZoneName}</span></div>
+			<div id="hours">
+				{#each hourLabels as label}
+					<span class="hour">{label}</span>
+				{/each}
+			</div>
 		</div>
 		<div class="cal-content week">
 			{#each weekDays as day (day.toString())}

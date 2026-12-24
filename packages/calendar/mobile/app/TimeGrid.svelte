@@ -17,6 +17,7 @@
 		days,
 		now,
 		scroll,
+		hourHeight,
 		onopen,
 		oncreate,
 		onday,
@@ -24,14 +25,14 @@
 		days: Temporal.PlainDate[];
 		now: Temporal.ZonedDateTime;
 		/** Where the hours are scrolled to, shared between pages */
-		scroll: { offset: number; views: Set<ScrollView> };
+		scroll: { offset: number; views: Set<ScrollView>; isZooming: boolean };
+		hourHeight: number;
 		onopen(occurrence: Occurrence): void;
 		/** Runs with the time that was tapped */
 		oncreate(start: Temporal.ZonedDateTime): void;
 		onday(day: Temporal.PlainDate): void;
 	} = $props();
 
-	const hourHeight = 56;
 	/** How many all-day events are shown before the rest are only counted */
 	const allDayLimit = 3;
 
@@ -60,10 +61,11 @@
 		})
 	);
 
-	function setup(view: ScrollView): void {
-		scroll.views.add(view);
-		// the hours have no height until they are laid out
-		view.once('layoutChanged', () => view.scrollToVerticalOffset(scroll.offset, false));
+	let view: ScrollView | undefined;
+
+	function setup(loaded: ScrollView): void {
+		view = loaded;
+		scroll.views.add(loaded);
 	}
 
 	/** Creates an event at the half hour that was tapped. */
@@ -102,12 +104,14 @@
 		row="2"
 		onloaded={event => setup(event.object as ScrollView)}
 		onunloaded={event => scroll.views.delete(event.object as ScrollView)}
-		onscroll={event => (scroll.offset = event.scrollY)}
+		onscroll={event => {
+			if (!scroll.isZooming) scroll.offset = event.scrollY;
+		}}
 	>
-		<gridLayout height={hourHeight * 24} {columns}>
+		<gridLayout height={hourHeight * 24} {columns} onlayoutChanged={() => view?.scrollToVerticalOffset(scroll.offset, false)}>
 			{#each hours as { hour, label }}
-				<label col="0" class="subtle hour" text={label} marginTop={hour * hourHeight - 8} verticalAlignment="top" />
-				<stackLayout col="1" colSpan={days.length} class="line" marginTop={hour * hourHeight} verticalAlignment="top" />
+				<label col="0" class="subtle hour" text={label} marginTop="{hour / 0.24}%" translateY={-8} verticalAlignment="top" />
+				<stackLayout col="1" colSpan={days.length} class="line" marginTop="{hour / 0.24}%" verticalAlignment="top" />
 			{/each}
 
 			{#each shown as { day, placed }, i (day.toString())}
@@ -122,8 +126,8 @@
 							style="background-color: {backgroundColor(color)}; color: {textColor(color)}; {answerStyle(event)}"
 							verticalAlignment="top"
 							horizontalAlignment="left"
-							marginTop={(start / 60) * hourHeight}
-							height={((end - start) / 60) * hourHeight - 1}
+							marginTop="{start / 14.4}%"
+							height="{(end - start) / 14.4}%"
 							width="{100 / total}%"
 							marginLeft="{(100 / total) * column}%"
 							ontap={() => onopen(occurrence)}
@@ -134,10 +138,10 @@
 									text={event.summary || text('calendar.mobile.untitled')}
 									textWrap
 								/>
-								{#if isSingle && end - start >= 45}
+								{#if isSingle && ((end - start) / 60) * hourHeight >= 42}
 									<label class="subtle times" text={formatEventTimes(event)} textWrap />
 								{/if}
-								{#if isSingle && event.location && end - start >= 60}
+								{#if isSingle && event.location && ((end - start) / 60) * hourHeight >= 56}
 									<label class="subtle times" text={event.location} />
 								{/if}
 							</stackLayout>
@@ -148,7 +152,7 @@
 					<stackLayout
 						col={i + 1}
 						class="now"
-						marginTop={((now.hour * 60 + now.minute) / 60) * hourHeight - 1}
+						marginTop="{(now.hour * 60 + now.minute) / 14.4}%"
 						verticalAlignment="top"
 						isUserInteractionEnabled={false}
 					/>
