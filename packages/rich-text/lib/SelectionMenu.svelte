@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { Icon } from '@axium/client/components';
+	import Icon from '@axium/client/components/Icon';
 	import type { RichTextAction, RichTextContext } from './actions.js';
 
 	const {

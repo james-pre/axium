@@ -1,6 +1,6 @@
 <script lang="ts" generics="Data">
 	import { text } from '@axium/client';
-	import { Icon } from '@axium/client/components';
+	import Icon from '@axium/client/components/Icon';
 	import type { Snippet } from 'svelte';
 	import type { SuggestionItem } from './nodes.svelte.js';
 

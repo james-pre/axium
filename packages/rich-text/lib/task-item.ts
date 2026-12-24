@@ -1,5 +1,5 @@
 import { text } from '@axium/client';
-import { Icon } from '@axium/client/components';
+import Icon from '@axium/client/components/Icon';
 import { TaskItem as BaseTaskItem } from '@tiptap/extension-list';
 import { mount, unmount } from 'svelte';
 
