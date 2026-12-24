@@ -26,14 +26,20 @@ function serveMedia(req: Request, base: string, name: string): Response {
 	if (!media) error(404, 'The file for this media is missing');
 
 	// The file on disk is the source of truth; the recorded upload size can be for a different container
-	let size: bigint;
+	let size: bigint, mtimeMs: bigint;
 	try {
-		({ size } = statSync(media.path, { bigint: true }));
+		({ size, mtimeMs } = statSync(media.path, { bigint: true }));
 	} catch {
 		error(404, 'The file for this media is missing');
 	}
 
-	const range = req.headers.get('range');
+	/** Lets clients that were interrupted continue, as long as the file is still the same one */
+	const etag = `"${size}-${mtimeMs}"`;
+
+	const expected = req.headers.get('if-match');
+	if (expected && expected != '*' && expected != etag) return new Response(null, { status: 412 });
+
+	const range = (req.headers.get('if-range') ?? etag) == etag ? req.headers.get('range') : null;
 
 	const parsed = parseRequestRange(size, range);
 	const { start } = parsed;
@@ -49,6 +55,7 @@ function serveMedia(req: Request, base: string, name: string): Response {
 	}
 
 	const headers: HeadersInit = {
+		ETag: etag,
 		'Accept-Ranges': 'bytes',
 		'Content-Length': String(end - start + 1),
 		'Content-Type': media.type,

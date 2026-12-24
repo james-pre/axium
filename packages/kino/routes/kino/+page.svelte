@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Boundary } from '@axium/client/components';
-	import { MediaGrid, RecentGrid } from '@axium/kino/components';
+	import { CardGrid, MediaCard, MediaGrid, RecentGrid } from '@axium/kino/components';
+	import { offline, offlineStatus, offlineText } from '@axium/kino/offline';
 	import RecentSearches from './RecentSearches.svelte';
 
 	const { data } = $props();
@@ -25,6 +26,29 @@
 		</section>
 	{/if}
 </Boundary>
+
+{#if offline.groups.length}
+	<section>
+		<h2><a href="/kino/offline">{text('kino.offline.title')}</a></h2>
+		<CardGrid>
+			{#each offline.groups as { target, title, poster, items } (target.type + target.id)}
+				{const status = $derived(offlineStatus(items))}
+				<MediaCard
+					href="{target.type == 'movie' ? '/movies' : '/tv'}/{target.id}"
+					{title}
+					{poster}
+					progress={status.state == 'downloading' ? status.progress : undefined}
+					failed={status.state == 'failed'}
+					details={status.state != 'ready'
+						? offlineText(status)
+						: target.type == 'show'
+							? text('kino.offline.episodes', { count: items.length })
+							: ''}
+				/>
+			{/each}
+		</CardGrid>
+	</section>
+{/if}
 
 <Boundary error="page.kino.searches_failed" inline>
 	<RecentSearches items={await data.searches} />

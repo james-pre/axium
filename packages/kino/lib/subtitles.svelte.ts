@@ -1,6 +1,8 @@
 import * as preferences from '@axium/client/preferences';
+import { NetworkError } from '@axium/client/requests';
 import { addSubtitles, deleteSubtitles, getAudioTracks, getSubtitles, preferredSubtitles, subtitlesLabels } from '@axium/kino/client';
 import type { KinoAudioTrack, KinoMediaTarget, KinoSubtitles, KinoSubtitlesInit } from '@axium/kino/common';
+import { KinoPreferences } from '@axium/kino/common';
 import * as locales from '@james-pre/locales';
 
 /** The subtitles of a movie or episode, and which are shown. The choice is remembered for other titles and devices. */
@@ -21,7 +23,10 @@ export class SubtitlesState {
 		const [list, audio, preferred] = await Promise.all([
 			getSubtitles(this.target),
 			getAudioTracks(this.target),
-			preferences.get(this.userId, 'kino'),
+			preferences.get(this.userId, 'kino').catch(error => {
+				if (error instanceof NetworkError) return KinoPreferences.parse({});
+				throw error;
+			}),
 		]);
 		this.list = list;
 		this.audio = audio;
@@ -31,9 +36,9 @@ export class SubtitlesState {
 	async choose(subtitles: KinoSubtitles | null): Promise<void> {
 		this.selected = subtitles;
 		if (subtitles && (!subtitles.language || subtitles.forced)) return;
-		await preferences.set(this.userId, 'kino', {
-			subtitles: subtitles?.language ?? null,
-			hearing_impaired: !!subtitles?.hearing_impaired,
+		const chosen = { subtitles: subtitles?.language ?? null, hearing_impaired: !!subtitles?.hearing_impaired };
+		await preferences.set(this.userId, 'kino', chosen).catch(error => {
+			if (!(error instanceof NetworkError)) throw error;
 		});
 	}
 

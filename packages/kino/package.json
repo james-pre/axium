@@ -27,6 +27,8 @@
 		"./components/*": "./lib/*.svelte",
 		"./watch": "./lib/watch.svelte.js",
 		"./downloads": "./lib/downloads.svelte.js",
+		"./offline": "./lib/offline.svelte.js",
+		"./browser_files": "./lib/browserFiles.js",
 		"./subtitles": "./lib/subtitles.svelte.js"
 	},
 	"files": [

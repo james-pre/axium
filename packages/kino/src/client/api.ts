@@ -16,12 +16,14 @@ import type {
 	KinoSearchResults,
 	KinoSeason,
 	KinoStats,
+	KinoTimedView,
 	KinoView,
 	KinoViewFilter,
 	KinoViewInit,
 } from '../common.js';
 import { KinoUpload, targetsOverlap } from '../common.js';
 import { mediaTypeOf, type UploadFile } from './files.js';
+import { pendingView, pendingViews } from './progress.js';
 
 /** Build an absolute URL for one of kino's `/raw` endpoints */
 function raw(suffix: string): URL {
@@ -103,12 +105,20 @@ export async function getTv(id: number): Promise<kt.Tv> {
 	return await fetchAPI('GET', 'kino/tv/:id', undefined, String(id));
 }
 
+/** An episode with how far it was watched, including what the server doesn't have yet */
+function withPendingProgress(id: number, episode: KinoEpisode): KinoEpisode {
+	const pending = pendingView({ type: 'tv', id, season: episode.season_number, episode: episode.episode_number });
+	return pending ? { ...episode, progress: { position: pending.position, duration: pending.duration } } : episode;
+}
+
 export async function getSeason(id: number, season: number): Promise<KinoSeason> {
-	return await fetchAPI('GET', 'kino/tv/:id/season/:season', undefined, String(id), String(season));
+	const loaded = await fetchAPI('GET', 'kino/tv/:id/season/:season', undefined, String(id), String(season));
+	return { ...loaded, episodes: loaded.episodes?.map(episode => withPendingProgress(id, episode)) };
 }
 
 export async function getEpisode(id: number, season: number, episode: number): Promise<KinoEpisode> {
-	return await fetchAPI('GET', 'kino/tv/:id/season/:season/episode/:episode', undefined, String(id), String(season), String(episode));
+	const args = [String(id), String(season), String(episode)] as const;
+	return withPendingProgress(id, await fetchAPI('GET', 'kino/tv/:id/season/:season/episode/:episode', undefined, ...args));
 }
 
 /** The episodes either side of the one being watched, so viewers can move through a show without going back to the season page. */
@@ -143,17 +153,41 @@ export async function getAdjacentEpisodes(
 	return { previous, next };
 }
 
+async function viewOf({ viewedAt, position, duration, ...target }: KinoTimedView): Promise<KinoView> {
+	const progress = { viewedAt, position, duration };
+	if (target.type == 'movie') return { type: 'movie', ...progress, movie: await getMovie(target.id) };
+	const [show, episode] = await Promise.all([getTv(target.id), getEpisode(target.id, target.season, target.episode)]);
+	return { type: 'tv', ...progress, show, episode };
+}
+
+function matchesFilter(view: KinoTimedView, { type, id, season }: KinoViewFilter): boolean {
+	if ((type && view.type != type) || (id !== undefined && view.id != id)) return false;
+	return season === undefined || (view.type == 'tv' && view.season == season);
+}
+
 /** Recently watched items, most recent first */
 export async function getViews(filter: KinoViewFilter & { type: 'movie' }): Promise<(KinoView & { type: 'movie' })[]>;
 export async function getViews(filter: KinoViewFilter & { type: 'tv' }): Promise<(KinoView & { type: 'tv' })[]>;
 export async function getViews(filter?: KinoViewFilter): Promise<KinoView[]>;
 export async function getViews(filter: KinoViewFilter = {}): Promise<KinoView[]> {
-	return await fetchAPI('GET', 'kino/views', filter);
-}
+	const views = await fetchAPI('GET', 'kino/views', filter);
+	const pending = [...pendingViews().values()].filter(view => matchesFilter(view, filter));
+	if (!pending.length) return views;
 
-/** Record that something was watched, and how far through it the viewer is */
-export async function recordView(init: KinoViewInit): Promise<KinoView> {
-	return await fetchAPI('PUT', 'kino/views', init);
+	const loaded = await Promise.allSettled(pending.map(viewOf));
+	const all = [...loaded.flatMap(result => (result.status == 'fulfilled' ? result.value : [])), ...views];
+	const isListed = new Set<string>();
+
+	return all
+		.sort((first, second) => second.viewedAt.getTime() - first.viewedAt.getTime())
+		.filter(view => {
+			// Shows are only listed once, unless the list is about one of them
+			const { season_number, episode_number } = view.type == 'tv' ? view.episode : {};
+			const key = view.type == 'movie' ? `movie-${view.movie.id}` : `tv-${view.show.id}`;
+			const fullKey = filter.id === undefined ? key : [key, season_number, episode_number].join('-');
+			return !isListed.has(fullKey) && isListed.add(fullKey);
+		})
+		.slice(0, filter.limit);
 }
 
 /**

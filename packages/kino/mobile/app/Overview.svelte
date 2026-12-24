@@ -2,12 +2,13 @@
 	import { mediaDate, mediaKey, mediaTitle, releaseYear, targetLabel, type RecentEntry } from '@axium/kino/client';
 	import { viewProgress, type KinoView } from '@axium/kino/common';
 	import { downloads } from '@axium/kino/downloads';
+	import { offline, offlineStatus, offlineText } from '@axium/kino/offline';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import Carousel from './Carousel.svelte';
 	import MediaCard from './MediaCard.svelte';
 	import { watchView } from './play';
-	import { openMedia, openTarget } from './screens.svelte';
+	import { openMedia, openTarget, screens } from './screens.svelte';
 	import { loadDownloadTitles, recentSearchEntries, store } from './store.svelte';
 
 	const {
@@ -78,6 +79,28 @@
 									openMedia(
 										view.type == 'movie' ? { type: 'movie', id: view.movie.id } : { type: 'tv', id: view.show.id }
 									)}
+							/>
+						{/each}
+					</Carousel>
+				{/if}
+
+				{#if offline.groups.length}
+					<Carousel title={text('kino.offline.title')} onmore={() => screens.push({ kind: 'offline' })}>
+						{#each offline.groups as { target, title, poster, items } (target.type + target.id)}
+							{const status = $derived(offlineStatus(items))}
+							<MediaCard
+								path={poster}
+								{title}
+								detail={status.state != 'ready'
+									? offlineText(status)
+									: target.type == 'show'
+										? text('kino.offline.episodes', { count: items.length })
+										: ''}
+								failed={status.state == 'failed'}
+								progress={status.state == 'downloading' ? status.progress : undefined}
+								width={cardWidth}
+								marginRight={12}
+								ontap={() => screens.push({ kind: target.type, id: target.id })}
 							/>
 						{/each}
 					</Carousel>

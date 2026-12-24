@@ -1,4 +1,5 @@
 import { fetchAPI } from '@axium/client/requests';
+import type { SyncStore } from '@axium/client/sync';
 import {
 	getAddOptions,
 	getRecentSearches,
@@ -9,14 +10,19 @@ import {
 	getViews,
 	mediaKey,
 	pinnedDownloads,
+	queueViews,
 	recentEntries,
 	targetKey,
 	type Media,
 } from '@axium/kino/client';
 import type { KinoAddOptions, KinoSearchResults, KinoStats, KinoView } from '@axium/kino/common';
 import { downloads, watchDownloads } from '@axium/kino/downloads';
-import { connectWhileOpen } from '@axium/mobile/sync';
+import { offline } from '@axium/kino/offline';
+import type { AccountInfo } from '@axium/mobile/account';
+import { saveAccountResponses } from '@axium/mobile/savedResponses';
+import { accountChangeQueue, connectWhileOpen } from '@axium/mobile/sync';
 import { SvelteMap } from 'svelte/reactivity';
+import { openDeviceFiles } from './offline';
 
 export const store = $state<{
 	movies: KinoSearchResults | null;
@@ -41,6 +47,24 @@ export const store = $state<{
 	version: 0,
 	playing: false,
 });
+
+/** Endpoints whose responses are only right at the time */
+const neverSaved = ['kino/downloads', 'kino/remux'];
+
+function isSaved(endpoint: string): boolean {
+	if (endpoint == 'session' || endpoint == 'users/:id/preferences/:appId') return true;
+	return endpoint.startsWith('kino') && !neverSaved.some(name => endpoint.startsWith(name));
+}
+
+let queue: SyncStore;
+
+/** Uses what is saved on the device for an account. This has to happen before anything is loaded. */
+export function openStore(account: AccountInfo): void {
+	saveAccountResponses(account, isSaved);
+	queue = accountChangeQueue(account);
+	queueViews(queue);
+	offline.use(openDeviceFiles(account));
+}
 
 let closeConnection: (() => void) | undefined;
 
@@ -80,6 +104,7 @@ export async function loadStats(): Promise<void> {
 }
 
 export async function load(): Promise<void> {
+	await queue.flush();
 	await Promise.all([loadAccess(), loadLibrary(), loadHistory()]);
 }
 

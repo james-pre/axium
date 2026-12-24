@@ -1,4 +1,4 @@
-import { fetchAPI, token } from '@axium/client/requests';
+import { fetchAPI, getSaved, NetworkError, token } from '@axium/client/requests';
 import { text } from '@james-pre/locales';
 import { subtitlesURL } from './api.js';
 import type { KinoAudioTrack, KinoMediaTarget, KinoPreferences, KinoSubtitles, KinoSubtitlesInit } from '../common.js';
@@ -108,9 +108,14 @@ export function parseCues(content: string): Cue[] {
 
 /** Loads subtitles for players that draw the lines themselves. */
 export async function getCues(id: string): Promise<Cue[]> {
-	const response = await fetch(subtitlesURL(id), { headers: token ? { Authorization: 'Bearer ' + token } : {} });
-	if (!response.ok) throw new Error(text('kino.subtitles.load_failed'));
-	return parseCues(await response.text());
+	const content = await getSaved('subtitles ' + id, async () => {
+		const response = await fetch(subtitlesURL(id), { headers: token ? { Authorization: 'Bearer ' + token } : {} }).catch(cause => {
+			throw new NetworkError(text('kino.subtitles.load_failed'), { cause });
+		});
+		if (!response.ok) throw new Error(text('kino.subtitles.load_failed'));
+		return await response.text();
+	});
+	return parseCues(content as string);
 }
 
 /** The lines to show at a position, in seconds */

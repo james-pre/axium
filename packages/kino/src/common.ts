@@ -257,6 +257,10 @@ export const KinoViewInit = z.discriminatedUnion('type', [
 ]);
 export type KinoViewInit = z.infer<typeof KinoViewInit>;
 
+/** Something that was watched at a time, which can be in the past when the viewer was offline */
+export const KinoTimedView = KinoViewInit.and(z.object({ viewedAt: z.coerce.date() }));
+export type KinoTimedView = z.infer<typeof KinoTimedView>;
+
 /**
  * Identifies a movie or episode without the progress fields.
  * `Omit` is distributed over the union, since applying it directly would collapse to the shared keys.
@@ -358,6 +362,13 @@ declare module '@axium/core/apps' {
 		kino: typeof KinoPreferences;
 	}
 }
+
+/** What can be kept on a device */
+export const KinoOfflineTarget = z.discriminatedUnion('type', [
+	...KinoDownloadTarget.options,
+	z.object({ type: z.literal('show'), id: z.int().positive() }),
+]);
+export type KinoOfflineTarget = z.infer<typeof KinoOfflineTarget>;
 
 /** Whether two targets include any of the same movie or episodes */
 export function targetsOverlap(a: KinoDownloadTarget, b: KinoDownloadTarget): boolean {
@@ -507,7 +518,8 @@ const KinoAPI = {
 	},
 	'kino/views': {
 		GET: [KinoViewFilter, KinoView.array()],
-		PUT: [KinoViewInit, KinoView],
+		/** `viewedAt` defaults to now, and older views than the one the server has are ignored */
+		PUT: [KinoViewInit.and(z.object({ viewedAt: z.coerce.date().optional() })), KinoView],
 	},
 	'kino/tv': {
 		GET: kt.Tv.array(),

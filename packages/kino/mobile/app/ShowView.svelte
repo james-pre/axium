@@ -5,6 +5,7 @@
 	import { text } from '@james-pre/locales';
 	import Detail from './Detail.svelte';
 	import MediaCard from './MediaCard.svelte';
+	import OfflineButton from './OfflineButton.svelte';
 	import { watchEpisode } from './play';
 	import { Resource } from './resource.svelte';
 	import { screens } from './screens.svelte';
@@ -52,6 +53,9 @@
 				detail="{text('kino.episode_code', { season: offered.season_number, episode: offered.episode_number })} {offered.name}"
 				ontap={() => watchEpisode(show, offered.season_number, offered.episode_number)}
 			/>
+		{/if}
+		{#if show}
+			<OfflineButton target={{ type: 'show', id }} name={show.name} margin="8 8 0 8" />
 		{/if}
 	{/snippet}
 

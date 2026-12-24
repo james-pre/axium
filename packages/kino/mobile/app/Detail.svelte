@@ -2,6 +2,7 @@
 	import { formatDay, imageURL } from '@axium/kino/client';
 	import type { ImageType } from '@axium/kino/common';
 	import Overlay from '@axium/mobile/components/Overlay';
+	import SavedImage from '@axium/mobile/components/SavedImage';
 	import { text } from '@james-pre/locales';
 	import { Screen } from '@nativescript/core';
 	import type { Snippet } from 'svelte';
@@ -65,7 +66,13 @@
 				<stackLayout class="Detail">
 					<gridLayout rows="auto">
 						{#if backdrop}
-							<image src={backdrop} height={backdropHeight} stretch="aspectFill" class="backdrop" verticalAlignment="top" />
+							<SavedImage
+								url={backdrop}
+								height={backdropHeight}
+								stretch="aspectFill"
+								class="backdrop"
+								verticalAlignment="top"
+							/>
 						{/if}
 						<gridLayout rows="auto" columns="auto, *" class="header" paddingTop={backdrop ? backdropHeight * 0.55 : 8}>
 							<Poster

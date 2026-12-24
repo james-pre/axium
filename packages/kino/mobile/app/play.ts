@@ -2,6 +2,7 @@ import { episodeDataURL, getAdjacentEpisodes, getEpisode, getMovie, getTv, getVi
 import type { KinoEpisode, KinoMovie, KinoProgress, KinoView, KinoViewTarget } from '@axium/kino/common';
 import { text } from '@james-pre/locales';
 import { navigate } from '@nativescript-community/svelte-native';
+import { deviceFiles } from './offline';
 import Player from './Player.svelte';
 import { store } from './store.svelte';
 
@@ -30,7 +31,7 @@ async function loadEpisode(show: Show, season: number, number: number): Promise<
 	if (!episode.upload) throw new Error(text('kino.not_uploaded'));
 
 	return {
-		src: episodeDataURL(show.id, season, number),
+		src: deviceFiles.sourceOf({ type: 'episode', id: show.id, season, episode: number }) ?? episodeDataURL(show.id, season, number),
 		title: episode.name,
 		subtitle: `${show.name} ${text('kino.episode_code', { season, episode: number })}`,
 		target: { type: 'tv', id: show.id, season, episode: number },
@@ -48,7 +49,7 @@ function open(item: Playable): void {
 
 export function watchMovie(movie: KinoMovie, progress?: Partial<KinoProgress> | null): void {
 	open({
-		src: movieDataURL(movie.id),
+		src: deviceFiles.sourceOf({ type: 'movie', id: movie.id }) ?? movieDataURL(movie.id),
 		title: movie.title,
 		target: { type: 'movie', id: movie.id },
 		start: startOf(progress),

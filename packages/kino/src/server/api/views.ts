@@ -5,6 +5,7 @@ import { parseBody, parseSearch } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import type { KinoView } from '../../common.js';
 import { KinoViewFilter, KinoViewInit } from '../../common.js';
+import * as z from 'zod';
 import { getEpisode, getMovie, getTv } from '../db.js';
 
 /** How many recently watched items the home page shows */
@@ -121,10 +122,19 @@ addRoute({
 	async PUT(req): AsyncResult<'PUT', 'kino/views'> {
 		const { userId } = await requireSession(req);
 
-		const init = await parseBody(req, KinoViewInit);
+		const init = await parseBody(
+			req,
+			KinoViewInit.and(
+				z.object({
+					viewedAt: z.coerce
+						.date()
+						.max(new Date())
+						.catch(() => new Date()),
+				})
+			)
+		);
 
-		const viewedAt = new Date();
-		const { position, duration } = init;
+		const { position, duration, viewedAt } = init;
 
 		// The player sends this repeatedly while watching, so an existing row is updated in place
 		const progress = { viewedAt, position, duration: duration ?? null };
@@ -135,7 +145,7 @@ addRoute({
 			await database
 				.insertInto('kino_movie_views')
 				.values({ userId, id: init.id, ...progress })
-				.onConflict(b => b.columns(['userId', 'id']).doUpdateSet(progress))
+				.onConflict(b => b.columns(['userId', 'id']).doUpdateSet(progress).where('kino_movie_views.viewedAt', '<=', viewedAt))
 				.execute();
 
 			const upload = await database
@@ -152,7 +162,12 @@ addRoute({
 		await database
 			.insertInto('kino_tv_views')
 			.values({ userId, id: init.id, season_number: init.season, episode_number: init.episode, ...progress })
-			.onConflict(b => b.columns(['userId', 'id', 'season_number', 'episode_number']).doUpdateSet(progress))
+			.onConflict(b =>
+				b
+					.columns(['userId', 'id', 'season_number', 'episode_number'])
+					.doUpdateSet(progress)
+					.where('kino_tv_views.viewedAt', '<=', viewedAt)
+			)
 			.execute();
 
 		const upload = await database

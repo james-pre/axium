@@ -1,6 +1,7 @@
 import * as io from 'ioium';
 import type { KinoEpisode, KinoProgress, KinoSeason, KinoView, KinoViewInit, KinoViewTarget } from '../common.js';
-import { getSeason, recordView, recordViewClosing } from './api.js';
+import { getSeason, recordViewClosing } from './api.js';
+import { isQueueing, recordView } from './progress.js';
 
 /** How close to the end something counts as finished, in seconds */
 const finishedMargin = 10;
@@ -46,6 +47,8 @@ export class ProgressReporter {
 	/** Reports while the page is going away. */
 	reportClosing(position: number, duration: number): void {
 		const init = this.next(position, duration);
-		if (init) recordViewClosing(init);
+		if (!init) return;
+		if (isQueueing()) void recordView(init);
+		else recordViewClosing(init);
 	}
 }

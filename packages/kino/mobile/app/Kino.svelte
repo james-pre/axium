@@ -16,13 +16,14 @@
 	import EpisodeView from './EpisodeView.svelte';
 	import Library from './Library.svelte';
 	import MovieView from './MovieView.svelte';
+	import OfflineView from './OfflineView.svelte';
 	import Overview from './Overview.svelte';
 	import { closeScreen, screens } from './screens.svelte';
 	import Search from './Search.svelte';
 	import SeasonView from './SeasonView.svelte';
 	import ShowView from './ShowView.svelte';
 	import Stats from './Stats.svelte';
-	import { load, loadStats, stopFollowing, store } from './store.svelte';
+	import { load, loadStats, openStore, stopFollowing, store } from './store.svelte';
 	import UploadStatus from './UploadStatus.svelte';
 
 	const { account }: { account: AccountInfo } = $props();
@@ -40,6 +41,8 @@
 	};
 
 	let tab = $state<Tab>('home');
+
+	openStore(account);
 
 	/** Loads what the tab shows, keeping what is already there when that fails, such as offline. */
 	const loader = new Loader(() => (tab == 'stats' ? loadStats() : load()));
@@ -105,6 +108,8 @@
 		{const visibility = $derived(screen == screens.at(-1) ? 'visible' : 'hidden')}
 		{#if screen.kind == 'search'}
 			<Search rowSpan="2" {visibility} onclose={closeScreen} />
+		{:else if screen.kind == 'offline'}
+			<OfflineView rowSpan="2" {visibility} onclose={closeScreen} />
 		{:else if screen.kind == 'movie'}
 			<MovieView rowSpan="2" {visibility} id={screen.id} onclose={closeScreen} />
 		{:else if screen.kind == 'show'}

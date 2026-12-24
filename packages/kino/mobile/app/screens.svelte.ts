@@ -3,6 +3,7 @@ import type { KinoDownloadTarget } from '@axium/kino/common';
 
 export type Screen =
 	| { kind: 'search' }
+	| { kind: 'offline' }
 	| { kind: 'movie'; id: number }
 	| { kind: 'show'; id: number }
 	| { kind: 'season'; id: number; season: number }

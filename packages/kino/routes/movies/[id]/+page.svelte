@@ -35,6 +35,7 @@
 				bind:upload
 				watchHref="/movies/{movie.id}/watch"
 				dataURL={movieDataURL(movie.id, true)}
+				name={movie.title}
 				target={{ type: 'movie', id: movie.id }}
 				user={data.session?.user}
 				canDelete={data.session?.user.isAdmin}

@@ -7,6 +7,7 @@
 	import { bytes as formatBytes } from 'utilium/format';
 	import AddToLibrary from './AddToLibrary.svelte';
 	import FailedRemux from './FailedRemux.svelte';
+	import OfflineButton from './OfflineButton.svelte';
 
 	interface Props {
 		/** The upload backing this movie/episode, or nullish when nothing has been uploaded */
@@ -15,6 +16,7 @@
 		watchHref: string;
 		/** The `/raw` URL the file is downloaded from */
 		dataURL: string;
+		name: string;
 		/** The movie or episode, for downloading it */
 		target: KinoMediaTarget;
 		user?: Pick<User, 'id' | 'isAdmin'>;
@@ -28,7 +30,7 @@
 		deleteUpload?(): Promise<unknown>;
 	}
 
-	let { upload = $bindable(), watchHref, dataURL, target, user, canDelete, uploadFile, refresh, deleteUpload }: Props = $props();
+	let { upload = $bindable(), watchHref, dataURL, name, target, user, canDelete, uploadFile, refresh, deleteUpload }: Props = $props();
 
 	let deleteDialog = $state<HTMLDialogElement>();
 
@@ -53,6 +55,7 @@
 			<Icon i="download" />
 			{text('kino.download')}
 		</a>
+		<OfflineButton {target} {name} />
 		{#if canDelete && deleteUpload}
 			<button class="icon-text danger" onclick={() => deleteDialog?.showModal()}>
 				<Icon i="trash" />

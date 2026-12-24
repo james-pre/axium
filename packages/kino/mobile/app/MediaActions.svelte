@@ -10,6 +10,7 @@
 	import { bytes } from 'utilium/format';
 	import AddToLibrary from './AddToLibrary.svelte';
 	import FailedRemux from './FailedRemux.svelte';
+	import OfflineButton from './OfflineButton.svelte';
 	import { refresh, store } from './store.svelte';
 	import WatchButton from './WatchButton.svelte';
 
@@ -50,6 +51,7 @@
 {#if upload}
 	<stackLayout>
 		<WatchButton {progress} ontap={onwatch} />
+		<OfflineButton {target} {name} margin="8 8 0 8" />
 		<gridLayout rows="auto" columns="auto, auto, *" class="secondary-actions">
 			<gridLayout col="0" rows="auto" columns="auto, auto" class="action" ontap={() => attempt(() => downloadFile(upload))}>
 				<Icon col="0" icon={download} size={18} verticalAlignment="middle" marginRight={10} />
@@ -77,7 +79,7 @@
 
 <style>
 	.secondary-actions {
-		padding: 8 8 0 8;
+		padding: 0 8;
 	}
 
 	.action {

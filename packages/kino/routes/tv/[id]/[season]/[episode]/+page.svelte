@@ -45,6 +45,7 @@
 				bind:upload
 				watchHref="/tv/{show.id}/{season}/{episode.episode_number}/watch"
 				dataURL={episodeDataURL(show.id, season, episode.episode_number, true)}
+				name={episode.name}
 				target={{ type: 'episode', id: show.id, season, episode: episode.episode_number }}
 				user={data.session?.user}
 				canDelete={data.session?.user.isAdmin}

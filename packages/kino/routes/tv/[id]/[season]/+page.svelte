@@ -2,7 +2,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { text } from '@axium/client';
 	import { uploadSeasonDrop } from '@axium/kino/client/frontend';
-	import { AddToLibrary, DropZone, EpisodeList, MediaDetail, TvWatchButton } from '@axium/kino/components';
+	import { AddToLibrary, DropZone, EpisodeList, MediaDetail, OfflineButton, TvWatchButton } from '@axium/kino/components';
 
 	const { data } = $props();
 
@@ -39,6 +39,8 @@
 					user={data.session?.user}
 					onDownloadEnd={() => refreshAll()}
 				/>
+			{:else}
+				<OfflineButton target={{ type: 'season', id: show.id, season: season.season_number }} name={season.name} />
 			{/if}
 		{/snippet}
 

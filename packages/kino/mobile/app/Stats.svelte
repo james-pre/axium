@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { text } from '@james-pre/locales';
+	import { offline } from '@axium/kino/offline';
+	import Icon from '@axium/mobile/components/Icon';
+	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import { bytes } from 'utilium/format';
 	import Poster from './Poster.svelte';
-	import { openMedia } from './screens.svelte';
+	import { openMedia, screens } from './screens.svelte';
 	import { store } from './store.svelte';
 
 	const { refreshing, onrefresh, ...rest }: { refreshing: boolean; onrefresh(): void; [key: string]: unknown } = $props();
@@ -19,6 +22,16 @@
 	<pullToRefresh {refreshing} {onrefresh}>
 		<scrollView>
 			<stackLayout class="Stats">
+				<gridLayout rows="auto" columns="*, auto, auto" class="stat" ontap={() => screens.push({ kind: 'offline' })}>
+					<label col="0" text={text('kino.offline.title')} verticalAlignment="middle" />
+					<label
+						col="1"
+						class="subtle"
+						text={bytes(offline.items.reduce((total, item) => total + item.saved, 0))}
+						verticalAlignment="middle"
+					/>
+					<Icon col="2" icon={chevronRight} size={13} class="subtle" verticalAlignment="middle" marginLeft={10} />
+				</gridLayout>
 				{#if store.stats}
 					{const { counts, size, images, downloads, watched, largest } = $derived(store.stats)}
 

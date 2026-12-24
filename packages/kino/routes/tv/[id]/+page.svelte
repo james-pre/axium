@@ -2,7 +2,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { text } from '@axium/client';
 	import { uploadShowDrop } from '@axium/kino/client/frontend';
-	import { DropZone, MediaDetail, SeasonList, TvWatchButton } from '@axium/kino/components';
+	import { DropZone, MediaDetail, OfflineButton, SeasonList, TvWatchButton } from '@axium/kino/components';
 
 	const { data } = $props();
 
@@ -29,6 +29,7 @@
 	>
 		{#snippet actions()}
 			<TvWatchButton id={show.id} view={data.view} />
+			<OfflineButton target={{ type: 'show', id: show.id }} name={show.name} />
 		{/snippet}
 
 		<section>

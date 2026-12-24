@@ -64,6 +64,7 @@
 			"home": "Home",
 			"movies": "Movies",
 			"tv": "TV Shows",
+			"offline": "Offline",
 			"stats": "Stats"
 		},
 		"search": {
@@ -170,6 +171,45 @@
 		"aired": "Aired {date}",
 		"released": "Released {date}",
 		"unreleased": "Release date unknown",
+		"offline": {
+			"title": "Available offline",
+			"some": {
+				"one": "{count} episode available offline",
+				"other": "{count} episodes available offline"
+			},
+			"add": "Make available offline",
+			"confirm": {
+				"one": "Keep {count} episode on this device? It takes up {size}.",
+				"other": "Keep {count} episodes on this device? They take up {size}."
+			},
+			"confirm_action": "Download",
+			"nothing": "Nothing more here has been uploaded",
+			"preparing": "Preparing to download",
+			"waiting": "Waiting to download",
+			"waiting_wifi": "Waiting for Wi-Fi",
+			"waiting_connection": "Waiting for a connection",
+			"downloading": "Downloading, {progress}",
+			"downloading_many": "Downloading, {ready} of {total} done",
+			"failed": "Could not download this",
+			"no_space": "There isn't enough space on this device",
+			"episodes": {
+				"one": "{count} episode",
+				"other": "{count} episodes"
+			},
+			"add_rest": "Get the other episodes",
+			"retry": "Try again",
+			"open": "Open",
+			"remove": "Remove from this device",
+			"remove_action": "Remove",
+			"remove_confirm": "Remove {name} from this device? You can still watch it with a connection.",
+			"remove_all": "Remove everything",
+			"remove_all_confirm": "Remove everything you made available offline from this device?",
+			"manage": "Manage offline titles",
+			"used": "{size} used",
+			"free": "{size} free",
+			"empty": "Nothing is available offline yet. Open a movie, show, season or episode to keep it on this device.",
+			"wifi_only": "Only download on Wi-Fi"
+		},
 		"mobile": {
 			"retry": "Try again",
 			"filter_all": "All",

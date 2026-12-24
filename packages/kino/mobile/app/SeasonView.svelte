@@ -12,6 +12,7 @@
 	import AddToLibrary from './AddToLibrary.svelte';
 	import Detail from './Detail.svelte';
 	import { watchEpisode } from './play';
+	import OfflineButton from './OfflineButton.svelte';
 	import Poster from './Poster.svelte';
 	import { Resource } from './resource.svelte';
 	import { returnTo, screens } from './screens.svelte';
@@ -73,7 +74,8 @@
 		{/if}
 		{#if season && !hasUploads}
 			<AddToLibrary target={{ type: 'season', id, season: number }} canUpload />
-		{:else}
+		{:else if season}
+			<OfflineButton target={{ type: 'season', id, season: number }} name={season.name} margin="8 8 0 8" />
 			<UploadStatus margin="16 16 0 16" shown={targetUploads({ type: 'season', id, season: number })} />
 		{/if}
 	{/snippet}

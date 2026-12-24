@@ -1,0 +1,44 @@
+import { canKeepFiles, isKept, offlineFiles } from '@axium/client/web';
+import { targetDataURL, type OfflineBackend, type OfflineItem, type OfflineMedia } from '@axium/kino/client';
+import type { KinoMediaTarget } from '@axium/kino/common';
+
+function pathOf(target: KinoMediaTarget): string {
+	return new URL(targetDataURL(target)).pathname;
+}
+
+let backend: Promise<OfflineBackend> | undefined;
+
+async function openFiles(): Promise<OfflineBackend> {
+	const files = offlineFiles();
+	await files.loaded;
+
+	return {
+		list() {
+			let isFirst = true;
+			return files
+				.list()
+				.filter(({ path }) => path.startsWith('/raw/kino/'))
+				.map((file): OfflineItem => {
+					const item = { ...(file.data as OfflineMedia), size: file.size, saved: file.saved };
+					if (file.error) return { ...item, state: 'failed', detail: file.error };
+					if (isKept(file)) return { ...item, state: 'ready' };
+					const state = isFirst && navigator.onLine ? 'downloading' : 'waiting';
+					isFirst = false;
+					return { ...item, state };
+				});
+		},
+		onChange: listener => files.onChange(listener),
+		add: media => files.add(...media.map(item => ({ path: pathOf(item.target), size: item.size, data: item }))),
+		remove: targets => files.remove(...targets.map(pathOf)),
+		async free() {
+			const { quota = 0, usage = 0 } = await navigator.storage.estimate();
+			return quota - usage;
+		},
+		saveImage: url => fetch(url),
+	};
+}
+
+/** Keeps media in this browser, if it can. */
+export function browserFiles(): Promise<OfflineBackend | null> {
+	return canKeepFiles() ? (backend ??= openFiles()) : Promise.resolve(null);
+}
