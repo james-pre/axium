@@ -573,6 +573,9 @@ export async function apply(delta: Version, forceAbort: boolean = false): Promis
 		for (const [tableName, table] of Object.entries(delta.add_tables)) {
 			using _ = io.start('Adding table ' + tableName);
 			await data.createTable(tx.schema, tableName, table).execute();
+			for (const [triggerName, trigger] of Object.entries(table.triggers)) {
+				await sql.raw(data.createTrigger(tableName, triggerName, trigger)).execute(tx);
+			}
 			io.done();
 		}
 
