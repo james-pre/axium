@@ -1,6 +1,6 @@
 import { accountManager, accountType, currentAccount, loadAccount, tokenType, userDataKeys } from '@axium/mobile/account';
 import { fetchAPI, setPrefix, setToken } from '@axium/client/requests';
-import { Session, User, type NewSessionResponse } from '@axium/core';
+import { AuthInfo, Passkey, Session, User, type NewSessionResponse } from '@axium/core';
 import type { Feature } from '@axium/core/features';
 import { text } from '@james-pre/locales';
 import { ApplicationSettings } from '@nativescript/core';
@@ -10,11 +10,25 @@ import { resetPush, resumePush } from './push';
 const SessionInfo = z.object({ ...Session.shape, user: User });
 export interface SessionInfo extends z.infer<typeof SessionInfo> {}
 
-const sessionInfoKey = 'account.session';
+const AccountDetails = z.object({ passkeys: Passkey.array(), sessions: Session.array(), auth: AuthInfo });
+export interface AccountDetails extends z.infer<typeof AccountDetails> {}
 
-/** Saves the session and its user, so the account can be shown offline. */
-export function rememberSession(session: SessionInfo): void {
+const sessionInfoKey = 'account.session';
+const detailsKey = 'account.details';
+
+/** Saves the session with its user and the account's details, so they can be shown offline. */
+export function rememberSession(session: SessionInfo, details: AccountDetails): void {
 	ApplicationSettings.setString(sessionInfoKey, JSON.stringify(session));
+	ApplicationSettings.setString(detailsKey, JSON.stringify(details));
+}
+
+/** The details last remembered along with the session */
+export function rememberedDetails(): AccountDetails | null {
+	try {
+		return AccountDetails.nullable().parse(JSON.parse(ApplicationSettings.getString(detailsKey, 'null')));
+	} catch {
+		return null;
+	}
 }
 
 /** The session last remembered for the device account's user */
@@ -140,6 +154,7 @@ export function removeAccount(): void {
 	const account = currentAccount();
 	resetPush();
 	ApplicationSettings.remove(sessionInfoKey);
+	ApplicationSettings.remove(detailsKey);
 	if (account) accountManager().removeAccountExplicitly(account);
 	setToken(null);
 }

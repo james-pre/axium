@@ -8,7 +8,13 @@
 	import { withElevation } from './passkey';
 	import { removeAccount } from './session';
 
-	const { userId, current, initial, onended }: { userId: string; current: string; initial: Session[]; onended(): void } = $props();
+	const {
+		userId,
+		current,
+		initial,
+		readonly,
+		onended,
+	}: { userId: string; current: string; initial: Session[]; readonly: boolean; onended(): void } = $props();
 
 	let sessions = $derived(initial);
 
@@ -51,7 +57,7 @@
 
 <stackLayout class="card">
 	{#each sessions as session (session.id)}
-		<stackLayout class="session" ontap={() => attempt(() => manage(session))}>
+		<stackLayout class="session" ontap={() => !readonly && attempt(() => manage(session))}>
 			<wrapLayout>
 				<label text={sessionName(session)} textWrap marginRight={8} verticalAlignment="middle" />
 				{#if session.id == current}
@@ -65,7 +71,9 @@
 			<label class="subtle" text={text('SessionList.expires', { date: session.expires.toLocaleString() })} />
 		</stackLayout>
 	{/each}
-	<button class="danger" text={text('SessionList.logout_all_trigger')} ontap={() => attempt(logoutAll)} />
+	{#if !readonly}
+		<button class="danger" text={text('SessionList.logout_all_trigger')} ontap={() => attempt(logoutAll)} />
+	{/if}
 </stackLayout>
 
 <style>

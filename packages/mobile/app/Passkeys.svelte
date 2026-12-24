@@ -13,7 +13,7 @@
 	import trash from '@axium/mobile/icons/trash';
 	import { createPasskey } from './passkey';
 
-	const { userId, initial }: { userId: string; initial: Passkey[] } = $props();
+	const { userId, initial, readonly }: { userId: string; initial: Passkey[]; readonly: boolean } = $props();
 
 	let passkeys = $derived(initial);
 
@@ -49,7 +49,7 @@
 
 <stackLayout class="card">
 	{#each passkeys as passkey (passkey.id)}
-		<stackLayout class="passkey" ontap={() => attempt(() => manage(passkey))}>
+		<stackLayout class="passkey" ontap={() => !readonly && attempt(() => manage(passkey))}>
 			<label text={passkey.name || text('generic.unnamed')} class={passkey.name ? '' : 'subtle'} />
 			<gridLayout rows="auto" columns="auto, *" class="detail">
 				<Icon col="0" icon={passkey.deviceType == 'multiDevice' ? laptopMobile : mobile} size={14} verticalAlignment="middle" />
@@ -75,10 +75,12 @@
 	{#if passkeys.length == 1}
 		<label class="subtle" text={text('page.account.passkeys.min_one')} textWrap />
 	{/if}
-	<gridLayout rows="auto" columns="auto, auto" class="add" horizontalAlignment="center" ontap={() => attempt(create)}>
-		<Icon col="0" icon={plus} size={16} verticalAlignment="middle" />
-		<label col="1" text={text('mobile.account.add_passkey')} />
-	</gridLayout>
+	{#if !readonly}
+		<gridLayout rows="auto" columns="auto, auto" class="add" horizontalAlignment="center" ontap={() => attempt(create)}>
+			<Icon col="0" icon={plus} size={16} verticalAlignment="middle" />
+			<label col="1" text={text('mobile.account.add_passkey')} />
+		</gridLayout>
+	{/if}
 </stackLayout>
 
 <style>

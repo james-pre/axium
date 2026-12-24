@@ -19,6 +19,9 @@ function activity(): android.app.Activity {
 	return current;
 }
 
+/** How long opening an app waits for the server to check the session, which continues after that */
+const checkTimeout = Temporal.Duration.from({ seconds: 2 });
+
 async function isSessionExpired(): Promise<boolean> {
 	try {
 		await fetchAPI('GET', 'session');
@@ -42,10 +45,17 @@ export async function connect(): Promise<AccountInfo> {
 	setPrefix(new URL('/api/', info.server).href);
 	setToken(token);
 
-	if (!(await isSessionExpired())) return info;
+	async function renewIfExpired(): Promise<void> {
+		if (!(await isSessionExpired())) return;
+		invalidateToken(token);
+		setToken(await requestToken(activity(), account));
+	}
 
-	invalidateToken(token);
-	setToken(await requestToken(activity(), account));
+	const renewing = renewIfExpired();
+	const { promise: isLate, resolve } = Promise.withResolvers<boolean>();
+	setTimeout(() => resolve(true), checkTimeout.total('milliseconds'));
+	if (await Promise.race([renewing.then(() => false), isLate]))
+		renewing.catch(error => console.warn('Could not renew the session:', error));
 
 	return info;
 }

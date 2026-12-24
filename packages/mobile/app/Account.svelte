@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { fetchAPI, NetworkError } from '@axium/client/requests';
-	import type { AuthInfo, Passkey, Session, User } from '@axium/core';
+	import { fetchAPI } from '@axium/client/requests';
+	import type { User } from '@axium/core';
 	import { Preferences } from '@axium/core/preferences';
 	import Icon from '@axium/mobile/components/Icon';
 	import UserPicture from '@axium/mobile/components/UserPicture';
@@ -21,22 +21,28 @@
 	import Passkeys from './Passkeys.svelte';
 	import { withElevation } from './passkey';
 	import Recovery from './Recovery.svelte';
-	import { rememberedSession, rememberSession, removeAccount, signOut, syncAccount } from './session';
+	import {
+		rememberedDetails,
+		rememberedSession,
+		rememberSession,
+		removeAccount,
+		signOut,
+		syncAccount,
+		type AccountDetails,
+	} from './session';
 	import Sessions from './Sessions.svelte';
 
 	const { onended, onexpired }: { onended(): void; onexpired(): void } = $props();
 
-	interface Loaded {
-		session: Session;
-		passkeys: Passkey[];
-		sessions: Session[];
-		auth: AuthInfo;
-	}
+	const remembered = rememberedSession();
 
-	let user = $state<User | null>(null),
-		loaded = $state.raw<Loaded | null>(null),
+	let user = $state<User | null>(remembered?.user ?? null),
+		sessionId = $state(remembered?.id),
+		details = $state.raw<AccountDetails | null>(remembered && rememberedDetails()),
 		error = $state<string | null>(null),
 		offline = $state(false),
+		/** Whether what is shown was only remembered, so it can't be changed */
+		readonly = $state(true),
 		refreshing = $state(false),
 		pictureVersion = $state(0);
 
@@ -51,21 +57,16 @@
 				fetchAPI('GET', 'users/:id/features', {}, session.userId),
 			]);
 			user = session.user;
-			loaded = { session, passkeys, sessions, auth };
-			offline = false;
-			rememberSession(session);
+			sessionId = session.id;
+			details = { passkeys, sessions, auth };
+			offline = readonly = false;
+			rememberSession(session, details);
 			await syncAccount(session.user, features);
 		} catch (thrown: any) {
 			if (thrown?.status == 401) return onexpired();
 
-			const remembered = thrown instanceof NetworkError ? rememberedSession() : null;
-			if (!remembered) {
-				error = errorMessage(thrown);
-				return;
-			}
-
-			user = remembered.user;
-			offline = true;
+			if (user) offline = readonly = true;
+			else error = errorMessage(thrown);
 		}
 	}
 
@@ -124,6 +125,7 @@
 	}
 
 	async function onSignOut(): Promise<void> {
+		if (offline && !(await confirmAction(text('mobile.account.sign_out_offline'), text('mobile.home.sign_out')))) return;
 		await signOut();
 		onended();
 	}
@@ -165,15 +167,15 @@
 					</gridLayout>
 				{/if}
 
-				<stackLayout class="profile" ontap={() => !offline && attempt(changePicture)}>
+				<stackLayout class="profile" ontap={() => !readonly && attempt(changePicture)}>
 					<UserPicture {user} size={96} version={pictureVersion} horizontalAlignment="center" />
 					<label class="title greeting" text={text('page.account.greeting', { name: user.name })} textWrap />
 				</stackLayout>
 
 				<label class="heading" text={text('page.account.personal_info')} />
 				<stackLayout class="card">
-					{@render item(text('generic.user_display_name'), user.name, pen, offline ? null : editName)}
-					{@render item(text('generic.username'), user.username, pen, offline ? null : editUsername)}
+					{@render item(text('generic.user_display_name'), user.name, pen, readonly ? null : editName)}
+					{@render item(text('generic.username'), user.username, pen, readonly ? null : editUsername)}
 					{@render item(text('page.account.user_id'), user.id, copy, copyId)}
 				</stackLayout>
 
@@ -183,7 +185,7 @@
 						bind:rootValue={user.preferences}
 						schema={Preferences}
 						sort
-						readonly={offline}
+						{readonly}
 						updateValue={(preferences: Preferences) => attempt(() => update({ preferences }))}
 					/>
 				</stackLayout>
@@ -191,24 +193,24 @@
 				<label class="heading" text={text('mobile.push.heading')} />
 				<Notifications />
 
-				{#if loaded}
+				{#if details}
 					<label class="heading" text={text('page.account.passkeys.title')} />
-					<Passkeys userId={user.id} initial={loaded.passkeys} />
+					<Passkeys userId={user.id} initial={details.passkeys} {readonly} />
 
-					{#if loaded.auth.recovery.enabled && (loaded.auth.recovery.email || user.email)}
+					{#if details.auth.recovery.enabled && (details.auth.recovery.email || user.email)}
 						<label class="heading" text={text('generic.recovery')} />
-						<Recovery bind:user recovery={loaded.auth.recovery} />
+						<Recovery bind:user recovery={details.auth.recovery} {readonly} />
 					{/if}
 
 					<label class="heading" text={text('page.account.sessions')} />
-					<Sessions userId={user.id} current={loaded.session.id} initial={loaded.sessions} {onended} />
+					<Sessions userId={user.id} current={sessionId!} initial={details.sessions} {readonly} {onended} />
 				{/if}
 
 				<label class="heading" text={text('mobile.home.apps')} />
 				<Apps debug={user.preferences.debug} />
 
 				<button class="danger" text={text('mobile.home.sign_out')} ontap={() => attempt(onSignOut)} />
-				{#if loaded}
+				{#if !readonly}
 					<button class="danger" text={text('page.account.delete_account')} ontap={() => attempt(deleteAccount)} />
 				{/if}
 			</stackLayout>

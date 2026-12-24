@@ -8,7 +8,7 @@
 	import { text } from '@james-pre/locales';
 	import { withElevation } from './passkey';
 
-	let { user = $bindable(), recovery }: { user: User; recovery: AuthInfo['recovery'] } = $props();
+	let { user = $bindable(), recovery, readonly }: { user: User; recovery: AuthInfo['recovery']; readonly: boolean } = $props();
 
 	async function setEmail(email: string | null): Promise<void> {
 		user = await withElevation(user.id, () => fetchAPI('PATCH', 'users/:id', { email }, user.id));
@@ -42,7 +42,7 @@
 	}
 </script>
 
-<stackLayout class="card" ontap={() => attempt(manage)}>
+<stackLayout class="card" ontap={() => !readonly && attempt(manage)}>
 	<label class="subtle" text={text('generic.email')} />
 	<label text={user.email ?? text('generic.none')} class={user.email ? '' : 'subtle'} />
 	{#if user.emailVerified}
