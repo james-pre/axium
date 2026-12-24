@@ -1,7 +1,7 @@
-import { connect, disconnect, type ConnectOptions } from '@axium/client/socket';
+import { connect, disconnect, reconnect, type ConnectOptions } from '@axium/client/socket';
 import { SyncStore, type SyncStorage } from '@axium/client/sync';
 import { text } from '@james-pre/locales';
-import { Application, ApplicationSettings, File, knownFolders, path } from '@nativescript/core';
+import { Application, ApplicationSettings, Connectivity, File, knownFolders, path } from '@nativescript/core';
 import type { AccountInfo } from './account';
 import { readJSON, writeJSON } from './files';
 import { errorMessage, toast } from './ui';
@@ -93,11 +93,13 @@ export function connectWhileOpen(options: ConnectOptions = {}): () => void {
 
 	Application.on(Application.resumeEvent, open);
 	Application.on(Application.suspendEvent, disconnect);
+	Connectivity.startMonitoring(type => type != Connectivity.connectionType.none && reconnect());
 	open();
 
 	return () => {
 		Application.off(Application.resumeEvent, open);
 		Application.off(Application.suspendEvent, disconnect);
+		Connectivity.stopMonitoring();
 		disconnect();
 	};
 }
