@@ -1,12 +1,12 @@
 import type { SyncDiffObject } from '@axium/core';
 import feature from '@axium/core/features';
 import { debug, errorText } from 'ioium';
-import { SyncStore, type StoredSync, type SyncChanges, type SyncStorage } from '../sync.js';
+import { SyncStore, type ObjectType, type PendingChange, type StoredSync, type SyncChanges, type SyncStorage } from '../sync.js';
 
 /** Holds each object as JSON, under the key of its sync store and its ID */
 const objectsName = 'objects';
 
-/** Holds everything but the objects of each sync store under its key */
+/** Holds everything but the objects of each sync store under its key, and each pending change under that key and its ID */
 const statesName = 'states';
 
 function result<T>(request: IDBRequest<T>): Promise<T> {
@@ -46,21 +46,32 @@ class DatabaseStorage implements SyncStorage {
 
 	public async read(): Promise<unknown> {
 		const transaction = (await database()).transaction([objectsName, statesName]);
-		const [state, objects] = await Promise.all([
+		const [state, objects, pending] = await Promise.all([
 			result(transaction.objectStore(statesName).get(this.key)),
 			result<string[]>(transaction.objectStore(objectsName).getAll(this.range)),
+			result<PendingChange[]>(transaction.objectStore(statesName).getAll(this.range)),
 		]);
-		return state && { ...state, objects: JSON.parse(`[${objects.join()}]`) };
+		pending.sort((first, second) => first.time.getTime() - second.time.getTime());
+		return state && { ...state, objects: JSON.parse(`[${objects.join()}]`), pending };
 	}
 
-	public async write({ objects, ...state }: StoredSync, changes?: SyncChanges): Promise<void> {
+	public async isPending(id: string): Promise<boolean> {
+		const states = (await database()).transaction(statesName).objectStore(statesName);
+		return !!(await result(states.count([this.key, id])));
+	}
+
+	public async write({ objects, pending, ...state }: StoredSync, changes?: SyncChanges): Promise<void> {
 		const transaction = (await database()).transaction([objectsName, statesName], 'readwrite');
 		const done = completed(transaction);
 		const states = transaction.objectStore(statesName);
 		const stored = transaction.objectStore(objectsName);
 		const put = (object: SyncDiffObject) => stored.put(JSON.stringify(object), [this.key, object.id]);
 
-		const existing: Omit<StoredSync, 'objects'> | undefined = await result(states.get(this.key));
+		// Other tabs can have pending changes too, so only the ones that changed here are touched
+		for (const change of changes?.pending?.saved ?? []) states.put({ ...change }, [this.key, change.id]);
+		for (const id of changes?.pending?.removed ?? []) states.delete([this.key, id]);
+
+		const existing: Omit<StoredSync, 'objects' | 'pending'> | undefined = await result(states.get(this.key));
 
 		if (!changes || !existing) {
 			stored.delete(this.range);
@@ -77,13 +88,43 @@ class DatabaseStorage implements SyncStorage {
 	}
 }
 
+const stores = new Map<string, SyncStore>();
+
 /**
  * A user's synced objects, saved in the browser when it can also open the site offline.
  * They are forgotten once the user is logged out.
  */
 export function savedSyncStore(userId: string, types: string[]): SyncStore {
 	const key = [userId, ...types.toSorted()].join(':');
-	return new SyncStore({ types, storage: feature('pwa') ? new DatabaseStorage(key) : undefined });
+	const existing = stores.get(key);
+	if (existing) return existing;
+
+	const store = new SyncStore({ types, storage: feature('pwa') ? new DatabaseStorage(key) : undefined });
+	stores.set(key, store);
+	return store;
+}
+
+/** Waits for a sync store to have objects, getting them from the server when none are saved. */
+export async function readySyncStore(store: SyncStore): Promise<SyncStore> {
+	await store.loaded;
+	if (!store.ready) await store.pull();
+	return store;
+}
+
+/**
+ * The sync store with an object, for a page about only that object.
+ * Objects the user can open but that aren't synced for them, such as from a public link, get a store of their own.
+ */
+export async function syncStoreWith<T extends ObjectType>(
+	store: SyncStore | null,
+	type: T,
+	id: string,
+	get: () => Promise<{ id: string }>
+): Promise<SyncStore> {
+	if (store) await readySyncStore(store).catch(error => debug('Could not get synced objects:', errorText(error)));
+	if (store?.find(type, id)) return store;
+	const object = await get();
+	return new SyncStore({ types: [type], objects: [{ ...object, $type: type }] });
 }
 
 export async function forgetSavedObjects(): Promise<void> {
