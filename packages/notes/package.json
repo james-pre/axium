@@ -36,7 +36,7 @@
 		"build": "tsc"
 	},
 	"peerDependencies": {
-		"@axium/client": ">=0.48.0",
+		"@axium/client": ">=0.49.0",
 		"@axium/core": ">=0.43.0",
 		"@axium/server": ">=0.58.0",
 		"@james-pre/locales": "^1.0.0",
