@@ -13,7 +13,7 @@ const maxResponse = 16 * 1024 * 1024;
 /** Lets only one tab save files at a time */
 const lockName = 'axium-files';
 
-export interface OfflineFileInit {
+export interface Init {
 	/** The path on the server */
 	path: string;
 	/** The expected size in bytes, until the server says how large the file is */
@@ -22,7 +22,7 @@ export interface OfflineFileInit {
 	data: unknown;
 }
 
-export interface OfflineFile extends OfflineFileInit {
+export interface OfflineFile extends Init {
 	type: string;
 	/** How much of it is in this browser, in bytes */
 	saved: number;
@@ -62,7 +62,7 @@ async function folderOf(path: string, create: boolean): Promise<FileSystemDirect
 }
 
 /** Responds with a file that is kept in this browser, or part of it. Results in nothing when it isn't. */
-export async function offlineResponse(request: Request): Promise<Response | null> {
+export async function response(request: Request): Promise<Response | null> {
 	const { pathname } = new URL(request.url);
 	const file: OfflineFile | undefined = await result((await records('readonly')).get(pathname));
 	if (!file || !isKept(file)) return null;
@@ -91,180 +91,178 @@ export async function offlineResponse(request: Request): Promise<Response | null
 }
 
 /** Whether this browser can keep files, which only works once it can open the site offline */
-export function canKeepFiles(): boolean {
+export function canKeep(): boolean {
 	return !!navigator.serviceWorker?.controller && !!navigator.storage?.getDirectory && !!navigator.locks;
 }
 
 /** Files that can't be saved, rather than the server being unreachable */
 class FileError extends Error {}
 
-/** Keeps large files in this browser, continuing where it stopped when the page is opened again. */
-class OfflineFiles {
-	protected files: OfflineFile[] = [];
-	protected readonly listeners = new Set<() => void>();
-	/** Tells other tabs about changes */
-	protected readonly channel = new BroadcastChannel('axium-files');
-	/** Stops saving the current file */
-	protected current?: { path: string; controller: AbortController };
-	protected isSaving = false;
+let files: OfflineFile[] = [];
 
-	/** Resolves once the files are known */
-	public readonly loaded: Promise<void>;
+/** Stops saving the current file */
+let current: { path: string; controller: AbortController } | undefined;
 
-	public constructor() {
-		this.channel.onmessage = () => void this.reload();
-		addEventListener('online', () => void this.save());
-		this.loaded = this.reload().then(() => void this.save());
+/** Every file that is kept or will be, oldest first */
+export function list(): OfflineFile[] {
+	return files;
+}
+
+const listeners = new Set<() => void>();
+
+export function onChange(listener: () => void): () => void {
+	listeners.add(listener);
+	return () => listeners.delete(listener);
+}
+
+function notify(): void {
+	for (const listener of listeners) listener();
+}
+
+async function reload(): Promise<void> {
+	const _files: OfflineFile[] = await result((await records('readonly')).getAll());
+	files = _files.sort((a, b) => a.added.getTime() - b.added.getTime());
+	notify();
+}
+
+/** Tells other tabs about changes */
+let channel: BroadcastChannel | undefined;
+
+async function changed(): Promise<void> {
+	channel?.postMessage(null);
+	await reload();
+}
+
+export async function add(...inits: Init[]): Promise<void> {
+	void navigator.storage.persist();
+	const now = Date.now();
+	for (const [index, init] of inits.entries()) {
+		const existing = files.find(({ path }) => path == init.path);
+		if (existing && !existing.error) continue;
+		const added = new Date(now + index);
+		await result((await records('readwrite')).put({ type: '', saved: 0, added, ...existing, ...init, error: null }));
 	}
+	await changed();
+	void save();
+}
 
-	/** Every file that is kept or will be, oldest first */
-	public list(): OfflineFile[] {
-		return this.files;
+export async function remove(...paths: string[]): Promise<void> {
+	for (const path of paths) {
+		await result((await records('readwrite')).delete(path));
+		if (current?.path == path) current.controller.abort();
+		const root = await navigator.storage.getDirectory();
+		const files = await root.getDirectoryHandle(storeName, { create: true });
+		await files.removeEntry(encodeURIComponent(path), { recursive: true }).catch(() => {});
 	}
+	await changed();
+}
 
-	public onChange(listener: () => void): () => void {
-		this.listeners.add(listener);
-		return () => this.listeners.delete(listener);
-	}
+let isSaving = false;
 
-	protected notify(): void {
-		for (const listener of this.listeners) listener();
-	}
-
-	protected async reload(): Promise<void> {
-		const files: OfflineFile[] = await result((await records('readonly')).getAll());
-		this.files = files.sort((a, b) => a.added.getTime() - b.added.getTime());
-		this.notify();
-	}
-
-	protected async changed(): Promise<void> {
-		this.channel.postMessage(null);
-		await this.reload();
-	}
-
-	public async add(...inits: OfflineFileInit[]): Promise<void> {
-		void navigator.storage.persist();
-		const now = Date.now();
-		for (const [index, init] of inits.entries()) {
-			const existing = this.files.find(({ path }) => path == init.path);
-			if (existing && !existing.error) continue;
-			const added = new Date(now + index);
-			await result((await records('readwrite')).put({ type: '', saved: 0, added, ...existing, ...init, error: null }));
-		}
-		await this.changed();
-		void this.save();
-	}
-
-	public async remove(...paths: string[]): Promise<void> {
-		for (const path of paths) {
-			await result((await records('readwrite')).delete(path));
-			if (this.current?.path == path) this.current.controller.abort();
-			const root = await navigator.storage.getDirectory();
-			const files = await root.getDirectoryHandle(storeName, { create: true });
-			await files.removeEntry(encodeURIComponent(path), { recursive: true }).catch(() => {});
-		}
-		await this.changed();
-	}
-
-	/** Saves files one after another, until all of them are here or the server can't be reached. */
-	protected async save(): Promise<void> {
-		if (this.isSaving) return;
-		this.isSaving = true;
-		try {
-			await navigator.locks.request(lockName, async () => {
-				for (;;) {
-					await this.reload();
-					const file = this.files.find(file => !file.error && !isKept(file));
-					if (!file) break;
-					await this.saveFile(file);
-				}
-			});
-		} catch (error) {
-			console.debug('Could not save files for offline use:', errorText(error));
-		} finally {
-			this.isSaving = false;
-		}
-	}
-
-	protected async update(path: string, changes: Partial<OfflineFile>): Promise<void> {
-		const store = await records('readwrite');
-		const existing: OfflineFile | undefined = await result(store.get(path));
-		if (existing) await result(store.put({ ...existing, ...changes }));
-		await this.changed();
-	}
-
-	/** @throws when the server can't be reached */
-	protected async saveFile(file: OfflineFile): Promise<void> {
-		const controller = new AbortController();
-		this.current = { path: file.path, controller };
-		try {
-			await this.fetchFile(file, controller.signal);
-		} catch (error) {
-			if (controller.signal.aborted) return;
-			const isFull = error instanceof DOMException && error.name == 'QuotaExceededError';
-			if (!isFull && !(error instanceof FileError)) throw error;
-			await this.update(file.path, { error: errorText(error) });
-		} finally {
-			this.current = undefined;
-		}
-	}
-
-	protected async fetchFile({ path, saved }: OfflineFile, signal: AbortSignal): Promise<void> {
-		const response = await fetch(path, { headers: { Range: `bytes=${saved}-` }, signal });
-		const { status, headers } = response;
-		if (status > 500) throw new Error('The server is unreachable: ' + status);
-		if (status != 206 || !response.body) {
-			const { message } = await response.json().catch(() => ({ message: undefined }));
-			throw new FileError(message ?? 'The server responded with status ' + status);
-		}
-
-		const size = Number(headers.get('Content-Range')?.split('/')[1]);
-		await this.update(path, { size, type: headers.get('Content-Type') ?? 'application/octet-stream' });
-
-		const folder = await folderOf(path, true);
-		const reader = response.body.getReader();
-		let part: FileSystemWritableFileStream | undefined,
-			written = 0;
-
-		const finishPart = async () => {
-			await part?.close();
-			part = undefined;
-			saved += written;
-			written = 0;
-			await this.update(path, { saved });
-		};
-
-		try {
+/** Saves files one after another, until all of them are here or the server can't be reached. */
+async function save(): Promise<void> {
+	if (isSaving) return;
+	isSaving = true;
+	try {
+		await navigator.locks.request(lockName, async () => {
 			for (;;) {
-				const { done, value } = await reader.read();
-				if (done) break;
-				for (let chunk = value; chunk.length;) {
-					part ??= await (await folder.getFileHandle(String(saved / partSize), { create: true })).createWritable();
-					const piece = chunk.subarray(0, partSize - written);
-					await part.write(piece);
-					written += piece.length;
-					chunk = chunk.subarray(piece.length);
-					if (written == partSize) await finishPart();
-				}
+				await reload();
+				const file = files.find(file => !file.error && !isKept(file));
+				if (!file) break;
+				await saveFile(file);
 			}
-			if (written) await finishPart();
-		} catch (error) {
-			await part?.abort().catch(() => {});
-			throw error;
-		}
+		});
+	} catch (error) {
+		console.debug('Could not save files for offline use:', errorText(error));
+	} finally {
+		isSaving = false;
 	}
 }
 
-let instance: OfflineFiles | undefined;
-
-export type { OfflineFiles };
-
-/** The files kept in this browser */
-export function offlineFiles(): OfflineFiles {
-	return (instance ??= new OfflineFiles());
+async function start(): Promise<void> {
+	channel = new BroadcastChannel('axium-files');
+	channel.onmessage = () => void reload();
+	addEventListener('online', () => void save());
+	await reload();
+	void save();
 }
 
-export async function forgetOfflineFiles(): Promise<void> {
+let loaded: Promise<void> | undefined;
+
+/** Continues saving files. Resolves once the files are known. */
+export function init(): Promise<void> {
+	return (loaded ??= start());
+}
+
+async function update(path: string, changes: Partial<OfflineFile>): Promise<void> {
+	const store = await records('readwrite');
+	const existing: OfflineFile | undefined = await result(store.get(path));
+	if (existing) await result(store.put({ ...existing, ...changes }));
+	await changed();
+}
+
+/** @throws when the server can't be reached */
+async function saveFile(file: OfflineFile): Promise<void> {
+	const controller = new AbortController();
+	current = { path: file.path, controller };
+	try {
+		await fetchFile(file, controller.signal);
+	} catch (error) {
+		if (controller.signal.aborted) return;
+		const isFull = error instanceof DOMException && error.name == 'QuotaExceededError';
+		if (!isFull && !(error instanceof FileError)) throw error;
+		await update(file.path, { error: errorText(error) });
+	} finally {
+		current = undefined;
+	}
+}
+
+async function fetchFile({ path, saved }: OfflineFile, signal: AbortSignal): Promise<void> {
+	const response = await fetch(path, { headers: { Range: `bytes=${saved}-` }, signal });
+	const { status, headers } = response;
+	if (status > 500) throw new Error('The server is unreachable: ' + status);
+	if (status != 206 || !response.body) {
+		const { message } = await response.json().catch(() => ({ message: undefined }));
+		throw new FileError(message ?? 'The server responded with status ' + status);
+	}
+
+	const size = Number(headers.get('Content-Range')?.split('/')[1]);
+	await update(path, { size, type: headers.get('Content-Type') ?? 'application/octet-stream' });
+
+	const folder = await folderOf(path, true);
+	const reader = response.body.getReader();
+	let part: FileSystemWritableFileStream | undefined,
+		written = 0;
+
+	const finishPart = async () => {
+		await part?.close();
+		part = undefined;
+		saved += written;
+		written = 0;
+		await update(path, { saved });
+	};
+
+	try {
+		for (;;) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			for (let chunk = value; chunk.length;) {
+				part ??= await (await folder.getFileHandle(String(saved / partSize), { create: true })).createWritable();
+				const piece = chunk.subarray(0, partSize - written);
+				await part.write(piece);
+				written += piece.length;
+				chunk = chunk.subarray(piece.length);
+				if (written == partSize) await finishPart();
+			}
+		}
+		if (written) await finishPart();
+	} catch (error) {
+		await part?.abort().catch(() => {});
+		throw error;
+	}
+}
+
+export async function forget(): Promise<void> {
 	if (!navigator.storage?.getDirectory) return;
 	await result((await records('readwrite')).clear());
 	const root = await navigator.storage.getDirectory();

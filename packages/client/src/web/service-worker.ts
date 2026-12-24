@@ -2,7 +2,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { asset, resolve } from '$app/paths';
 import type { PushNotification } from '@axium/core/notifications';
-import { offlineResponse } from './offlineFiles.js';
+import * as offlineFiles from './offlineFiles.js';
 import type { PageMessage } from './pwa.js';
 
 /// <reference no-default-lib="true"/>
@@ -145,7 +145,7 @@ function isSmallFile({ headers }: Response): boolean {
 
 async function getFile(event: FetchEvent, url: URL): Promise<Response> {
 	const { request } = event;
-	const kept = url.search ? null : await offlineResponse(request).catch(() => null);
+	const kept = url.search ? null : await offlineFiles.response(request).catch(() => null);
 	if (kept) return kept;
 	if (request.headers.has('Range') || ['video', 'audio', 'document'].includes(request.destination)) return await fetch(request);
 	return await freshOrSaved(event, url, savedFilesName, isSmallFile);
