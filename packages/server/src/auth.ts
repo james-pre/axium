@@ -1,7 +1,8 @@
 import type { AndroidApp, Passkey, Session, UserInternal, VerificationInternal, VerificationRole } from '@axium/core';
 import { apps, checkACL, controlMatchesUser } from '@axium/core';
 import type { AliasedRawBuilder, ExpressionBuilder, Insertable, Kysely, SelectQueryBuilder } from 'kysely';
-import { sql } from 'kysely';
+import { NoResultError, sql } from 'kysely';
+import * as io from 'ioium';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { omit, type WithRequired } from 'utilium';
 import $pkg from '../package.json' with { type: 'json' };
@@ -9,7 +10,7 @@ import * as acl from './acl.js';
 import { audit } from './audit.js';
 import config from './config.js';
 import { database as db, userFromId, type Schema } from './db/index.js';
-import { error, getToken, withError } from './requests.js';
+import { error, getToken, isResponseError, withError } from './requests.js';
 
 export async function getUser(id: string): Promise<UserInternal> {
 	return await db.selectFrom('users').selectAll().where('id', '=', id).executeTakeFirstOrThrow();
@@ -54,6 +55,7 @@ export interface SessionAndUser extends SessionInternal {
 	user: UserInternal;
 }
 
+/** Finds a valid session, failing with status 503 instead of `NoResultError` when the database can't be used. */
 export async function getSessionAndUser(token: string): Promise<SessionAndUser> {
 	const result = await db
 		.selectFrom('sessions')
@@ -61,7 +63,12 @@ export async function getSessionAndUser(token: string): Promise<SessionAndUser> 
 		.select(userFromId)
 		.where('sessions.token', '=', token)
 		.where('sessions.expires', '>', new Date())
-		.executeTakeFirstOrThrow();
+		.executeTakeFirstOrThrow()
+		.catch(cause => {
+			if (cause instanceof NoResultError) throw cause;
+			io.error('Could not check a session:', io.errorText(cause));
+			error(503, 'The session could not be checked, try again later');
+		});
 
 	if (!result.user) throw new Error('Session references non-existing user');
 	return result;
@@ -355,7 +362,12 @@ export async function authRequestForItem<const TB extends acl.TargetName>(
 
 	if (!session) {
 		const token = getToken(request, false);
-		session = token ? await getSessionAndUser(token).catch(() => null) : null;
+		session = token
+			? await getSessionAndUser(token).catch(cause => {
+					if (isResponseError(cause)) throw cause;
+					return null;
+				})
+			: null;
 	}
 
 	return await authSessionForItem(itemType, itemId, permissions, session, recursive);

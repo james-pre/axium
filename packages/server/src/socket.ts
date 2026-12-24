@@ -6,8 +6,9 @@ import type { Http2Server } from 'node:http2';
 import { Server, type ExtendedError, type Socket as PlainSocket } from 'socket.io';
 import { getSessionAndUser, type SessionAndUser } from './auth.js';
 import { config } from './config.js';
+import { isResponseError } from './requests.js';
 import type { UserInternal } from '@axium/core';
-import { warn } from 'ioium';
+import { errorText, warn } from 'ioium';
 import { getCurrentIndex } from './sync.js';
 
 // server -> server
@@ -82,7 +83,8 @@ async function authenticate(socket: Socket, next: (err?: ExtendedError) => void)
 	let session: SessionAndUser;
 	try {
 		session = await getSessionAndUser(token);
-	} catch {
+	} catch (error) {
+		if (isResponseError(error)) throw error;
 		return next(new Error('Invalid or expired session'));
 	}
 
@@ -104,7 +106,12 @@ export let io: Server<ClientToServerEvents, ServerToClientEvents, ServerToServer
 
 export default function createServer(http: Http2Server) {
 	io = new Server(http);
-	// eslint-disable-next-line @typescript-eslint/no-misused-promises
-	io.use(authenticate);
+	io.use((socket, next) => {
+		authenticate(socket, next).catch(error => {
+			warn('Could not authenticate a socket:', errorText(error));
+			// clients try again later because of the status
+			next(Object.assign(new Error('The session could not be checked'), { data: { status: 503 } }));
+		});
+	});
 	io.on('connection', handleConnection);
 }

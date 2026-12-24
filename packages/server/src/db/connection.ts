@@ -24,8 +24,12 @@ export function connect(): Database {
 	if (database) return database;
 	if (globalThis[sym]) return (database = globalThis[sym]);
 
+	const pool = new pg.Pool(clientConfig());
+	// Without a listener, losing an unused connection would stop the process
+	pool.on('error', error => io.warn('Lost a database connection:', io.errorText(error)));
+
 	database = new Kysely<Schema>({
-		dialect: new PostgresDialect({ pool: new pg.Pool(clientConfig()) }),
+		dialect: new PostgresDialect({ pool }),
 		log(event) {
 			if (event.level != 'error') return;
 			io.error('Query failed:', event.query.sql);
