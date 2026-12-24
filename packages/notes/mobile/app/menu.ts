@@ -7,9 +7,10 @@ import thumbtack from '@axium/mobile/icons/thumbtack';
 import thumbtackSlash from '@axium/mobile/icons/thumbtack-slash';
 import trash from '@axium/mobile/icons/trash';
 import { copyText, shareText, showMenu, toast } from '@axium/mobile/ui';
+import { deleteNote, updateNote } from '@axium/notes/client/sync';
 import type { Note } from '@axium/notes/common';
 import { text } from '@james-pre/locales';
-import { deleteNote, updateNote } from './store.svelte';
+import { sync } from './store.svelte';
 
 /** The actions the web app offers in a note's menu, in a sheet at the bottom of the screen */
 export function noteMenu(note: Note, account: AccountInfo): Promise<void> {
@@ -18,7 +19,7 @@ export function noteMenu(note: Note, account: AccountInfo): Promise<void> {
 		{
 			icon: note.pinned ? thumbtackSlash : thumbtack,
 			text: text(note.pinned ? 'notes.unpin' : 'notes.pin'),
-			action: () => updateNote(note, { pinned: !note.pinned }),
+			action: () => updateNote(sync, note.id, { pinned: !note.pinned }),
 		},
 		{
 			icon: download,
@@ -32,7 +33,7 @@ export function noteMenu(note: Note, account: AccountInfo): Promise<void> {
 			text: text('generic.delete'),
 			danger: true,
 			action: async () => {
-				await deleteNote(note);
+				await deleteNote(sync, note.id);
 				toast(text('notes.toast_deleted'));
 			},
 		}

@@ -1,20 +1,32 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { fetchAPI, text } from '@axium/client';
+	import { text } from '@axium/client';
 	import { AccessControlDialog, Icon, Popover } from '@axium/client/components';
 	import { copy } from '@axium/client/web';
-	import { toastStatus } from '@axium/client/toast';
+	import type { SyncStore } from '@axium/client/sync';
+	import { toast, toastStatus } from '@axium/client/toast';
 	import { checkAndMatchACL, type UserPublic } from '@axium/core';
+	import { deleteNote, updateNote, type NoteChanges } from '@axium/notes/client/sync';
 	import type { Note } from '@axium/notes/common';
 	import { download } from 'utilium/dom';
 
-	let {
-		note = $bindable(),
-		notes = $bindable(),
+	const {
+		note,
+		sync,
 		pageMode = false,
 		user,
-	}: { note: Note; notes?: Note[]; pageMode?: boolean; user?: UserPublic } = $props();
+	}: {
+		note: Note;
+		/** Has the note, and gets changes to it */
+		sync: SyncStore;
+		/** Whether the note is the only thing on the page */
+		pageMode?: boolean;
+		user?: UserPublic;
+	} = $props();
+
+	function update(changes: NoteChanges): void {
+		updateNote(sync, note.id, changes).catch(error => toast('error', error));
+	}
 
 	const canEdit = user && (user.id === note.userId || !checkAndMatchACL(note.acl, user, { edit: true }).size);
 	const canManage = user && (user.id === note.userId || !checkAndMatchACL(note.acl, user, { manage: true }).size);
@@ -28,42 +40,24 @@
 		{#if canEdit}
 			<input
 				type="text"
-				bind:value={note.title}
+				value={note.title}
+				maxlength="100"
 				placeholder={text('notes.title_placeholder')}
 				class="note-title"
-				oninput={e => {
-					note.title = e.currentTarget.value;
-					fetchAPI('PATCH', 'notes/:id', note, note.id);
-				}}
+				oninput={e => update({ title: e.currentTarget.value })}
 			/>
 		{:else}
 			<span class="note-title">{note.title}</span>
 		{/if}
 		<Popover showToggle="hover">
 			{#if canEdit}
-				<div
-					class="menu-item"
-					onclick={() => {
-						note.pinned = !note.pinned;
-						fetchAPI('PATCH', 'notes/:id', note, note.id);
-					}}
-				>
+				<div class="menu-item" onclick={() => update({ pinned: !note.pinned })}>
 					<Icon i="thumbtack{note.pinned ? '-slash' : ''}" />
 					<span>{note.pinned ? text('notes.unpin') : text('notes.pin')}</span>
 				</div>
 			{/if}
 			{#if canManage}
-				<div
-					class="menu-item"
-					onclick={() =>
-						toastStatus(
-							fetchAPI('DELETE', 'notes/:id', {}, note.id).then(() => {
-								if (!notes) goto('/notes');
-								else notes.splice(notes.indexOf(note), 1);
-							}),
-							text('notes.toast_deleted')
-						)}
-				>
+				<div class="menu-item" onclick={() => toastStatus(deleteNote(sync, note.id), text('notes.toast_deleted'))}>
 					<Icon i="trash" />
 					<span>{text('generic.delete')}</span>
 				</div>
@@ -80,7 +74,7 @@
 				<Icon i="link-horizontal" />
 				<span>{text('notes.copy_link')}</span>
 			</div>
-			{#if notes}
+			{#if !pageMode}
 				<div class="menu-item" onclick={() => open(`/notes/${note.id}`)}>
 					<Icon i="arrow-up-right-from-square" />
 					<span>{text('notes.open_new_tab')}</span>
@@ -97,12 +91,12 @@
 	</div>
 	{#if canEdit}
 		<textarea
-			bind:value={note.content}
+			value={note.content}
+			maxlength="10000"
 			name="content"
 			class="note-content"
 			placeholder={text('notes.content_placeholder')}
-			oninput={() => fetchAPI('PATCH', 'notes/:id', note, note.id)}>{note.content}</textarea
-		>
+			oninput={e => update({ content: e.currentTarget.value })}></textarea>
 	{:else}
 		<div class="note-content">
 			{#if note.content}

@@ -1,21 +1,23 @@
 <script lang="ts">
-	import { fetchAPI, text } from '@axium/client';
+	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { syncObjects } from '@axium/client/reactive';
+	import { syncedObjects } from '@axium/client/reactive';
 	import { toast } from '@axium/client/toast';
+	import { createNote } from '@axium/notes/client/sync';
 	import { Note } from '@axium/notes/components';
 
 	const { data } = $props();
 
-	let notes = $state(data.notes);
-	$effect(() => {
-		notes.sort((a, b) => +b.pinned - +a.pinned);
-	});
+	const synced = syncedObjects(data.sync, 'notes');
 
-	const onfocusout = syncObjects(notes, { type: 'notes' });
+	/** The order from when the page was opened, so notes don't move while they are being changed */
+	const order = synced.current.toSorted((a, b) => +b.modified - +a.modified).map(note => note.id);
+
+	/** Pinned notes, then new ones, then the rest */
+	const notes = $derived(
+		synced.current.toSorted((a, b) => +b.pinned - +a.pinned || order.indexOf(a.id) - order.indexOf(b.id) || +b.created - +a.created)
+	);
 </script>
-
-<svelte:window {onfocusout} />
 
 <svelte:head>
 	<title>{text('app_name.notes')}</title>
@@ -25,14 +27,7 @@
 	<button
 		id="create-note"
 		class="icon-text mobile-float-right"
-		onclick={async () => {
-			try {
-				const result = await fetchAPI('PUT', 'users/:id/notes', { title: '' }, data.session.userId);
-				notes.unshift(result);
-			} catch (e) {
-				toast('error', e);
-			}
-		}}
+		onclick={() => createNote(data.sync, data.session.userId).catch(error => toast('error', error))}
 	>
 		<Icon i="plus" />
 		<span>{text('notes.new')}</span>
@@ -41,8 +36,8 @@
 		<p class="subtle empty"><i>{text('notes.no_notes')}</i></p>
 	{/if}
 	<div class="lists-container">
-		{#each notes as note}
-			<Note {note} bind:notes user={data.session?.user} />
+		{#each notes as note (note.id)}
+			<Note {note} sync={data.sync} user={data.session.user} />
 		{/each}
 	</div>
 </div>

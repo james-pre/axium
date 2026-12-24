@@ -9,21 +9,20 @@
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import { attempt } from '@axium/mobile/ui';
+	import { createNote } from '@axium/notes/client/sync';
 	import type { Note } from '@axium/notes/common';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
 	import { noteMenu } from './menu';
 	import NoteEditor from './NoteEditor.svelte';
-	import { createNote, openNotes, store } from './store.svelte';
+	import { openNotes, store } from './store.svelte';
 	import { noteSync } from './sync';
 
 	const { account }: { account: AccountInfo } = $props();
 
 	const sync = noteSync(account);
 
-	let loading = $state(false),
-		error = $state<string | null>(null),
-		opened = $state<{ id: string; isNew: boolean } | null>(null);
+	let opened = $state<{ id: string; isNew: boolean } | null>(null);
 
 	const openedNote = $derived(opened && store.notes.find(note => note.id == opened!.id));
 	const sorted = $derived(store.notes.toSorted((first, second) => +second.modified - +first.modified));
@@ -34,8 +33,7 @@
 	const loader = new Loader(() => sync.pull());
 
 	async function newNote(): Promise<void> {
-		const note = await createNote(account.userId);
-		opened = { id: note.id, isNew: true };
+		opened = { id: await createNote(sync, account.userId), isNew: true };
 	}
 
 	onDestroy(openNotes(account));

@@ -24,7 +24,7 @@ export interface Note extends z.infer<typeof Note> {}
 const NotesAPI = {
 	'users/:id/notes': {
 		GET: Note.array(),
-		PUT: [NoteInit, Note],
+		PUT: [NoteInit.extend({ id: z.uuid().optional() }), Note],
 	},
 	'notes/:id': {
 		GET: Note,

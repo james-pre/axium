@@ -1,4 +1,4 @@
-import type { AsyncResult } from '@axium/core';
+import { $API, type AsyncResult } from '@axium/core';
 import * as acl from '@axium/server/acl';
 import { authRequestForItem, checkAuthForUser } from '@axium/server/auth';
 import { database } from '@axium/server/database';
@@ -33,9 +33,20 @@ addRoute({
 			.catch(withError('Could not get notes'));
 	},
 	async PUT(request, { id: userId }): AsyncResult<'PUT', 'users/:id/notes'> {
-		const init = await parseBody(request, NoteInit);
+		const init = await parseBody(request, $API['users/:id/notes'].PUT[0]);
 
 		await checkAuthForUser(request, userId);
+
+		const existing =
+			init.id &&
+			(await database
+				.selectFrom('notes')
+				.selectAll()
+				.select(acl.from('notes'))
+				.where('id', '=', init.id)
+				.where('userId', '=', userId)
+				.executeTakeFirst());
+		if (existing) return existing;
 
 		return Object.assign(
 			await database

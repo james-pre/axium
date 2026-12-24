@@ -4,11 +4,12 @@
 	import Overlay from '@axium/mobile/components/Overlay';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import { attempt, focusField } from '@axium/mobile/ui';
+	import { deleteNote, updateNote } from '@axium/notes/client/sync';
 	import type { Note } from '@axium/notes/common';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
 	import { noteMenu } from './menu';
-	import { deleteNote, store, updateNote } from './store.svelte';
+	import { store, sync } from './store.svelte';
 
 	const {
 		note,
@@ -42,7 +43,7 @@
 	async function save(): Promise<void> {
 		if (title == savedTitle && content == savedContent) return;
 		if (!store.notes.some(other => other.id == note.id)) return;
-		await updateNote(note, { title, content: content || null });
+		await updateNote(sync, note.id, { title, content: content || null });
 		savedTitle = title;
 		savedContent = content;
 	}
@@ -51,7 +52,7 @@
 	async function close(): Promise<void> {
 		clearTimeout(timeout);
 		await attempt(save);
-		if (isNew && !title.trim() && !content.trim()) await attempt(() => deleteNote(note));
+		if (isNew && !title.trim() && !content.trim()) await attempt(() => deleteNote(sync, note.id));
 		onclose();
 	}
 
