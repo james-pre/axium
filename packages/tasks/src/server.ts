@@ -1,5 +1,5 @@
 import type { UserInternal } from '@axium/core';
-import type { AsyncResult } from '@axium/core/api';
+import { $API, type AsyncResult } from '@axium/core/api';
 import * as acl from '@axium/server/acl';
 import { authRequestForItem, checkAuthForUser } from '@axium/server/auth';
 import { database, type Schema } from '@axium/server/database';
@@ -49,9 +49,21 @@ addRoute({
 		return lists;
 	},
 	async PUT(request, { id: userId }): AsyncResult<'PUT', 'users/:id/task_lists'> {
-		const init = await parseBody(request, TaskListInit);
+		const init = await parseBody(request, $API['users/:id/task_lists'].PUT[0]);
 
-		await checkAuthForUser(request, userId);
+		const { user } = await checkAuthForUser(request, userId);
+
+		const existing =
+			init.id &&
+			(await database
+				.selectFrom('task_lists')
+				.selectAll()
+				.select(listExtraFields(user))
+				.select(acl.from('task_lists'))
+				.where('id', '=', init.id)
+				.where('userId', '=', userId)
+				.executeTakeFirst());
+		if (existing) return existing;
 
 		return Object.assign(
 			await database
@@ -81,9 +93,14 @@ addRoute({
 		return Object.assign(item, { tasks, isShared: fromACL });
 	},
 	async PUT(request, { id: listId }): AsyncResult<'PUT', 'task_lists/:id'> {
-		const init = await parseBody(request, TaskInit.omit({ listId: true }));
+		const init = await parseBody(request, $API['task_lists/:id'].PUT[0]);
 
 		const { fromACL } = await authRequestForItem(request, 'task_lists', listId, { edit: true });
+
+		const existing =
+			init.id &&
+			(await database.selectFrom('tasks').selectAll().where('id', '=', init.id).where('listId', '=', listId).executeTakeFirst());
+		if (existing) return existing;
 
 		const task = await database
 			.insertInto('tasks')

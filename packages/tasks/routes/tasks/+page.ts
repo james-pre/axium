@@ -1,12 +1,10 @@
-import { fetchAPI } from '@axium/client/requests';
+import { readySyncStore } from '@axium/client/web';
 import { redirect } from '@sveltejs/kit';
 
 export async function load({ parent }) {
-	const { session } = await parent();
+	const { session, sync } = await parent();
 
-	if (!session) redirect(307, '/login?after=/tasks');
+	if (!session || !sync) redirect(307, '/login?after=/tasks');
 
-	const lists = await fetchAPI('GET', 'users/:id/task_lists', {}, session.userId);
-
-	return { session, lists };
+	return { session, sync: await readySyncStore(sync) };
 }

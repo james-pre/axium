@@ -118,13 +118,13 @@ declare module '@axium/core/apps' {
 const TasksAPI = {
 	'users/:id/task_lists': {
 		GET: TaskList.required({ tasks: true }).array(),
-		PUT: [TaskListInit, TaskList],
+		PUT: [TaskListInit.extend({ id: z.uuid().optional() }), TaskList],
 	},
 	'task_lists/:id': {
 		GET: TaskList.required({ tasks: true }),
 		PATCH: [TaskListInit, TaskList],
 		POST: [TaskListUpdate, z.unknown()],
-		PUT: [TaskInit.omit({ listId: true }), Task],
+		PUT: [TaskInit.omit({ listId: true }).extend({ id: z.uuid().optional() }), Task],
 		DELETE: TaskList,
 	},
 	'tasks/:id': {

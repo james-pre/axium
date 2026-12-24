@@ -1,19 +1,16 @@
 <script lang="ts">
-	import { fetchAPI, text } from '@axium/client';
+	import { text } from '@axium/client';
 	import { AppPreferencesDialog, FormDialog, Icon } from '@axium/client/components';
-	import { syncObjects } from '@axium/client/reactive';
+	import { syncedObjects } from '@axium/client/reactive';
+	import { createList } from '@axium/tasks/client/sync';
 	import { TaskListInit, TasksPreferences } from '@axium/tasks/common';
 	import { TaskList } from '@axium/tasks/components';
 
 	const { data } = $props();
 
-	let lists = $state(data.lists);
+	const lists = syncedObjects(data.sync, 'task_lists');
 	let dialog = $state<HTMLDialogElement>();
-
-	const onfocusout = syncObjects(lists, { type: 'task_lists' });
 </script>
-
-<svelte:window {onfocusout} />
 
 <svelte:head>
 	<title>{text('app_name.tasks')}</title>
@@ -29,13 +26,13 @@
 		</button>
 	</div>
 
-	{#if !lists.length}
+	{#if !lists.current.length}
 		<p class="subtle empty"><i>{text('tasks.no_lists')}</i></p>
 	{/if}
 
 	<div class="lists-container">
-		{#each lists as list}
-			<TaskList {list} bind:lists />
+		{#each lists.current as list (list.id)}
+			<TaskList {list} sync={data.sync} />
 		{/each}
 	</div>
 </div>
@@ -43,10 +40,8 @@
 <FormDialog
 	bind:dialog
 	submitText={text('tasks.list_init.submit')}
-	submit={async rawInit => {
-		const init = TaskListInit.parse(rawInit);
-		const result = await fetchAPI('PUT', 'users/:id/task_lists', init, data.session!.userId);
-		lists.unshift(Object.assign(result, { tasks: [] }));
+	submit={async init => {
+		await createList(data.sync, data.session.userId, TaskListInit.parse(init));
 	}}
 >
 	<div>

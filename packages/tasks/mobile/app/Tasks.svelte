@@ -24,24 +24,23 @@
 	import trash from '@axium/mobile/icons/trash';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { attempt, confirmAction, copyText, onBack, shareText, showMenu, toast } from '@axium/mobile/ui';
-	import { TaskListInit, TasksPreferences, type Task } from '@axium/tasks/common';
-	import { text } from '@james-pre/locales';
-	import { Utils } from '@nativescript/core';
-	import { onDestroy } from 'svelte';
-	import { savedPreferences, updateReminders } from './reminders';
-	import { exportTasks, rowKey, taskRows, type CompletedSubtasks } from './rows';
 	import {
 		addTask,
 		createList,
 		deleteList,
 		deleteTask,
 		listAction,
-		openLists,
-		store,
 		updateList,
 		updateTask,
 		type ListWithTasks,
-	} from './store.svelte';
+	} from '@axium/tasks/client/sync';
+	import { TaskListInit, TasksPreferences, type Task } from '@axium/tasks/common';
+	import { text } from '@james-pre/locales';
+	import { Utils } from '@nativescript/core';
+	import { onDestroy } from 'svelte';
+	import { savedPreferences, updateReminders } from './reminders';
+	import { exportTasks, rowKey, taskRows, type CompletedSubtasks } from './rows';
+	import { openLists, store } from './store.svelte';
 	import TaskItem from './TaskItem.svelte';
 	import { taskSync } from './sync';
 
@@ -91,8 +90,8 @@
 		})
 	);
 
-	function edit(task: Task, isNew: boolean = false, mirror: boolean = false): void {
-		editing = { id: task.id, isNew, mirror };
+	function edit(id: string, isNew: boolean = false, mirror: boolean = false): void {
+		editing = { id, isNew, mirror };
 	}
 
 	onDestroy(
@@ -105,7 +104,7 @@
 
 	async function newTask(): Promise<void> {
 		if (!list) return;
-		edit(await addTask(list.id, { summary: '' }), true);
+		edit(await addTask(sync, list.id, { summary: '' }), true);
 	}
 
 	async function newList(): Promise<void> {
@@ -115,7 +114,7 @@
 			submitText: text('tasks.list_init.submit'),
 			localeInfo: listInfo,
 		});
-		if (init) await createList(account.userId, init);
+		if (init) store.selected = await createList(sync, account.userId, init);
 	}
 
 	async function editPreferences(): Promise<void> {
@@ -139,13 +138,13 @@
 			submitText: text('generic.change'),
 			localeInfo: listInfo,
 		});
-		if (changes) await updateList(current, changes);
+		if (changes) await updateList(sync, current.id, changes);
 	}
 
 	async function removeList(current: ListWithTasks): Promise<void> {
 		const message = `${text('tasks.mobile.delete_list_confirm', { name: current.name })}\n${text('generic.action_irreversible')}`;
 		if (!(await confirmAction(message, text('generic.delete')))) return;
-		await deleteList(current);
+		await deleteList(sync, current.id);
 		toast(text('tasks.toast_list_deleted'));
 	}
 
@@ -162,7 +161,7 @@
 					icon: circle,
 					text: text('tasks.mark_all_pending'),
 					action: async () => {
-						await listAction(current, 'mark_all_pending');
+						await listAction(sync, current, 'mark_all_pending');
 						toast(text('tasks.toast_all_pending'));
 					},
 				},
@@ -171,7 +170,7 @@
 					icon: deleteCompletedIcon,
 					text: text('tasks.delete_completed'),
 					action: async () => {
-						await listAction(current, 'delete_completed');
+						await listAction(sync, current, 'delete_completed');
 						toast(text('tasks.toast_delete_completed'));
 					},
 				},
@@ -188,7 +187,7 @@
 			{
 				icon: subtaskIcon,
 				text: text('tasks.add_subtask'),
-				action: async () => edit(await addTask(task.listId, { summary: '', parentId: task.id }), true),
+				action: async () => edit(await addTask(sync, task.listId, { summary: '', parentId: task.id }), true),
 			},
 			debug && { icon: hashtag, text: text('tasks.copy_id'), action: () => copyText(task.id) },
 			{
@@ -197,7 +196,7 @@
 				danger: true,
 				action: async () => {
 					if (editing?.id == task.id) editing = null;
-					await deleteTask(task);
+					await deleteTask(sync, task);
 					toast(text('tasks.toast_task_deleted'));
 				},
 			}
@@ -237,8 +236,8 @@
 								mirror={row.mirror}
 								{active}
 								isNew={active && editing!.isNew}
-								ontoggle={() => attempt(() => updateTask(row.task, { completed: !row.task.completed }))}
-								onselect={() => edit(row.task, false, row.mirror)}
+								ontoggle={() => attempt(() => updateTask(sync, row.task, { completed: !row.task.completed }))}
+								onselect={() => edit(row.task.id, false, row.mirror)}
 								ondone={() => (editing = null)}
 								onlongPress={() => attempt(() => taskMenu(row.task))}
 							/>

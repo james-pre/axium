@@ -1,17 +1,19 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { fetchAPI, preferences, text } from '@axium/client';
+	import { preferences, text } from '@axium/client';
 	import { contextMenu, type ContextMenuItem } from '@axium/client/attachments';
 	import { AccessControlDialog, FormDialog, Icon, Popover } from '@axium/client/components';
 	import { copy } from '@axium/client/web';
-	import { toastStatus } from '@axium/client/toast';
+	import type { SyncStore } from '@axium/client/sync';
+	import { toast, toastStatus } from '@axium/client/toast';
+	import { addTask, deleteList, deleteTask, listAction, updateList, updateTask, type TaskChanges } from '@axium/tasks/client/sync';
 	import {
 		allDayDue,
 		buildTaskTree,
 		dueDate,
 		formatDue,
 		isOverdue,
+		TasksPreferences,
 		type Task,
 		type TaskList,
 		type TaskTreeNode,
@@ -19,21 +21,34 @@
 	import type { WithRequired } from 'utilium';
 	import { download } from 'utilium/dom';
 
-	let {
-		list = $bindable(),
-		lists = $bindable(),
+	const {
+		list,
+		sync,
+		pageMode = false,
 	}: {
-		list: WithRequired<TaskList, 'tasks'>;
-		lists?: WithRequired<TaskList, 'tasks'>[];
+		list: TaskList;
+		/** Has the list, and gets changes to it */
+		sync: SyncStore;
+		/** Whether the list is the only thing on the page */
+		pageMode?: boolean;
 	} = $props();
 
 	const { user } = page.data.session || {};
 
-	const tasks = $derived(list.tasks);
+	const tasks = $derived(list.tasks ?? []);
 
 	let open = $state(false);
 
-	const { show_completed_subtasks } = user ? await preferences.get(user.id, 'tasks') : {};
+	async function loadPreferences(userId: string): Promise<TasksPreferences> {
+		try {
+			return await preferences.get(userId, 'tasks');
+		} catch (error) {
+			console.warn('Could not load task preferences:', error);
+			return TasksPreferences.parse({});
+		}
+	}
+
+	const { show_completed_subtasks } = user ? await loadPreferences(user.id) : {};
 	const showCompletedInline = show_completed_subtasks == 'inline';
 
 	const tree = $derived(buildTaskTree(tasks));
@@ -60,10 +75,12 @@
 		dueDialog!.showModal();
 	}
 
-	async function setDue(task: Task, due: Date | null, dueAllDay: boolean) {
-		task.due = due;
-		task.dueAllDay = dueAllDay;
-		await fetchAPI('PATCH', 'tasks/:id', { due, dueAllDay }, task.id);
+	function update(task: Task, changes: TaskChanges): Promise<void> {
+		return updateTask(sync, task, changes).catch(error => toast('error', error));
+	}
+
+	function add(init: TaskChanges): Promise<unknown> {
+		return addTask(sync, list.id, init).catch(error => toast('error', error));
 	}
 
 	/** The due date dialog's values for a task */
@@ -79,31 +96,25 @@
 		if (!dueTask) return;
 		const date = Temporal.PlainDate.from(String(data.date));
 		const time = String(data.time ?? '');
-		if (!time) return await setDue(dueTask, allDayDue(date), true);
+		if (!time) return await update(dueTask, { due: allDayDue(date), dueAllDay: true });
 		const at = date.toZonedDateTime({ timeZone, plainTime: Temporal.PlainTime.from(time) });
-		await setDue(dueTask, new Date(at.epochMilliseconds), false);
+		await update(dueTask, { due: new Date(at.epochMilliseconds), dueAllDay: false });
 	}
 
 	function taskActions(task: Task): WithRequired<ContextMenuItem, 'i'>[] {
 		const actions: WithRequired<ContextMenuItem, 'i'>[] = [
 			task.due
-				? { i: 'regular/calendar-xmark', text: text('tasks.due.clear'), action: () => setDue(task, null, true) }
+				? { i: 'regular/calendar-xmark', text: text('tasks.due.clear'), action: () => update(task, { due: null, dueAllDay: true }) }
 				: { i: 'regular/calendar', text: text('tasks.due.set'), action: () => editDue(task) },
 			{
 				i: 'arrow-turn-down-right',
 				text: text('tasks.add_subtask'),
-				action: () => fetchAPI('PUT', 'task_lists/:id', { summary: '', parentId: task.id }, list.id).then(t => tasks.push(t)),
+				action: () => add({ summary: '', parentId: task.id }),
 			},
 			{
 				i: 'trash',
 				text: text('generic.delete'),
-				action: () =>
-					toastStatus(
-						fetchAPI('DELETE', 'tasks/:id', {}, task.id).then(() => {
-							tasks.splice(tasks.indexOf(task), 1);
-						}),
-						text('tasks.toast_task_deleted')
-					),
+				action: () => toastStatus(deleteTask(sync, task), text('tasks.toast_task_deleted')),
 			},
 		];
 		if (user?.preferences?.debug)
@@ -134,13 +145,10 @@
 			<input
 				type="checkbox"
 				name="completed"
-				bind:checked={task.completed}
+				checked={task.completed}
 				id="task-completed#{task.id}"
 				style:display="none"
-				oninput={e => {
-					task.completed = e.currentTarget.checked;
-					fetchAPI('PATCH', 'tasks/:id', { completed: task.completed }, task.id);
-				}}
+				oninput={e => update(task, { completed: e.currentTarget.checked })}
 			/>
 		{/if}
 	</span>
@@ -155,14 +163,12 @@
 			name="summary"
 			class="editable-text"
 			rows="1"
-			bind:value={task.summary}
+			maxlength="100"
+			value={task.summary}
 			onkeydown={e => {
 				if (e.key == 'Enter' && !e.isComposing) e.preventDefault();
 			}}
-			oninput={e => {
-				task.summary = e.currentTarget.value.replaceAll('\n', ' ');
-				fetchAPI('PATCH', 'tasks/:id', { summary: task.summary }, task.id);
-			}}></textarea>
+			oninput={e => update(task, { summary: e.currentTarget.value.replaceAll('\n', ' ') })}></textarea>
 		{#if task.due}
 			<button class={['due', isOverdue(task, timeZone) && 'overdue']} onclick={() => editDue(task)}>
 				<Icon i="regular/calendar" --size="0.9em" />
@@ -209,25 +215,16 @@
 	<div class="task-list-header">
 		<input
 			type="text"
-			bind:value={list.name}
+			value={list.name}
+			maxlength="50"
 			class="editable-text"
 			oninput={e => {
-				list.name = e.currentTarget.value;
-				fetchAPI('PATCH', 'task_lists/:id', { name: list.name }, list.id);
+				const name = e.currentTarget.value;
+				if (name) updateList(sync, list.id, { name }).catch(error => toast('error', error));
 			}}
 		/>
 		<Popover>
-			<div
-				class="menu-item"
-				onclick={() =>
-					toastStatus(
-						fetchAPI('DELETE', 'task_lists/:id', {}, list.id).then(() => {
-							if (!lists) goto('/tasks');
-							else lists.splice(lists.indexOf(list), 1);
-						}),
-						text('tasks.toast_list_deleted')
-					)}
-			>
+			<div class="menu-item" onclick={() => toastStatus(deleteList(sync, list.id), text('tasks.toast_list_deleted'))}>
 				<Icon i="trash" />
 				<span>{text('generic.delete')}</span>
 			</div>
@@ -236,7 +233,7 @@
 				onclick={() =>
 					download(
 						list.name + '.txt',
-						list.tasks
+						tasks
 							.filter(task => !task.parentId)
 							.map(exportTask)
 							.join('\n')
@@ -258,26 +255,15 @@
 			{#if tasks.some(t => t.completed)}
 				<div
 					class="menu-item"
-					onclick={() => {
-						for (const task of tasks) task.completed = false;
-						toastStatus(
-							fetchAPI('POST', 'task_lists/:id', { action: 'mark_all_pending' }, list.id),
-							text('tasks.toast_all_pending')
-						);
-					}}
+					onclick={() => toastStatus(listAction(sync, { ...list, tasks }, 'mark_all_pending'), text('tasks.toast_all_pending'))}
 				>
 					<Icon i="regular/circle" />
 					<span>{text('tasks.mark_all_pending')}</span>
 				</div>
 				<div
 					class="menu-item"
-					onclick={() => {
-						list.tasks = tasks.filter(task => !task.completed);
-						toastStatus(
-							fetchAPI('POST', 'task_lists/:id', { action: 'delete_completed' }, list.id),
-							text('tasks.toast_delete_completed')
-						);
-					}}
+					onclick={() =>
+						toastStatus(listAction(sync, { ...list, tasks }, 'delete_completed'), text('tasks.toast_delete_completed'))}
 				>
 					<Icon i="regular/trash-can-check" />
 					<span>{text('tasks.delete_completed')}</span>
@@ -287,7 +273,7 @@
 				<Icon i="link-horizontal" />
 				<span>{text('tasks.copy_link')}</span>
 			</div>
-			{#if lists}
+			{#if !pageMode}
 				<div class="menu-item" onclick={() => window.open(`/tasks/${list.id}`)}>
 					<Icon i="arrow-up-right-from-square" />
 					<span>{text('tasks.open_new_tab')}</span>
@@ -303,7 +289,7 @@
 		<AccessControlDialog bind:dialog={acl} item={list} itemType="task_lists" {user} />
 	</div>
 	<div>
-		<button class="icon-text" onclick={() => fetchAPI('PUT', 'task_lists/:id', { summary: '' }, list.id).then(t => tasks.push(t))}>
+		<button class="icon-text" onclick={() => add({ summary: '' })}>
 			<Icon i="regular/circle-plus" />
 			<span>{text('tasks.new_task')}</span>
 		</button>

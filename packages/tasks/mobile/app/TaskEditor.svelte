@@ -4,12 +4,13 @@
 	import check from '@axium/mobile/icons/check';
 	import calendar from '@axium/mobile/icons/regular/calendar';
 	import { attempt, focusField } from '@axium/mobile/ui';
+	import { deleteTask, updateTask, type TaskChanges } from '@axium/tasks/client/sync';
 	import type { Task } from '@axium/tasks/common';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
 	import DueChip from './DueChip.svelte';
 	import { chooseDue } from './due';
-	import { deleteTask, updateTask, type TaskChanges } from './store.svelte';
+	import { sync } from './store.svelte';
 
 	const {
 		task,
@@ -36,12 +37,12 @@
 
 	/** Saves the drafts, or deletes a new task that was left empty */
 	async function save(): Promise<void> {
-		if (isNew && !summary.trim() && !description.trim() && !task.due) return await deleteTask(task);
+		if (isNew && !summary.trim() && !description.trim() && !task.due) return await deleteTask(sync, task);
 
 		const changes: TaskChanges = {};
 		if (summary.trim() != (task.summary ?? '')) changes.summary = summary.trim();
 		if ((description.trim() || null) != (task.description ?? null)) changes.description = description.trim() || null;
-		if (Object.keys(changes).length) await updateTask(task, changes);
+		if (Object.keys(changes).length) await updateTask(sync, task, changes);
 	}
 
 	onDestroy(() => void attempt(save));
@@ -70,7 +71,7 @@
 		<DueChip
 			{task}
 			ontap={() => attempt(() => chooseDue(task))}
-			onclear={() => attempt(() => updateTask(task, { due: null, dueAllDay: true }))}
+			onclear={() => attempt(() => updateTask(sync, task, { due: null, dueAllDay: true }))}
 		/>
 	{/if}
 

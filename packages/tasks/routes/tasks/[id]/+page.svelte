@@ -2,14 +2,17 @@
 	import { goto } from '$app/navigation';
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { syncObject } from '@axium/client/reactive';
+	import { syncedObjects } from '@axium/client/reactive';
 	import { TaskList } from '@axium/tasks/components';
 
 	const { data } = $props();
 
-	let list = $state(data.list);
+	const lists = syncedObjects(data.sync, 'task_lists');
+	const list = $derived(lists.current.find(list => list.id == data.id));
 
-	syncObject(list, () => goto('/tasks'), 'task_lists');
+	$effect(() => {
+		if (!list) void goto('/tasks');
+	});
 
 	let opener = $state.raw<Window | null>(window.opener);
 
@@ -21,7 +24,7 @@
 </script>
 
 <svelte:head>
-	<title>{text('tasks.list_page_title', list)}</title>
+	<title>{list ? text('tasks.list_page_title', list) : text('app_name.tasks')}</title>
 </svelte:head>
 
 <div class="list-container">
@@ -40,7 +43,9 @@
 		</div>
 	{/if}
 
-	<TaskList bind:list />
+	{#if list}
+		<TaskList {list} sync={data.sync} pageMode />
+	{/if}
 </div>
 
 <style>
