@@ -372,7 +372,7 @@ export class DeviceCalendars implements DeviceCopy {
 	/** Sends the user's answer and reminders, which they can change for events they can't edit. */
 	private async pushOwn(current: Event, before: DeviceEvent, after: DeviceEvent): Promise<void> {
 		if (after.answer && after.answer != before.answer && invitationOf(current, this.userId))
-			await answerEvent(this.sync, current.id, after.answer);
+			await answerEvent(this.sync, current.id, this.userId, after.answer);
 
 		if (after.reminders.join() == before.reminders.join()) return;
 		const later = current.reminders?.filter(reminder => totalMinutes(reminder) < 0) ?? [];

@@ -282,7 +282,7 @@ export function getCalPermissionsInfo(
 
 const CalendarAPI = {
 	'users/:id/calendars': {
-		PUT: [CalendarInit, Calendar],
+		PUT: [CalendarInit.extend({ id: z.uuid().optional() }), Calendar],
 		GET: Calendar.required({ acl: true }).array(),
 	},
 	'calendars/:id': {
@@ -292,7 +292,7 @@ const CalendarAPI = {
 	},
 	'calendars/:id/events': {
 		GET: [EventFilter, Event.array()],
-		PUT: [EventInit, Event],
+		PUT: [EventInit.extend({ id: z.uuid().optional() }), Event],
 	},
 	'events/:id': {
 		GET: Event,

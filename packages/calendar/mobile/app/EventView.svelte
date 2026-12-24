@@ -62,7 +62,7 @@
 	async function answer(status: AttendeeStatus): Promise<void> {
 		if (answering || invitation?.status == status) return;
 		answering = status;
-		await attempt(() => answerEvent(sync, source.id, status));
+		await attempt(() => answerEvent(sync, source.id, currentUser().id, status));
 		answering = null;
 	}
 

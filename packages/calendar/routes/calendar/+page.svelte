@@ -99,7 +99,7 @@
 
 	$effect(() => {
 		untrack(render);
-		const stops = [sync.onChange(render), sync.watch()];
+		const stops = [sync.onChange(render), sync.onRefused(error => toast('error', error)), sync.watch()];
 		connect().catch(e => console.debug('Could not connect for live updates:', e));
 		pullCalendars(sync, user.id).catch(e => {
 			// saved events are still shown, such as when offline
@@ -299,7 +299,7 @@
 		isOpen={isLinked(occurrence)}
 		onedit={edit ? () => editEvent(occurrence) : undefined}
 		ondelete={manage ? () => removeEvent(occurrence) : undefined}
-		onanswer={status => answerEvent(sync, occurrence.source.id, status).catch(e => toast('error', e))}
+		onanswer={status => answerEvent(sync, occurrence.source.id, user.id, status).catch(e => toast('error', e))}
 		onreminders={reminders => setReminders(sync, occurrence.source.id, reminders).catch(e => toast('error', e))}
 	/>
 {/snippet}

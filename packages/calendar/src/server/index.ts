@@ -62,9 +62,14 @@ addRoute({
 		return result.map(c => withEncoded(c));
 	},
 	async PUT(request: Request, { id: userId }): AsyncResult<'PUT', 'users/:id/calendars'> {
-		const init = await parseBody(request, CalendarInit);
+		const init = await parseBody(request, $API['users/:id/calendars'].PUT[0]);
 
 		await checkAuthForUser(request, userId);
+
+		const created =
+			init.id &&
+			(await database.selectFrom('calendars').selectAll().where('id', '=', init.id).where('userId', '=', userId).executeTakeFirst());
+		if (created) return withEncoded(created);
 
 		// A user's first calendar becomes their default so a default always exists.
 		const existing = await database
@@ -229,10 +234,16 @@ addRoute({
 		return events;
 	},
 	async PUT(request: Request, { id }): AsyncResult<'PUT', 'calendars/:id/events'> {
-		const { attendees = [], sendEmails, recurrenceUpdateAll, reminders, ...init } = await parseBody(request, EventInit);
+		const body = await parseBody(request, $API['calendars/:id/events'].PUT[0]);
+		const { attendees = [], sendEmails, recurrenceUpdateAll, reminders, ...init } = body;
 
 		const { item: calendar } = await authRequestForItem(request, 'calendars', id, { edit: true });
 		const { user } = await requireSession(request);
+
+		const existing =
+			init.id &&
+			(await database.selectFrom('events').select('id').where('id', '=', init.id).where('calId', '=', id).executeTakeFirst());
+		if (existing) return await findEvent(existing.id, user);
 
 		const replaced = init.recurrenceId ? await findEvent(init.recurrenceId, user) : undefined;
 
