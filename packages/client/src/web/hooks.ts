@@ -6,11 +6,12 @@ import { loadFeatures } from './features.js';
 import { loadLocale } from './locales.js';
 import * as push from './push.js';
 import * as pwa from './pwa.js';
+import { forgetOfflineFiles } from './offlineFiles.js';
 import { forgetSavedObjects } from './sync.js';
 
 export async function init() {
 	const session = await getCurrentSession().catch(e => {
-		if (e?.status == 401) void forgetSavedObjects();
+		if (e?.status == 401) void Promise.all([forgetSavedObjects(), forgetOfflineFiles()]);
 		return null;
 	});
 	await loadFeatures(session?.userId).catch(() => {});

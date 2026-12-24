@@ -2,6 +2,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { asset, resolve } from '$app/paths';
 import type { PushNotification } from '@axium/core/notifications';
+import { offlineResponse } from './offlineFiles.js';
 import type { PageMessage } from './pwa.js';
 
 /// <reference no-default-lib="true"/>
@@ -12,8 +13,20 @@ declare const globalThis: ServiceWorkerGlobalScope;
 
 const cacheName = 'axium@' + version;
 
-/** Responses every page needs to start, kept to open the site offline */
+/** API responses, for using the site offline */
 const savedName = 'axium-saved';
+
+/** Images and subtitles from the server */
+const savedFilesName = 'axium-saved-files';
+
+/** How many responses each of these keeps */
+const maxSaved = 5000;
+
+/** The largest file that is saved without the user asking for it, in bytes */
+const maxFileSize = 3_000_000;
+
+/** How long to wait for the server before using a saved response, in milliseconds */
+const patience = 4000;
 
 const versionFile = resolve('_app/version.json'),
 	shell = resolve('_axium/shell');
@@ -61,18 +74,20 @@ async function maybeCached(request: Request): Promise<Response> {
 	return response;
 }
 
-const session = resolve('api/session');
+const session = resolve('api/session'),
+	api = resolve('api/'),
+	raw = resolve('raw/');
+
+/** Responses that are only right at the time, or that are kept in another way */
+const neverSaved = ['sync', 'admin', 'push'].map(name => api + name);
 
 /** Whether the last response to a request is used when the server can't be reached */
 function isSaved({ method }: Request, pathname: string): boolean {
-	if (pathname == session) return method == 'POST';
-	if (method != 'GET') return false;
-	return (
-		pathname.startsWith(resolve('locales/')) ||
-		pathname == resolve('api/metadata') ||
-		pathname == resolve('api/features') ||
-		/^\/users\/[^/]+(\/features|\/preferences\/[^/]+)?$/.test(pathname.slice(resolve('api').length))
-	);
+	if (pathname == session) return method == 'POST' || method == 'GET';
+	// Signing in needs new options every time
+	if (method == 'OPTIONS' ? /\/(auth|passkeys)$/.test(pathname) : method != 'GET') return false;
+	if (pathname.startsWith(resolve('locales/'))) return true;
+	return pathname.startsWith(api) && !neverSaved.some(path => pathname.startsWith(path));
 }
 
 /** Fetches from the server, failing when a proxy answers because it can't reach the server */
@@ -83,21 +98,57 @@ async function fetchFromServer(request: Request): Promise<Response> {
 	return response;
 }
 
-async function freshOrSaved(request: Request, pathname: string): Promise<Response> {
-	const cache = await caches.open(savedName);
+/** Saves a response, in place of the ones saved the longest ago when there are too many. */
+async function save(cache: Cache, key: string, response: Response): Promise<void> {
+	await cache.put(key, response);
+	const keys = await cache.keys();
+	const excess = keys.length - maxSaved;
+	if (excess > 0) await Promise.all(keys.slice(0, excess).map(key => cache.delete(key)));
+}
 
-	let response: Response;
-	try {
-		response = await fetchFromServer(request);
-	} catch (e) {
-		const saved = await cache.match(pathname, { ignoreVary: true });
-		if (saved) return saved;
-		throw e;
-	}
+async function forgetSaved(): Promise<void> {
+	await Promise.all([savedName, savedFilesName].map(name => caches.delete(name)));
+}
 
-	if (response.ok) await cache.put(pathname, response.clone());
-	else if (pathname == session && response.status == 401) await caches.delete(savedName);
-	return response;
+/** @param canSave Whether a response is one to save */
+async function freshOrSaved(
+	event: FetchEvent,
+	url: URL,
+	name: string,
+	canSave: (response: Response) => boolean = () => true
+): Promise<Response> {
+	const { request } = event;
+	const cache = await caches.open(name);
+	// A session is requested in different ways that all get the same response
+	const isOptions = request.method == 'OPTIONS';
+	const key = url.pathname == session ? url.pathname : url.pathname + (isOptions ? '?method=OPTIONS' : url.search);
+
+	const fresh = fetchFromServer(request).then(response => {
+		if (response.ok && response.status != 206 && canSave(response)) event.waitUntil(save(cache, key, response.clone()));
+		else if (url.pathname == session && response.status == 401) event.waitUntil(forgetSaved());
+		return response;
+	});
+	event.waitUntil(fresh.catch(() => {}));
+
+	const saved = await cache.match(key, { ignoreVary: true });
+	if (!saved) return await fresh;
+
+	const { promise: late, resolve: useSaved } = Promise.withResolvers<Response>();
+	const timeout = setTimeout(useSaved, patience, saved);
+	return await Promise.race([fresh.catch(() => saved), late]).finally(() => clearTimeout(timeout));
+}
+
+function isSmallFile({ headers }: Response): boolean {
+	const type = headers.get('Content-Type') ?? '';
+	return (type.startsWith('image/') || type.startsWith('text/vtt')) && Number(headers.get('Content-Length') ?? 0) <= maxFileSize;
+}
+
+async function getFile(event: FetchEvent, url: URL): Promise<Response> {
+	const { request } = event;
+	const kept = url.search ? null : await offlineResponse(request).catch(() => null);
+	if (kept) return kept;
+	if (request.headers.has('Range') || ['video', 'audio', 'document'].includes(request.destination)) return await fetch(request);
+	return await freshOrSaved(event, url, savedFilesName, isSmallFile);
 }
 
 globalThis.addEventListener('fetch', event => {
@@ -106,11 +157,11 @@ globalThis.addEventListener('fetch', event => {
 	const url = new URL(request.url);
 	if (url.origin != location.origin || url.pathname == versionFile) return;
 
-	if (isSaved(request, url.pathname)) return event.respondWith(freshOrSaved(request, url.pathname));
+	if (isSaved(request, url.pathname)) return event.respondWith(freshOrSaved(event, url, savedName));
 
 	if (request.method != 'GET') return;
 
-	if (request.mode == 'navigate') {
+	if (request.mode == 'navigate' && !url.pathname.startsWith(raw)) {
 		const res = fetchFromServer(request).catch(async e => {
 			const hit = await caches.match(shell, { cacheName });
 			if (hit) return hit;
@@ -119,7 +170,8 @@ globalThis.addEventListener('fetch', event => {
 		return event.respondWith(res);
 	}
 
-	// @todo other API responses, `/raw`.
+	if (url.pathname.startsWith(raw)) return event.respondWith(getFile(event, url));
+
 	if (!precache.has(url.pathname)) return;
 
 	event.respondWith(maybeCached(request));

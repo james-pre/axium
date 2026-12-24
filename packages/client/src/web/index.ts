@@ -5,6 +5,7 @@ export * from './features.js';
 export * from './images.js';
 export * from './locales.js';
 export * from './mobile.js';
+export * from './offlineFiles.js';
 export * as push from './push.js';
 export * as pwa from './pwa.js';
 export * from './sync.js';

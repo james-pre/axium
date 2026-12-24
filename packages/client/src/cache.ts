@@ -78,10 +78,13 @@ export class Cache<Keys extends string[], V extends object> {
 	protected write(key: string, value: V | Promise<V>) {
 		if (isThenable(value)) {
 			this.pending.set(key, value);
-			void value.then(resolved => {
-				this.write(key, resolved);
-				this.pending.delete(key);
-			});
+			value.then(
+				resolved => {
+					this.write(key, resolved);
+					this.pending.delete(key);
+				},
+				() => this.pending.delete(key)
+			);
 			return;
 		}
 

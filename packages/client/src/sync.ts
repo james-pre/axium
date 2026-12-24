@@ -407,6 +407,12 @@ export class SyncStore {
 		return this.offline || this.pending.length ? 'offline' : 'synced';
 	}
 
+	/** What pending changes of a kind are about, oldest first */
+	public pendingOf<Input>(change: Change<Input>): { input: Input; time: Date }[] {
+		const pending = this.pending.filter(({ name }) => name == change.name);
+		return pending.map(({ input, time }) => ({ input: change.input.parse(input), time }));
+	}
+
 	/** How many changes the server doesn't have yet */
 	public get pendingCount(): number {
 		return this.pending.length;
@@ -550,6 +556,7 @@ export class SyncStore {
 	public async flush(): Promise<void> {
 		// Something that is already running may still fail because of an earlier lost connection
 		if (this.flushing) await this.flushing;
+		await this.loaded;
 		if (this.pending.length) await (this.flushing ??= this.sendPending());
 	}
 

@@ -104,6 +104,17 @@ export function savedSyncStore(userId: string, types: string[]): SyncStore {
 	return store;
 }
 
+/** Changes to things that aren't synced, which are kept in the browser until they can be sent */
+export function savedChangeQueue(userId: string, name: string): SyncStore {
+	const key = [userId, 'queue', name].join(':');
+	const existing = stores.get(key);
+	if (existing) return existing;
+
+	const store = new SyncStore({ types: [], objects: [], storage: feature('pwa') ? new DatabaseStorage(key) : undefined });
+	stores.set(key, store);
+	return store;
+}
+
 /** Waits for a sync store to have objects, getting them from the server when none are saved. */
 export async function readySyncStore(store: SyncStore): Promise<SyncStore> {
 	await store.loaded;

@@ -47,6 +47,82 @@ export function logWarnings(response: Response): void {
 	for (const warning of decodeWarnings(response.headers.get(warningsHeader))) console.warn('[API]', warning);
 }
 
+/** Sends a request, resulting in the JSON the server responded with. */
+async function requestJSON(url: string, options: RequestInit): Promise<unknown> {
+	const response = await fetch(url, options).catch(throwNetworkError);
+
+	if (!response.headers.get('Content-Type')?.includes('application/json')) {
+		const message = `Unexpected response type: ${response.headers.get('Content-Type')}`;
+		if (response.status == 404) throw Object.assign(new Error(message), { status: 404 });
+		throw new NetworkError(`Could not reach ${origin}: ${message}`);
+	}
+
+	const json: any = await response.json().catch(() => ({ message: 'Unknown server error (invalid JSON response)' }));
+
+	logWarnings(response);
+
+	if (!response.ok) throw Object.assign(new Error(json.message), { status: response.status });
+	return json;
+}
+
+/** Where responses are kept, so they are available while the server can't be reached */
+export interface ResponseStorage {
+	/** @returns nothing when there is no saved response */
+	read(key: string): unknown;
+	write(key: string, response: unknown): void;
+}
+
+let savedResponses: { storage: ResponseStorage; isSaved: (endpoint: string) => boolean } | undefined;
+
+/**
+ * Keeps responses to requests that only get data. Service workers already do this for web pages.
+ * @param isSaved Whether responses from an endpoint are kept
+ */
+export function saveResponses(storage: ResponseStorage, isSaved: (endpoint: string) => boolean): void {
+	savedResponses = { storage, isSaved };
+}
+
+/** How long to wait for the server before using a saved response, in milliseconds */
+const patience = 3000;
+
+/** How long to wait when the last request didn't reach the server, in milliseconds */
+const offlinePatience = 500;
+
+let isReachable = true;
+
+/** Gets something from the server and keeps it, or uses what was kept last when the server can't be reached. */
+export async function getSaved(key: string, get: () => Promise<unknown>): Promise<unknown> {
+	if (!savedResponses) return await get();
+
+	const { storage } = savedResponses;
+	const fresh = get().then(
+		response => {
+			isReachable = true;
+			storage.write(key, response);
+			return response;
+		},
+		error => {
+			if (error instanceof NetworkError) isReachable = false;
+			throw error;
+		}
+	);
+
+	const saved = storage.read(key);
+	if (saved === undefined || saved === null) return await fresh;
+
+	const { promise: late, resolve } = Promise.withResolvers<unknown>();
+	const timeout = setTimeout(resolve, isReachable ? patience : offlinePatience, saved);
+	try {
+		return await Promise.race([fresh, late]);
+	} catch (error) {
+		if (error instanceof NetworkError) return saved;
+		throw error;
+	} finally {
+		clearTimeout(timeout);
+		fresh.catch(() => {});
+	}
+}
+
 export async function fetchAPI<const E extends Endpoint, const M extends keyof $API[E] & RequestMethod>(
 	method: M,
 	endpoint: E,
@@ -97,19 +173,9 @@ export async function fetchAPI<const E extends Endpoint, const M extends keyof $
 		url += '?' + search.toString();
 	}
 
-	const response = await fetch(url, options).catch(throwNetworkError);
-
-	if (!response.headers.get('Content-Type')?.includes('application/json')) {
-		const message = `Unexpected response type: ${response.headers.get('Content-Type')}`;
-		if (response.status == 404) throw Object.assign(new Error(message), { status: 404 });
-		throw new NetworkError(`Could not reach ${origin}: ${message}`);
-	}
-
-	const json: any = await response.json().catch(() => ({ message: 'Unknown server error (invalid JSON response)' }));
-
-	logWarnings(response);
-
-	if (!response.ok) throw Object.assign(new Error(json.message), { status: response.status });
+	const request = () => requestJSON(url, options);
+	const isSaved = (method == 'GET' || method == 'OPTIONS') && savedResponses?.isSaved(endpoint);
+	const json: any = isSaved ? await getSaved(`${method} ${url.slice(prefix.length)}`, request) : await request();
 
 	if (!schema) return json;
 
