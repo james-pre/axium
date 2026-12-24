@@ -91,6 +91,18 @@ export function filterNotifications(filter: typeof isWanted): void {
 	isWanted = filter;
 }
 
+const listeners = new Set<(notification: PushNotification) => void>();
+
+/** Runs a listener with each notification received for this app's plugin, which has to be added whenever the app starts. */
+export function onNotification(listener: (notification: PushNotification) => void): void {
+	listeners.add(listener);
+}
+
+/** Removes a notification that is no longer needed. */
+export function dismissNotification(tag: string): void {
+	notificationManager().cancel(tag, 0);
+}
+
 const alarmChannelId = 'alarms';
 
 let alarms: { tag: string; name(): string } | undefined;
@@ -159,6 +171,7 @@ export class NotificationReceiver extends android.content.BroadcastReceiver {
 		try {
 			const notification = JSON.parse(json) as PushNotification;
 			showNotification(notification, id, launchIntent(notification.url));
+			listeners.forEach(listener => listener(notification));
 		} catch (error) {
 			console.error('Could not show notification:', error);
 		}

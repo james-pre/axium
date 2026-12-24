@@ -13,6 +13,8 @@ export interface PickedFile {
 	size: number;
 	type: string;
 	stream(): ReadableStream<Uint8Array<ArrayBuffer>>;
+	/** Copies the file to a path in the app's storage. */
+	save(filePath: string): void;
 }
 
 function resolver(): android.content.ContentResolver {
@@ -42,6 +44,22 @@ function readable(uri: android.net.Uri): ReadableStream<Uint8Array<ArrayBuffer>>
 	});
 }
 
+function copyFile(uri: android.net.Uri, filePath: string): void {
+	const input = resolver().openInputStream(uri);
+	if (!input) throw new Error(text('mobile.files.unreadable'));
+	try {
+		const { REPLACE_EXISTING } = java.nio.file.StandardCopyOption;
+		java.nio.file.Files.copy(input, new java.io.File(filePath).toPath(), [REPLACE_EXISTING]);
+	} finally {
+		input.close();
+	}
+}
+
+/** The content of a file in the app's storage */
+export function readFile(filePath: string): ReadableStream<Uint8Array<ArrayBuffer>> {
+	return readable(android.net.Uri.fromFile(new java.io.File(filePath)));
+}
+
 function pickedFile(uri: android.net.Uri): PickedFile {
 	const { DISPLAY_NAME, SIZE } = android.provider.OpenableColumns;
 	const cursor = resolver().query(uri, [DISPLAY_NAME, SIZE], null, null, null);
@@ -53,6 +71,7 @@ function pickedFile(uri: android.net.Uri): PickedFile {
 			size: cursor.getLong(1),
 			type: resolver().getType(uri) ?? 'application/octet-stream',
 			stream: () => readable(uri),
+			save: filePath => copyFile(uri, filePath),
 		};
 	} finally {
 		cursor.close();
@@ -77,8 +96,8 @@ export async function pickFiles({ types, multiple = true }: PickOptions = {}): P
 	return pickedFiles(await activityResult(picker));
 }
 
-/** The files in the result of a picker */
-function pickedFiles(result: android.content.Intent | null): PickedFile[] {
+/** The files in an intent, such as the result of a picker or what another app shares */
+export function pickedFiles(result: android.content.Intent | null): PickedFile[] {
 	const clips = result?.getClipData();
 	if (!clips) {
 		const uri = result?.getData();
@@ -148,8 +167,8 @@ export function writeCacheFile(name: string, content: string): string {
 	return filePath;
 }
 
-/** Downloads `url` with the account's session into the app's cache, resolving with the file's path. */
-export async function downloadFile(url: URL, name: string): Promise<string> {
+/** Downloads `url` with the account's session, resolving with the file's path, which is in the app's cache by default. */
+export async function downloadFile(url: URL, name: string, filePath: string = cachePath(name)): Promise<string> {
 	const response = await Http.request({
 		url: url.href,
 		method: 'GET',
@@ -157,7 +176,6 @@ export async function downloadFile(url: URL, name: string): Promise<string> {
 	});
 	if (response.statusCode >= 400) throw new Error(text('mobile.files.download_failed'));
 
-	const filePath = cachePath(name);
 	response.content!.toFile(filePath);
 	return filePath;
 }

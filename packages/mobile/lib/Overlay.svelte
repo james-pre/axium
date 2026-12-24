@@ -30,9 +30,11 @@
 		[key: string]: unknown;
 	} = $props();
 
-	/** Keeps touches from reaching the views behind the overlay. */
-	function captureTouches(event: EventData): void {
-		((event.object as View).android as android.view.View).setClickable(true);
+	/** Keeps touches from reaching the views behind the overlay, and Android from focusing its first text field when something else loses focus. */
+	function captureInput(event: EventData): void {
+		const view = (event.object as View).android as android.view.View;
+		view.setClickable(true);
+		view.setFocusableInTouchMode(true);
 	}
 
 	onDestroy(
@@ -43,7 +45,7 @@
 	);
 </script>
 
-<gridLayout rows="auto, *" class="Overlay" androidOverflowEdge="none" onloaded={captureTouches} {...rest}>
+<gridLayout rows="auto, *" class="Overlay" androidOverflowEdge="none" onloaded={captureInput} {...rest}>
 	<gridLayout row="0" columns="auto, *, auto" class="bar">
 		<IconButton col="0" {icon} label={text('mobile.back')} ontap={onclose} />
 		<label col="1" class="name" text={title} verticalAlignment="middle" />

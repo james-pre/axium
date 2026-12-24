@@ -1,3 +1,5 @@
+import { webPageSuffix } from './webPage.js';
+
 /** @type {Map<string, string>} */
 const ranges = new Map();
 
@@ -54,8 +56,8 @@ export function expandUnicodeProperties(code) {
 export function unicodeProperties() {
 	return {
 		name: 'axium-unicode-properties',
-		transform(code) {
-			if (!/\\p\{/i.test(code)) return;
+		transform(code, id) {
+			if (id.endsWith(webPageSuffix) || !/\\p\{/i.test(code)) return;
 			return { code: expandUnicodeProperties(code), map: null };
 		},
 	};

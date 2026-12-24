@@ -130,6 +130,10 @@ ListView {
 	tint-color: var(--fg-danger);
 }
 
+.Icon.warning {
+	tint-color: var(--fg-warning);
+}
+
 .chip {
 	border-radius: 10;
 	padding: 2 8;

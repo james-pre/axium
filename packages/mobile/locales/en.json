@@ -70,6 +70,11 @@
 			"skipped_forward": "+{seconds} seconds",
 			"picture_in_picture": "Picture in picture"
 		},
+		"preview": {
+			"failed": "The file could not be shown",
+			"open_with": "Open with",
+			"unavailable": "Preview not available"
+		},
 		"transfers": {
 			"channel": "Uploads",
 			"progress": "{transferred} of {total}"

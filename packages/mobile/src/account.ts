@@ -88,14 +88,25 @@ export function accountInfo(account: android.accounts.Account): AccountInfo {
 	};
 }
 
+let theme = 'default';
+
+/** The name of the theme that is shown, which has the variables of `@axium/client/themes` unless it is the default */
+export function currentTheme(): string {
+	return theme;
+}
+
+export function isLightTheme(): boolean {
+	const variables: Record<string, string> = themes[theme as keyof typeof themes] ?? {};
+	return variables['color-scheme'] == 'light';
+}
+
 /** Matches the system bars' icons to the theme and removes the tint Android adds behind the navigation buttons. */
-function styleSystemBars(theme: string): void {
+function styleSystemBars(): void {
 	const window = Utils.android.getCurrentActivity()?.getWindow();
 	if (!window) return;
 
 	if (android.os.Build.VERSION.SDK_INT >= 29) window.setNavigationBarContrastEnforced(false);
-	const variables: Record<string, string> = themes[theme as keyof typeof themes] ?? {};
-	const light = variables['color-scheme'] == 'light';
+	const light = isLightTheme();
 	const controller = new androidx.core.view.WindowInsetsControllerCompat(window, window.getDecorView());
 	controller.setAppearanceLightStatusBars(light);
 	controller.setAppearanceLightNavigationBars(light);
@@ -106,21 +117,22 @@ const themeClasses = ['default', ...Object.keys(themes)].map(theme => 'theme-' +
 export function loadAccount(account = currentAccount()): void {
 	if (!account) {
 		console.warn('No account to load');
-		styleSystemBars('default');
+		theme = 'default';
+		styleSystemBars();
 		return;
 	}
 
 	const info = accountInfo(account);
 	useFeatures(info.features);
 
-	const theme = feature('themes') && info.preferences.theme && info.preferences.theme in themes ? info.preferences.theme : 'default';
+	theme = feature('themes') && info.preferences.theme && info.preferences.theme in themes ? info.preferences.theme : 'default';
 	const root = Application.getRootView();
 	if (root) Application.applyCssClass(root, themeClasses, 'theme-' + theme);
 	else {
 		for (const themeClass of themeClasses) CSSUtils.removeSystemCssClass(themeClass);
 		CSSUtils.pushToSystemCssClasses('theme-' + theme);
 	}
-	styleSystemBars(theme);
+	styleSystemBars();
 }
 
 function isCancellation(error: any): boolean {
