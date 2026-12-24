@@ -186,6 +186,8 @@ export class DeviceSync {
 
 		const info = await connectInBackground();
 		if (!info) throw new Error('Signing in needs the user');
-		await this.run(await this.options.pull(info));
+		const sync = await this.options.pull(info);
+		await this.run(sync);
+		await sync.flush();
 	}
 }

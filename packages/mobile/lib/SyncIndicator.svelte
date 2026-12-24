@@ -27,16 +27,25 @@
 		uploading: cloudArrowUp,
 	} satisfies Record<SyncStatus, IconData>;
 
-	let status = $state(store.status);
+	let status = $state(store.status),
+		pending = $state(store.pendingCount);
 	onDestroy(store.onStatus(next => (status = next)));
+	onDestroy(store.onChange(() => (pending = store.pendingCount)));
 </script>
 
-<gridLayout class="SyncIndicator" {...rest} ontap={() => attempt(refresh)}>
-	<Icon icon={icons[status]} size={20} class={status == 'offline' ? 'subtle' : ''} />
+<gridLayout rows="auto" columns="auto, auto" class="SyncIndicator" {...rest} ontap={() => attempt(refresh)}>
+	{#if status == 'offline' && pending}
+		<label col="0" class="subtle pending" text={String(pending)} verticalAlignment="middle" />
+	{/if}
+	<Icon col="1" icon={icons[status]} size={20} class={status == 'offline' ? 'subtle' : ''} />
 </gridLayout>
 
 <style>
 	.SyncIndicator {
 		padding: 8 12;
+	}
+
+	.pending {
+		margin-right: 6;
 	}
 </style>

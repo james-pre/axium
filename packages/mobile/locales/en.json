@@ -10,7 +10,11 @@
 			"missing": "There is no Axium account on this device",
 			"picture": "Profile picture",
 			"add_passkey": "Add a passkey",
-			"offline": "Couldn't reach the server. Tap to try again."
+			"offline": "Couldn't reach the server. Tap to try again.",
+			"sign_out_offline": "The server can't be reached, so you can't sign in again until it can. Changes that haven't been sent and anything saved for offline use can be lost."
+		},
+		"sync": {
+			"refused": "A change couldn't be saved: {reason}"
 		},
 		"gate": {
 			"signing_in": "Signing in with Axium",

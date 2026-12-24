@@ -1,8 +1,10 @@
 import { connect, disconnect, type ConnectOptions } from '@axium/client/socket';
 import { SyncStore, type SyncStorage } from '@axium/client/sync';
+import { text } from '@james-pre/locales';
 import { Application, ApplicationSettings, File, knownFolders, path } from '@nativescript/core';
 import type { AccountInfo } from './account';
 import { readJSON, writeJSON } from './files';
+import { errorMessage, toast } from './ui';
 
 export interface FileStorage extends SyncStorage {
 	clear(): void;
@@ -41,6 +43,7 @@ export function accountSyncStore(account: AccountInfo, types: string[]): SyncSto
 	}
 
 	const store = new SyncStore({ types, storage });
+	store.onRefused(error => toast(text('mobile.sync.refused', { reason: errorMessage(error) })));
 	stores.set(owner, store);
 	return store;
 }

@@ -20,6 +20,7 @@
 		"../types/androidx.d.ts",
 		"../types/audio.d.ts",
 		"../types/globals.d.ts",
+		"../types/job.d.ts",
 		"../types/material.d.ts",
 		"../types/media.d.ts",
 		"../types/modules.d.ts",

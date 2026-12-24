@@ -1,4 +1,4 @@
-import { prefix, token } from '@axium/client/requests';
+import { NetworkError, prefix, token } from '@axium/client/requests';
 import { text } from '@james-pre/locales';
 import { File, Http, ImageSource, knownFolders, path, type HttpResponse } from '@nativescript/core';
 
@@ -30,6 +30,24 @@ export function isPictureCurrent(route: string, changed: Date): boolean {
 export function cachedPicture(route: string): ImageSource | null {
 	const file = picturePath(route);
 	return File.exists(file) ? ImageSource.fromFileSync(file) : null;
+}
+
+/** Saves a photo's data to a file. */
+export function writePhoto(filePath: string, { data }: Photo): void {
+	const output = new java.io.FileOutputStream(filePath);
+	try {
+		// Writing moves the position of the buffer behind the data
+		output.getChannel().write(data.slice() as unknown as java.nio.ByteBuffer);
+	} finally {
+		output.close();
+	}
+}
+
+/** Shows `photo` as a picture until it is downloaded from the server. */
+export function cachePicture(route: string, photo: Photo, changed: Date): void {
+	const file = picturePath(route);
+	writePhoto(file, photo);
+	new java.io.File(file).setLastModified(changed.getTime());
 }
 
 /**
@@ -68,6 +86,8 @@ async function send(method: 'POST' | 'DELETE', route: string, photo?: Photo): Pr
 			...(photo && { 'Content-Type': photo.type, 'Content-Length': photo.data.byteLength.toString() }),
 		},
 		content: photo?.data,
+	}).catch(error => {
+		throw new NetworkError(String(error?.message ?? error), { cause: error });
 	});
 
 	if (response.statusCode < 400) return;
@@ -76,7 +96,7 @@ async function send(method: 'POST' | 'DELETE', route: string, photo?: Photo): Pr
 	try {
 		message = response.content?.toJSON().message;
 	} catch {}
-	throw new Error(message ?? text('mobile.photo.update_failed'));
+	throw Object.assign(new Error(message ?? text('mobile.photo.update_failed')), { status: response.statusCode });
 }
 
 export async function uploadPicture(route: string, photo: Photo): Promise<void> {
