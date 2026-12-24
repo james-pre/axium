@@ -5,11 +5,21 @@
 	import { Icon } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import { toast, toastStatus } from '@axium/client/toast';
-	import { affectedIds, changeEmails, deleteEmails, isDeletedForever, moveActions, type BulkChanges } from '@axium/email/client';
-	import type { Email, EmailFolder } from '@axium/email/common';
+	import {
+		affectedIds,
+		changeEmails,
+		commonMoves,
+		deleteEmails,
+		isDeletedForever,
+		isUnread,
+		labelPrefix,
+		type BulkChanges,
+		type NamedView,
+	} from '@axium/email/client';
+	import type { Email } from '@axium/email/common';
 	import { LabelMenu, MessageRow } from '@axium/email/components';
 	import { getContext, untrack } from 'svelte';
-	import { emailApp, labelPrefix, type EmailApp } from '../context.js';
+	import { emailApp, type EmailApp } from '../context.js';
 	import { isTyping } from '../keyboard.js';
 
 	const { data } = $props();
@@ -43,26 +53,16 @@
 
 	const label = $derived(app.settings.labels.find(label => labelPrefix + label.id == data.folder));
 	const title = $derived(
-		data.folder.startsWith(labelPrefix)
-			? (label?.name ?? text('email.labels'))
-			: text(`email.${data.folder as EmailFolder | 'starred'}`)
+		data.folder.startsWith(labelPrefix) ? (label?.name ?? text('email.labels')) : text(`email.${data.folder as NamedView}`)
 	);
 	const selected = $derived(emails.filter(email => selection.has(email.id)));
 	const unreadSelected = $derived(selected.some(isUnread));
 
-	/** Moves that are possible for every selected message */
-	const moves = $derived.by(() => {
-		const [first, ...rest] = selected.map(email => moveActions(app.user, email));
-		return first?.filter(({ folder }) => rest.every(actions => actions.some(action => action.folder == folder))) ?? [];
-	});
+	const moves = $derived(commonMoves(app.user, selected));
 
 	const emptyText = $derived(
 		data.search ? text('email.empty_search') : data.folder == 'inbox' ? text('email.empty_inbox') : text('email.empty_folder')
 	);
-
-	function isUnread(email: Email): boolean {
-		return email.conversation ? email.conversation.unread > 0 : !email.read;
-	}
 
 	async function open(email: Email) {
 		if (email.folder != 'drafts') return await goto(`/email/${data.folder}/${email.id}`);

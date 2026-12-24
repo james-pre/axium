@@ -4,7 +4,7 @@ import { Color } from '@axium/core/color';
 import type {} from '@axium/core/plugins';
 import { addServerToClient } from '@axium/core/socket';
 import { UploadConfig } from '@axium/core/uploads';
-import { RichTextDocument } from '@axium/rich-text';
+import { RichTextDocument, toEmailText, type RichTextNode } from '@axium/rich-text';
 import * as locales from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
@@ -35,6 +35,8 @@ export const Attachment = z.object({
 export interface Attachment extends z.infer<typeof Attachment> {}
 
 export const AttachmentInit = z.object({
+	/** Lets clients refer to an attachment before it is uploaded */
+	id: z.uuid().optional(),
 	...Attachment.pick({ contentType: true, contentId: true }).shape,
 	filename: z.string().nonempty().max(255),
 	size: z.int().positive(),
@@ -95,9 +97,33 @@ export const InlineImage = z.object({
 });
 export interface InlineImage extends z.infer<typeof InlineImage> {}
 
+/** The inline attachment that a node in composed content shows */
+export function inlineImage(node: RichTextNode): InlineImage | undefined {
+	return InlineImage.safeParse(node.attrs?.data).data;
+}
+
+/** The plain text of composed content */
+export function contentText(content: RichTextDocument): string {
+	return toEmailText(content, {
+		nodes: {
+			[inlineImageType](node) {
+				const image = inlineImage(node);
+				return image ? `[${image.name}]` : '';
+			},
+		},
+	});
+}
+
+/** The text of a draft, without the message it quotes */
+export function draftText({ content, text }: { content?: RichTextDocument | null; text?: string | null }): string {
+	return content ? contentText(content) : (text ?? '');
+}
+
 /** The body of a message being composed (sent or saved as a draft) */
 export const EmailInit = z.object({
 	...composed,
+	/** Chosen by the client. Saving with the ID of a draft updates it, and a message is only sent once. */
+	id: z.uuid().optional(),
 	to: composed.to.default([]),
 	cc: composed.cc.default([]),
 	bcc: composed.bcc.default([]),
@@ -225,8 +251,10 @@ export const EmailBulkDelete = z.object({
 	ids: z.uuid().array().max(500).default([]),
 	/** Permanently delete everything in this folder instead */
 	folder: z.literal(['trash', 'spam']).optional(),
+	/** Permanently delete the messages wherever they are, instead of moving the ones outside of trash there */
+	forever: z.boolean().default(false),
 });
-export interface EmailBulkDelete extends z.infer<typeof EmailBulkDelete> {}
+export interface EmailBulkDelete extends z.input<typeof EmailBulkDelete> {}
 
 export interface SearchTerms {
 	words: string[];
@@ -359,6 +387,21 @@ export function splitQuoted(text: string): { content: string; quoted: string | n
 	if (!content.trim()) return { content: text, quoted: null };
 
 	return { content, quoted: lines.slice(start).join('\n') };
+}
+
+/** Make a list snippet from a body, excluding quoted replies */
+export function makeSnippet(text?: string | null): string | null {
+	if (!text) return null;
+	const { content } = splitQuoted(text);
+	return (
+		content
+			.slice(0, 2000)
+			.replaceAll(/ ?<https?:[^>]*>/g, '')
+			.replaceAll(/\s+/g, ' ')
+			.trim()
+			.slice(0, 160)
+			.toWellFormed() || null
+	);
 }
 
 declare module '@axium/core/socket' {

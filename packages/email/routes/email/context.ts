@@ -17,6 +17,3 @@ export interface EmailApp {
 }
 
 export const emailApp = Symbol('email-app');
-
-/** The start of the folder in the address of pages that list messages with a label */
-export const labelPrefix = 'label:';

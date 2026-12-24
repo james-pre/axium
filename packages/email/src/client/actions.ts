@@ -38,6 +38,17 @@ export function moveActions(user: Pick<User, 'username'>, email: Email): MoveAct
 	return actions;
 }
 
+/** Moves that are possible for every one of some messages */
+export function commonMoves(user: Pick<User, 'username'>, emails: Email[]): MoveAction[] {
+	const [first, ...rest] = emails.map(email => moveActions(user, email));
+	return first?.filter(({ folder }) => rest.every(actions => actions.some(action => action.folder == folder))) ?? [];
+}
+
+/** Whether any message in a listed conversation is unread */
+export function isUnread({ conversation, read }: Email): boolean {
+	return conversation ? conversation.unread > 0 : !read;
+}
+
 /** Whether deleting a message removes it instead of moving it to trash */
 export function isDeletedForever(folder: EmailFolder): boolean {
 	return folder == 'trash' || folder == 'drafts';
@@ -56,16 +67,21 @@ export interface BulkChanges {
 	removeLabels?: string[];
 }
 
-export async function changeEmails(userId: string, ids: string[], options: BulkChanges): Promise<void> {
+/** Changes messages, resulting in them without their content. */
+export async function changeEmails(userId: string, ids: string[], options: BulkChanges): Promise<Email[]> {
 	const { addLabels = [], removeLabels = [], ...changes } = options;
+	const changed: Email[] = [];
 	for (let start = 0; start < ids.length; start += 500) {
-		await fetchAPI('PATCH', 'users/:id/email', { ids: ids.slice(start, start + 500), changes, addLabels, removeLabels }, userId);
+		const body = { ids: ids.slice(start, start + 500), changes, addLabels, removeLabels };
+		changed.push(...(await fetchAPI('PATCH', 'users/:id/email', body, userId)));
 	}
+	return changed;
 }
 
-export async function deleteEmails(userId: string, ids: string[]): Promise<void> {
+/** @param forever Skips trash */
+export async function deleteEmails(userId: string, ids: string[], forever: boolean = false): Promise<void> {
 	for (let start = 0; start < ids.length; start += 500) {
-		await fetchAPI('DELETE', 'users/:id/email', { ids: ids.slice(start, start + 500) }, userId);
+		await fetchAPI('DELETE', 'users/:id/email', { ids: ids.slice(start, start + 500), forever }, userId);
 	}
 }
 

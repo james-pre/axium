@@ -4,9 +4,10 @@
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon, TopBarContent } from '@axium/client/components';
 	import { decodeColor } from '@axium/core/color';
+	import { labelPrefix, viewCount, viewIcons, type NamedView } from '@axium/email/client';
 	import { Composer } from '@axium/email/components';
 	import { setContext } from 'svelte';
-	import { emailApp, labelPrefix, type EmailApp } from './context.js';
+	import { emailApp, type EmailApp } from './context.js';
 	import './email.css';
 
 	const { data, children } = $props();
@@ -60,15 +61,7 @@
 
 	afterNavigate(() => sidebar?.classList.remove('active'));
 
-	const folders = [
-		['inbox', 'inbox'],
-		['starred', 'star'],
-		['sent', 'paper-plane'],
-		['drafts', 'file-lines'],
-		['archive', 'box-archive'],
-		['spam', 'triangle-exclamation'],
-		['trash', 'trash'],
-	] as const;
+	const views = Object.keys(viewIcons) as NamedView[];
 </script>
 
 <TopBarContent name={text('app_name.email')} icon="envelope" href="/email">
@@ -99,10 +92,10 @@
 			<Icon i="pen" />
 			<span>{text('email.compose')}</span>
 		</button>
-		{#each folders as [name, icon] (name)}
-			{const count = $derived(name == 'inbox' || name == 'spam' || name == 'drafts' ? counts[name] : 0)}
+		{#each views as name (name)}
+			{const count = $derived(viewCount(name, counts))}
 			<a href="/email/{name}" class={['email-sidebar-item', 'icon-text', current == name && 'active']}>
-				<Icon i={icon} --size="16px" />
+				<Icon i={viewIcons[name]} --size="16px" />
 				<span>{text(`email.${name}`)}</span>
 				{#if count}<span class="count">{count}</span>{/if}
 			</a>

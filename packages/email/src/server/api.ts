@@ -21,9 +21,9 @@ import {
 	type Mailbox,
 } from '../common.js';
 import { serveAttachment, startUpload } from './attachments.js';
-import { contentColumns, summaryColumns } from './db.js';
+import { contentColumns, summaryColumns, withAttachments } from './db.js';
 import { sanitizeHTML } from './html.js';
-import { getEmail, withAttachments } from './mailbox.js';
+import { attachmentsChanged, getEmail } from './mailbox.js';
 import { requireDelivered, save } from './send.js';
 
 /** Check that the requesting user owns the mailbox a message is in */
@@ -194,7 +194,7 @@ addRoute({
 			.catch(withError('Could not get emails'));
 	},
 	async DELETE(request, { id: userId }): AsyncResult<'DELETE', 'users/:id/email'> {
-		const { ids, folder } = await parseBody(request, EmailBulkDelete);
+		const { ids, folder, forever } = await parseBody(request, EmailBulkDelete);
 
 		await checkAuthForUser(request, userId);
 
@@ -207,7 +207,7 @@ addRoute({
 			.execute()
 			.catch(withError('Could not get emails'));
 
-		const isPermanent = (email: { folder: EmailFolder }) => !!folder || email.folder == 'trash' || email.folder == 'drafts';
+		const isPermanent = (email: { folder: EmailFolder }) => forever || !!folder || email.folder == 'trash' || email.folder == 'drafts';
 		const permanent = emails.filter(isPermanent).map(email => email.id);
 		const trashed = emails.filter(email => !isPermanent(email)).map(email => email.id);
 
@@ -457,12 +457,14 @@ addRoute({
 		const { email } = await authEmail(request, id);
 		if (email.folder != 'drafts') error(400, 'Attachments can only be removed from drafts');
 
-		return await database
+		const attachment = await database
 			.deleteFrom('email_attachments')
 			.where('id', '=', attachmentId)
 			.where('emailId', '=', id)
 			.returning(['id', 'emailId', 'filename', 'contentType', 'size', 'contentId', 'inline'])
 			.executeTakeFirstOrThrow()
 			.catch(withError('Attachment does not exist', 404));
+		await attachmentsChanged(id);
+		return attachment;
 	},
 });

@@ -2,7 +2,7 @@
 	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
 	import { Icon } from '@axium/client/components';
-	import { isDeletedForever, isOwnAddress, moveActions, type Author, type BulkChanges } from '@axium/email/client';
+	import { correspondents, isDeletedForever, isUnread, moveActions, shortDate, type Author, type BulkChanges } from '@axium/email/client';
 	import type { Email, Label } from '@axium/email/common';
 	import LabelChip from './LabelChip.svelte';
 
@@ -31,24 +31,8 @@
 
 	const id = $props.id();
 
-	const unread = $derived(email.conversation ? email.conversation.unread > 0 : !email.read);
+	const unread = $derived(isUnread(email));
 	const listed = $derived(email.attachments.filter(attachment => !attachment.inline));
-
-	const correspondents = $derived.by(() => {
-		if (email.folder == 'drafts' || (email.folder == 'sent' && !email.conversation?.unread && email.conversation?.count == 1))
-			return email.to.map(mailbox => mailbox.name || mailbox.address).join(', ') || text('email.no_recipients');
-		if (email.conversation && email.conversation.senders.length > 1) return email.conversation.senders.join(', ');
-		return isOwnAddress(user, email.from.address) ? text('email.from_you') : email.from.name || email.from.address;
-	});
-
-	function shortDate(date: Date): string {
-		const received = date.toTemporalInstant().toZonedDateTimeISO(Temporal.Now.timeZoneId());
-		const day = received.toPlainDate();
-		const today = Temporal.Now.plainDateISO();
-		if (day.equals(today)) return received.toLocaleString(undefined, { hour: 'numeric', minute: '2-digit' });
-		if (day.year == today.year) return day.toLocaleString(undefined, { month: 'short', day: 'numeric' });
-		return day.toLocaleString();
-	}
 
 	function onkeydown(event: KeyboardEvent) {
 		if (event.key != 'Enter' || event.target != event.currentTarget) return;
@@ -102,7 +86,7 @@
 		<Icon i={email.starred ? 'star' : 'regular/star'} --size="16px" --fill={email.starred ? 'var(--fg-warning)' : undefined} />
 	</button>
 	<span class="correspondents">
-		<span class="names">{correspondents}</span>
+		<span class="names">{correspondents(user, email)}</span>
 		{#if email.conversation && email.conversation.count > 1}
 			<span class="subtle count">{email.conversation.count}</span>
 		{/if}

@@ -4,7 +4,7 @@
 	import { Icon } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import { toast, toastStatus } from '@axium/client/toast';
-	import { changeEmails, deleteEmails, isDeletedForever, moveActions, type BulkChanges } from '@axium/email/client';
+	import { changeEmails, deleteEmails, isDeletedForever, isTrusted, moveActions, type BulkChanges } from '@axium/email/client';
 	import type { Email } from '@axium/email/common';
 	import { LabelMenu, ThreadMessage } from '@axium/email/components';
 	import { getContext, untrack } from 'svelte';
@@ -40,10 +40,6 @@
 	$effect(() => {
 		if (allRead) void app.refreshCounts();
 	});
-
-	function isTrusted(email: Email): boolean {
-		return email.verification?.result == 'pass' && app.settings.trustedSenders.includes(email.from.address.toLowerCase());
-	}
 
 	async function change(changes: BulkChanges) {
 		try {
@@ -155,7 +151,7 @@
 					bind:email={thread[i]}
 					bind:expanded={expanded[email.id]}
 					labels={app.settings.labels}
-					trusted={isTrusted(email)}
+					trusted={isTrusted(email, app.settings)}
 					ontrust={trust}
 					onreply={(email, all) => app.composer()?.reply(email, all)}
 					onforward={email => app.composer()?.forward(email)}

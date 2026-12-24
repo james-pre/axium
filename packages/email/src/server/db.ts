@@ -1,11 +1,12 @@
 import type { RichTextDocument } from '@axium/rich-text';
 import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
-import type { ColumnType, Generated } from 'kysely';
+import type { ColumnType, ExpressionBuilder, Generated } from 'kysely';
+import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { pick } from 'utilium';
 import type schema from '../../db.json';
-import type { EmailFolder, Filter, Label, Mailbox, Quote, Verification } from '../common.js';
-import type {} from '@axium/server/database';
+import type { Attachment, EmailFolder, Filter, Label, Mailbox, Quote, Verification } from '../common.js';
+import type { Schema } from '@axium/server/database';
 
 type _DB = FromSchemaFile<typeof schema>;
 
@@ -62,4 +63,19 @@ export const summaryColumns = [
 
 export const contentColumns = [...summaryColumns, 'text', 'html', 'content', 'quote'] as const;
 
-addSyncObjectType('emails', { parse: email => pick(email, ...summaryColumns, 'text') });
+export function withAttachments(eb: ExpressionBuilder<Schema, 'emails'>) {
+	return jsonArrayFrom(
+		eb
+			.selectFrom('email_attachments')
+			.select(['id', 'emailId', 'filename', 'contentType', 'size', 'contentId', 'inline'])
+			.whereRef('email_attachments.emailId', '=', 'emails.id')
+			.orderBy('filename')
+	)
+		.$castTo<Attachment[]>()
+		.as('attachments');
+}
+
+addSyncObjectType('emails', {
+	queryAdditions: qb => qb.select(withAttachments),
+	parse: email => pick(email, ...summaryColumns, 'text', 'attachments'),
+});

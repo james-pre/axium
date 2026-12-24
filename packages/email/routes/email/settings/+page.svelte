@@ -3,9 +3,9 @@
 	import { ColorPicker, Icon } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import { toast } from '@axium/client/toast';
-	import { builtinColors, encodeColor } from '@axium/core/color';
+	import { describeActions, describeConditions, newLabel, toSignature, withFilter, withoutLabel } from '@axium/email/client';
 	import type { EmailSettings, Filter, Label } from '@axium/email/common';
-	import { emptyDocument, toPlainText, type RichTextDocument } from '@axium/rich-text';
+	import { emptyDocument } from '@axium/rich-text';
 	import { RichText } from '@axium/rich-text/components';
 	import { getContext } from 'svelte';
 	import { emailApp, type EmailApp } from '../context.js';
@@ -15,7 +15,7 @@
 	const { settings } = $derived(app);
 
 	let signature = $state.raw(app.settings.signature ?? emptyDocument());
-	let newLabel = $state('');
+	let labelName = $state('');
 	let editedFilter = $state.raw<Filter | 'new'>();
 
 	async function update(changes: Partial<EmailSettings>) {
@@ -26,17 +26,12 @@
 		}
 	}
 
-	function saveSignature(content: RichTextDocument) {
-		void update({ signature: toPlainText(content).trim() ? content : null });
-	}
-
 	async function addLabel(event: SubmitEvent) {
 		event.preventDefault();
-		const name = newLabel.trim();
+		const name = labelName.trim();
 		if (!name) return;
-		const color = encodeColor(builtinColors[settings.labels.length % builtinColors.length], true);
-		await update({ labels: [...settings.labels, { id: crypto.randomUUID(), name, color }] });
-		newLabel = '';
+		await update({ labels: [...settings.labels, newLabel(name, settings.labels)] });
+		labelName = '';
 	}
 
 	function changeLabel(id: string, changes: Partial<Label>) {
@@ -46,36 +41,11 @@
 	async function removeLabel({ id, name }: Label) {
 		const message = text('email.settings.label_delete_confirm', { name });
 		if (!(await confirm(message, { danger: true, confirmText: text('generic.delete') }))) return;
-		await update({
-			labels: settings.labels.filter(label => label.id != id),
-			filters: settings.filters.map(filter => ({ ...filter, labels: filter.labels.filter(label => label != id) })),
-		});
+		await update(withoutLabel(settings, id));
 	}
 
 	async function saveFilter(filter: Filter) {
-		const exists = settings.filters.some(({ id }) => id == filter.id);
-		const filters = exists ? settings.filters.map(other => (other.id == filter.id ? filter : other)) : [...settings.filters, filter];
-		await app.updateSettings({ filters });
-	}
-
-	function describe(filter: Filter): string {
-		const conditions = (['from', 'to', 'subject', 'words'] as const).flatMap(condition => {
-			const value = filter[condition];
-			return value ? `${text(`email.settings.filter_${condition}`)}: ${value}` : [];
-		});
-		if (filter.hasAttachment) conditions.push(text('email.settings.filter_attachment'));
-		return conditions.join(', ');
-	}
-
-	function describeActions(filter: Filter): string {
-		const actions = (['read', 'starred', 'trusted'] as const).flatMap(flag =>
-			filter[flag] ? text(`email.settings.filter_${flag}`) : []
-		);
-		if (filter.folder) actions.unshift(text('email.settings.filter_moved', { folder: text(`email.${filter.folder}`) }));
-		for (const label of settings.labels) {
-			if (filter.labels.includes(label.id)) actions.push(text('email.settings.filter_label', { name: label.name }));
-		}
-		return actions.join(', ');
+		await app.updateSettings({ filters: withFilter(settings.filters, filter) });
 	}
 </script>
 
@@ -96,7 +66,7 @@
 			<h3>{text('email.settings.signature')}</h3>
 			<p class="subtle">{text('email.settings.signature_help')}</p>
 			<div class="editor">
-				<RichText preset="email" bind:content={signature} onchange={saveSignature} />
+				<RichText preset="email" bind:content={signature} onchange={content => update({ signature: toSignature(content) })} />
 			</div>
 		</section>
 
@@ -125,8 +95,8 @@
 				</div>
 			{/each}
 			<form class="entry" onsubmit={addLabel}>
-				<input type="text" maxlength="50" bind:value={newLabel} placeholder={text('email.settings.label_name')} />
-				<button type="submit" disabled={!newLabel.trim()}>{text('email.settings.label_add')}</button>
+				<input type="text" maxlength="50" bind:value={labelName} placeholder={text('email.settings.label_name')} />
+				<button type="submit" disabled={!labelName.trim()}>{text('email.settings.label_add')}</button>
 			</form>
 		</section>
 
@@ -136,8 +106,8 @@
 			{#each settings.filters as filter (filter.id)}
 				<div class="entry">
 					<div class="filter">
-						<span>{describe(filter)}</span>
-						<span class="subtle">{describeActions(filter)}</span>
+						<span>{describeConditions(filter)}</span>
+						<span class="subtle">{describeActions(filter, settings.labels)}</span>
 					</div>
 					<button
 						type="button"

@@ -2,7 +2,7 @@ import { fetchAPI, text } from '@axium/client';
 import { origin } from '@axium/client/requests';
 import type { User } from '@axium/core';
 import { emptyDocument, type RichTextDocument } from '@axium/rich-text';
-import type { Attachment, Email, EmailInit, Mailbox, Quote } from '../common.js';
+import { Mailbox, type Attachment, type Email, type EmailInit, type Quote } from '../common.js';
 
 /** A message being written */
 export interface Composition {
@@ -44,6 +44,29 @@ export function mailboxText({ name, address }: Mailbox): string {
 export function parseMailbox(input: string): { name: string | null; address: string } {
 	const [, name, address] = /^(?:"?([^"<]*)"?\s*)?<([^<>]+)>$/.exec(input.trim()) ?? [];
 	return address ? { name: name?.trim() || null, address: address.trim() } : { name: null, address: input.trim() };
+}
+
+/** Parse addresses separated by commas or semicolons, throwing if one isn't valid */
+export function parseMailboxes(input: string): Mailbox[] {
+	const parts = input.split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/).filter(part => part.trim());
+	return parts.map(part => {
+		const { success, data } = Mailbox.safeParse(parseMailbox(part));
+		if (!success) throw new Error(text('AddressChips.invalid', { address: part.trim() }));
+		return data;
+	});
+}
+
+/** Whether an address is already in a list */
+export function includesAddress(mailboxes: Mailbox[], address: string): boolean {
+	return mailboxes.some(mailbox => mailbox.address.toLowerCase() == address.toLowerCase());
+}
+
+/** Plain text as composed content */
+export function textDocument(text: string): RichTextDocument {
+	return {
+		type: 'doc',
+		content: text.split('\n').map(line => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] })),
+	};
 }
 
 function withSignature(signature?: RichTextDocument | null): RichTextDocument {
@@ -125,7 +148,6 @@ export function forward(user: Author, email: Email, signature?: RichTextDocument
 
 /** Continue writing a draft */
 export function fromDraft(user: Author, draft: Email): Composition {
-	const lines = (draft.text ?? '').split('\n');
 	return {
 		draftId: draft.id,
 		from: draft.from.address || ownAddress(user),
@@ -133,10 +155,7 @@ export function fromDraft(user: Author, draft: Email): Composition {
 		cc: draft.cc,
 		bcc: draft.bcc,
 		subject: draft.subject,
-		content: draft.content ?? {
-			type: 'doc',
-			content: lines.map(line => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] })),
-		},
+		content: draft.content ?? textDocument(draft.text ?? ''),
 		quote: draft.quote ?? null,
 		inReplyTo: draft.inReplyTo ?? null,
 		attachments: draft.attachments,
@@ -151,7 +170,7 @@ export function isEmpty(composition: Composition, signature?: RichTextDocument |
 	return JSON.stringify(content) == JSON.stringify(withSignature(signature));
 }
 
-function toInit(composition: Composition): EmailInit {
+export function toInit(composition: Composition): EmailInit {
 	const { attachments: _, ...init } = composition;
 	return { ...init, isDraft: false };
 }

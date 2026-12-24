@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { parseMailbox } from '@axium/email/client';
-	import { Mailbox } from '@axium/email/common';
+	import { includesAddress, parseMailboxes } from '@axium/email/client';
+	import type { Mailbox } from '@axium/email/common';
+	import { errorText } from 'ioium';
 
 	let {
 		value = $bindable(),
@@ -31,19 +32,16 @@
 		input = '';
 		suggestions = [];
 		active = -1;
-		if (!value.some(({ address }) => address.toLowerCase() == mailbox.address.toLowerCase())) value = [...value, mailbox];
+		if (!includesAddress(value, mailbox.address)) value = [...value, mailbox];
 	}
 
 	/** Add what is typed, returning whether it could be added */
 	export function commit(): boolean {
-		for (const part of input.split(/[,;](?=(?:[^"]*"[^"]*")*[^"]*$)/)) {
-			if (!part.trim()) continue;
-			const parsed = Mailbox.safeParse(parseMailbox(part));
-			if (!parsed.success) {
-				error = text('AddressChips.invalid', { address: part.trim() });
-				return false;
-			}
-			add(parsed.data);
+		try {
+			parseMailboxes(input).forEach(add);
+		} catch (thrown) {
+			error = errorText(thrown);
+			return false;
 		}
 		input = '';
 		return true;
@@ -58,7 +56,7 @@
 		}
 		const found = await fetchAPI('GET', 'users/:id/email/addresses', { query }, userId).catch(() => []);
 		if (query != input.trim()) return;
-		suggestions = found.filter(({ address }) => !value.some(mailbox => mailbox.address.toLowerCase() == address));
+		suggestions = found.filter(({ address }) => !includesAddress(value, address));
 	}
 
 	function oninput() {

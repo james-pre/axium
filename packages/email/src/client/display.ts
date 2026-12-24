@@ -1,6 +1,27 @@
+import { text } from '@axium/client';
 import { origin } from '@axium/client/requests';
+import type { User } from '@axium/core';
 import type { Email } from '../common.js';
 import { attachmentURL } from './attachments.js';
+import { isOwnAddress } from './compose.js';
+
+/** Who a listed message is shown as being from, or to if the user wrote it */
+export function correspondents(user: Pick<User, 'username'>, { folder, to, from, conversation }: Email): string {
+	if (folder == 'drafts' || (folder == 'sent' && !conversation?.unread && conversation?.count == 1))
+		return to.map(mailbox => mailbox.name || mailbox.address).join(', ') || text('email.no_recipients');
+	if (conversation && conversation.senders.length > 1) return conversation.senders.join(', ');
+	return isOwnAddress(user, from.address) ? text('email.from_you') : from.name || from.address;
+}
+
+/** The time for today, otherwise the day */
+export function shortDate(date: Date): string {
+	const received = date.toTemporalInstant().toZonedDateTimeISO(Temporal.Now.timeZoneId());
+	const day = received.toPlainDate();
+	const today = Temporal.Now.plainDateISO();
+	if (day.equals(today)) return received.toLocaleString(undefined, { hour: 'numeric', minute: '2-digit' });
+	if (day.year == today.year) return day.toLocaleString(undefined, { month: 'short', day: 'numeric' });
+	return day.toLocaleString();
+}
 
 /** Whether sanitized HTML has images that are loaded from other servers */
 export function hasRemoteImages(html: string): boolean {

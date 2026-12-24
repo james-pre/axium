@@ -22,14 +22,15 @@
 		type Author,
 		type Composition,
 	} from '@axium/email/client';
-	import { InlineImage, inlineImageType, type Attachment, type Email } from '@axium/email/common';
+	import { inlineImageType, type Attachment, type Email, type InlineImage } from '@axium/email/common';
 	import type { RichTextDocument } from '@axium/rich-text';
-	import { defineNode, RichText } from '@axium/rich-text/components';
+	import { RichText } from '@axium/rich-text/components';
 	import { errorText } from 'ioium';
 	import { tick } from 'svelte';
 	import AddressChips from './AddressChips.svelte';
 	import AttachmentList from './AttachmentList.svelte';
 	import FilePicker from './FilePicker.svelte';
+	import { actionContext, inlineImageNode, toolbarActions } from './formatting.js';
 
 	const {
 		user,
@@ -53,12 +54,7 @@
 
 	const id = $props.id();
 
-	const inlineImage = defineNode<InlineImage>({
-		name: inlineImageType,
-		schema: InlineImage,
-		render: renderImage,
-		text: image => `[${image.name}]`,
-	});
+	const inlineImage = inlineImageNode(renderImage);
 
 	const hasFiles = apps.has('files');
 
@@ -373,17 +369,6 @@
 		void send();
 	}
 
-	type EditorCommands = NonNullable<ReturnType<NonNullable<typeof editor>['getEditor']>>;
-
-	const formatting: { icon: string; label: string; run(instance: EditorCommands): unknown }[] = [
-		{ icon: 'bold', label: text('RichText.bold'), run: instance => instance.chain().focus().toggleBold().run() },
-		{ icon: 'italic', label: text('RichText.italic'), run: instance => instance.chain().focus().toggleItalic().run() },
-		{ icon: 'heading', label: text('Composer.heading'), run: instance => instance.chain().focus().toggleHeading({ level: 2 }).run() },
-		{ icon: 'list-ul', label: text('Composer.bullet_list'), run: instance => instance.chain().focus().toggleBulletList().run() },
-		{ icon: 'list-ol', label: text('Composer.ordered_list'), run: instance => instance.chain().focus().toggleOrderedList().run() },
-		{ icon: 'quote-left', label: text('Composer.quote'), run: instance => instance.chain().focus().toggleBlockquote().run() },
-	];
-
 	const listed = $derived(composition.attachments.filter(attachment => !attachment.inline));
 </script>
 
@@ -500,19 +485,19 @@
 			<span>{text('Composer.send')}</span>
 		</button>
 		<div class="formatting">
-			{#each formatting as { icon, label, run }}
+			{#each toolbarActions() as action (action.i)}
 				<button
 					type="button"
 					class="reset"
-					title={label}
-					aria-label={label}
+					title={action.text}
+					aria-label={action.text}
 					onmousedown={event => event.preventDefault()}
 					onclick={() => {
-						const instance = editor?.getEditor();
-						if (instance) run(instance);
+						const context = editor && actionContext(editor);
+						if (context) action.run(context);
 					}}
 				>
-					<Icon i={icon} />
+					<Icon i={action.i} />
 				</button>
 			{/each}
 		</div>

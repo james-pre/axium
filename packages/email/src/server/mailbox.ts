@@ -4,30 +4,14 @@ import { hostname } from '@axium/server/config';
 import { database, type Schema } from '@axium/server/database';
 import { notify } from '@axium/server/notifications';
 import { io as socketServer } from '@axium/server/socket';
-import { sql, type ExpressionBuilder, type Kysely } from 'kysely';
-import { jsonArrayFrom } from 'kysely/helpers/postgres';
+import { sql, type Kysely } from 'kysely';
 import type { Attachment, Email, EmailFolder, Mailbox, Verification } from '../common.js';
-import { splitQuoted } from '../common.js';
-import { contentColumns, summaryColumns } from './db.js';
+import { makeSnippet } from '../common.js';
+import { contentColumns, summaryColumns, withAttachments } from './db.js';
 
 /** The address of a user on this server */
 export function addressFor(user: Pick<User, 'username'>): string {
 	return `${user.username}@${hostname()}`;
-}
-
-/** Make a list snippet from a body, excluding quoted replies */
-export function makeSnippet(text?: string | null): string | null {
-	if (!text) return null;
-	const { content } = splitQuoted(text);
-	return (
-		content
-			.slice(0, 2000)
-			.replaceAll(/ ?<https?:[^>]*>/g, '')
-			.replaceAll(/\s+/g, ' ')
-			.trim()
-			.slice(0, 160)
-			.toWellFormed() || null
-	);
 }
 
 /** Split an address on this server into its mailbox and `+tag`, or `null` if it belongs to another server */
@@ -118,6 +102,7 @@ export interface MessageData {
 }
 
 export interface IncomingAttachment {
+	id?: string;
 	filename: string;
 	contentType: string;
 	contentId?: string | null;
@@ -190,16 +175,9 @@ export async function copyAttachments(db: Kysely<Schema>, from: string, to: stri
 		.execute();
 }
 
-export function withAttachments(eb: ExpressionBuilder<Schema, 'emails'>) {
-	return jsonArrayFrom(
-		eb
-			.selectFrom('email_attachments')
-			.select(['id', 'emailId', 'filename', 'contentType', 'size', 'contentId', 'inline'])
-			.whereRef('email_attachments.emailId', '=', 'emails.id')
-			.orderBy('filename')
-	)
-		.$castTo<Attachment[]>()
-		.as('attachments');
+/** Send a message to the devices of its owner again after its attachments changed. */
+export async function attachmentsChanged(emailId: string): Promise<void> {
+	await database.updateTable('emails').set({ id: emailId }).where('id', '=', emailId).execute();
 }
 
 export async function getEmail(id: string, db: Kysely<Schema> = database): Promise<Email> {

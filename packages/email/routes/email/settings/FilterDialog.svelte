@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { FormDialog, Icon } from '@axium/client/components';
-	import { Filter, type Label } from '@axium/email/common';
+	import { filterConditions, filterFlags, newFilter, parseFilter } from '@axium/email/client';
+	import type { Filter, Label } from '@axium/email/common';
 
 	const {
 		filter,
@@ -19,22 +20,12 @@
 	const id = $props.id();
 
 	let dialog = $state<HTMLDialogElement>();
-	let draft = $state<Filter>(
-		filter ? structuredClone(filter) : { id: crypto.randomUUID(), labels: [], read: false, starred: false, trusted: false }
-	);
+	let draft = $state<Filter>(filter ? structuredClone(filter) : newFilter());
 
 	$effect(() => dialog?.showModal());
 
-	const conditions = ['from', 'to', 'subject', 'words'] as const;
-	const flags = ['read', 'starred', 'trusted'] as const;
-
 	async function submit() {
-		for (const condition of conditions) draft[condition] = draft[condition]?.trim() || undefined;
-		if (conditions.every(condition => !draft[condition]) && !draft.hasAttachment)
-			throw new Error(text('email.settings.filter_needs_condition'));
-		if (!draft.folder && !draft.labels.length && flags.every(flag => !draft[flag]))
-			throw new Error(text('email.settings.filter_needs_action'));
-		await onsave(Filter.parse($state.snapshot(draft)));
+		await onsave(parseFilter($state.snapshot(draft)));
 	}
 </script>
 
@@ -50,7 +41,7 @@
 
 <FormDialog bind:dialog {submit} submitText={text('email.settings.save')} cancel={onclose}>
 	<strong>{text('email.settings.filter_conditions')}</strong>
-	{#each conditions as condition}
+	{#each filterConditions as condition}
 		<div>
 			<label for="{id}-{condition}">{text(`email.settings.filter_${condition}`)}</label>
 			<input id="{id}-{condition}" type="text" maxlength="255" bind:value={draft[condition]} />
@@ -77,7 +68,7 @@
 			<option value="trash">{text('email.trash')}</option>
 		</select>
 	</div>
-	{#each flags as flag}
+	{#each filterFlags as flag}
 		{@render checkbox(flag, text(`email.settings.filter_${flag}`), draft[flag], checked => (draft[flag] = checked))}
 	{/each}
 	{#each labels as label (label.id)}

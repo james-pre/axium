@@ -13,7 +13,7 @@ import { join } from 'node:path/posix';
 import * as z from 'zod';
 import { AttachFiles, SaveToFiles, type Attachment } from '../common.js';
 import { checkAttachmentSize } from '../server/attachments.js';
-import { addAttachment } from '../server/mailbox.js';
+import { addAttachment, attachmentsChanged } from '../server/mailbox.js';
 import { cleanContentType, cleanFilename } from '../server/receive.js';
 
 addRoute({
@@ -49,6 +49,7 @@ addRoute({
 			);
 		}
 
+		await attachmentsChanged(id);
 		return attachments;
 	},
 });

@@ -124,6 +124,10 @@
 				"emails_folder_moved": { "on": "emails", "columns": ["folder", "moved"] }
 			},
 			"scripts": [{ "when": "after", "path": "db-scripts/attachment_storage.sql" }]
+		},
+		{
+			"delta": true,
+			"scripts": [{ "when": "after", "path": "db-scripts/sync_events.sql" }]
 		}
 	],
 	"wipe": ["emails", "email_attachments", "email_settings"]

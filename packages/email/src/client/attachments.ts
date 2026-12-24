@@ -4,6 +4,8 @@ import { uploadChunked, type ProgressHandler } from '@axium/client/uploads';
 import { Attachment } from '../common.js';
 
 export interface UploadOptions {
+	/** The ID the attachment gets */
+	id?: string;
 	/** Show the attachment in the body, which refers to it by this ID */
 	contentId?: string;
 	onProgress?: ProgressHandler;
@@ -19,12 +21,13 @@ export interface AttachmentFile {
 
 /** Add a file to a draft */
 export async function uploadAttachment(draftId: string, file: AttachmentFile, options: UploadOptions = {}): Promise<Attachment> {
-	const { contentId, onProgress, signal } = options;
+	const { id, contentId, onProgress, signal } = options;
 
 	const { token, max_transfer_size } = await fetchAPI(
 		'PUT',
 		'email/:id/attachments',
 		{
+			id,
 			filename: file.name.slice(-255),
 			contentType: file.type || 'application/octet-stream',
 			size: file.size,

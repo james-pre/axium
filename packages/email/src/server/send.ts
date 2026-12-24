@@ -10,9 +10,9 @@ import { sql, type Kysely } from 'kysely';
 import { Readable } from 'node:stream';
 import { encodeUTF8, pick } from 'utilium';
 import * as z from 'zod';
-import type { Email, EmailInit, Mailbox } from '../common.js';
+import { draftText, makeSnippet, type Email, type EmailInit, type Mailbox } from '../common.js';
 import { readAttachment } from './attachments.js';
-import { composeBody, draftText } from './compose.js';
+import { composeBody } from './compose.js';
 import { deliveryOptions } from './filters.js';
 import {
 	addressFor,
@@ -20,7 +20,6 @@ import {
 	copyAttachments,
 	deliver,
 	getEmail,
-	makeSnippet,
 	notifyReceived,
 	parseLocalAddress,
 	recipientsOf,
@@ -77,7 +76,7 @@ async function store(db: Kysely<Schema>, userId: string, folder: 'drafts' | 'sen
 	if (!init.draftId) {
 		const { id } = await db
 			.insertInto('emails')
-			.values({ ...columns, userId, folder, read: true, threadId: await threadFor(db, userId, data) })
+			.values({ id: init.id, ...columns, userId, folder, read: true, threadId: await threadFor(db, userId, data) })
 			.returning('id')
 			.executeTakeFirstOrThrow();
 		return id;
@@ -131,6 +130,16 @@ async function saveDraft(sender: Sender, init: EmailInit): Promise<Email> {
 /** Store or send a message composed by a user */
 export async function save(sender: Sender, init: EmailInit): Promise<Email> {
 	try {
+		if (init.id && !init.draftId) {
+			const existing = await database
+				.selectFrom('emails')
+				.select('folder')
+				.where('id', '=', init.id)
+				.where('userId', '=', sender.id)
+				.executeTakeFirst();
+			if (existing && existing.folder != 'drafts' && !init.isDraft) return await getEmail(init.id);
+			if (existing) init = { ...init, draftId: init.id };
+		}
 		return init.isDraft ? await saveDraft(sender, init) : await send(sender, init);
 	} catch (e: any) {
 		if (isResponseError(e)) throw e;
@@ -159,7 +168,7 @@ async function send(sender: Sender, init: EmailInit): Promise<Email> {
 		for (const userId of userIds) if (!localRecipients.has(userId)) localRecipients.set(userId, address);
 	}
 
-	if (externalRecipients.length && !config.email.enabled) error(503, 'This server does not send messages to other servers');
+	if (externalRecipients.length && !config.email.enabled) error(400, 'This server does not send messages to other servers');
 
 	const { text, html, shown } = await composeBody(sender.id, init);
 

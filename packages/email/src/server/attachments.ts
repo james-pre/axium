@@ -8,7 +8,7 @@ import { sql } from 'kysely';
 import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import type { Attachment, AttachmentInit, AttachmentUpload } from '../common.js';
-import { addAttachment } from './mailbox.js';
+import { addAttachment, attachmentsChanged } from './mailbox.js';
 import { cleanContentType, cleanFilename } from './receive.js';
 
 /** How long browsers can keep an attachment */
@@ -21,6 +21,7 @@ const chunkSize = 1024 * 1024;
 const maxTransferSize = 10;
 
 interface PendingAttachment extends Pick<Attachment, 'filename' | 'contentType' | 'contentId' | 'inline'> {
+	id?: string;
 	emailId: string;
 }
 
@@ -70,6 +71,7 @@ export async function startUpload(emailId: string, init: AttachmentInit, session
 	const contentType = cleanContentType(init.contentType);
 
 	const token = uploads.start({ name: filename, size: BigInt(init.size), type: contentType }, session, {
+		id: init.id,
 		emailId,
 		filename,
 		contentType,
@@ -83,9 +85,11 @@ export async function startUpload(emailId: string, init: AttachmentInit, session
 uploads.addEndpoint('/raw/email/upload', async ({ file, data: { emailId, ...attachment }, init }) => {
 	await requireDraft(emailId);
 	await checkAttachmentSize(emailId, Number(init.size));
-	return await addAttachment(database, emailId, { ...attachment, content: new Uint8Array(await readFile(file)) }).catch(
+	const added = await addAttachment(database, emailId, { ...attachment, content: new Uint8Array(await readFile(file)) }).catch(
 		withError('Could not store attachment')
 	);
+	await attachmentsChanged(emailId);
+	return added;
 });
 
 /** Types that browsers can show without running anything from the attachment */
