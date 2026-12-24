@@ -26,7 +26,7 @@ const settleDelay = 2000;
 /** How often a folder is synced in case a change was missed, in milliseconds */
 const fallbackInterval = 15 * 60_000;
 
-/** How long to wait before retrying a failed sync, in milliseconds */
+/** How long to wait before retrying a failed sync, which doubles until {@link fallbackInterval}, in milliseconds */
 const retryDelay = 60_000;
 
 /** Whether a local path is the same as when it was last synced. */
@@ -46,6 +46,10 @@ class AutoSync implements Disposable {
 	protected fallbackTimer?: NodeJS.Timeout;
 	/** When the earliest change that has not been synced yet happened */
 	protected firstChange?: number;
+	/** How many syncs have failed since the last one that didn't */
+	protected failures = 0;
+	/** When syncing may be tried again after it failed */
+	protected retryAt = 0;
 	protected running = false;
 	protected rerun = false;
 	/** Local paths that changed since the last sync */
@@ -120,20 +124,27 @@ class AutoSync implements Disposable {
 		return this.known.has(id);
 	}
 
-	/** Syncs within the time allowed by the frequency, or immediately. */
+	/** Syncs within the time allowed by the frequency and not before a failed sync is retried, or immediately. */
 	schedule(immediately: boolean = false): void {
 		const now = Date.now();
 		this.firstChange ??= now;
 		const deadline = this.firstChange + this.maxWait;
-		const wait = this.sync.frequency == 'asap' ? Math.min(now + settleDelay, deadline) - now : deadline - now;
+		const time = Math.max(this.sync.frequency == 'asap' ? Math.min(now + settleDelay, deadline) : deadline, this.retryAt);
 		clearTimeout(this.timer);
-		this.timer = setTimeout(() => void this.run(), immediately ? 0 : Math.max(0, wait));
+		this.timer = setTimeout(() => void this.run(), immediately ? 0 : Math.max(0, time - now));
 	}
 
 	/** Syncs with the server, even if nothing changed locally. */
 	request(immediately: boolean = false): void {
 		this.checkRemote = true;
 		this.schedule(immediately);
+	}
+
+	/** Syncs right away once the server can be reached again. */
+	connected(): void {
+		this.failures = 0;
+		this.retryAt = 0;
+		this.request(true);
 	}
 
 	protected async run(): Promise<void> {
@@ -159,9 +170,13 @@ class AutoSync implements Disposable {
 			updateSyncConfig(this.sync.item, { last_synced: this.sync.last_synced, rules: this.sync.rules });
 			this.rules = new SyncRules(this.sync.rules);
 			this.loadKnown();
+			this.failures = 0;
+			this.retryAt = 0;
 		} catch (e) {
 			io.error(`${this.sync.name}: ${io.errorText(e)}`);
-			this.retryTimer = setTimeout(() => this.request(true), retryDelay);
+			const delay = Math.min(retryDelay * 2 ** this.failures++, fallbackInterval);
+			this.retryAt = Date.now() + delay;
+			this.retryTimer = setTimeout(() => this.request(true), delay);
 		} finally {
 			this.running = false;
 		}
@@ -238,6 +253,6 @@ export function startAutoSync(): void {
 
 	onSync(onRemoteChanges);
 	onConnect(() => {
-		for (const auto of autoSyncs.values()) auto.request(true);
+		for (const auto of autoSyncs.values()) auto.connected();
 	});
 }
