@@ -6,12 +6,12 @@
 <script lang="ts">
 	import { format } from '@axium/contacts/client';
 	import type { Contact } from '@axium/contacts/common';
+	import SearchField from '@axium/mobile/components/SearchField';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
 	import type { EventData, ListView } from '@nativescript/core';
 	import ContactPicture from './ContactPicture.svelte';
 	import { formatPhone } from './phoneNumbers';
-	import SearchField from './SearchField.svelte';
 
 	const {
 		contacts,
@@ -130,7 +130,7 @@
 {/snippet}
 
 <gridLayout rows="auto, *" class="ContactList" {...rest}>
-	<SearchField row="0" bind:value={search} margin="8 16" />
+	<SearchField row="0" bind:value={search} hint={text('contacts.mobile.search')} margin="8 16" />
 
 	{#if onrefresh}
 		<pullToRefresh row="1" {refreshing} {onrefresh}>{@render list()}</pullToRefresh>
