@@ -167,7 +167,7 @@ serverConfigs.set('@axium/contacts', ContactsConfig);
 const ContactsAPI = {
 	'users/:id/contacts': {
 		GET: Contact.array(),
-		PUT: [Init, Contact],
+		PUT: [Init.extend({ id: z.uuid().optional() }), Contact],
 	},
 	'contact-discovery': {
 		POST: [z.string(), NoExternal.array()],

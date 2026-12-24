@@ -1,4 +1,4 @@
-import type { AsyncResult } from '@axium/core';
+import { $API, type AsyncResult } from '@axium/core';
 import { checkAuthForUser, requireSession } from '@axium/server/auth';
 import { database } from '@axium/server/database';
 import { parseBody, withError } from '@axium/server/requests';
@@ -21,9 +21,20 @@ addRoute({
 		return await database.selectFrom('contacts').selectAll().select(contactsFields).where('userId', '=', userId).execute();
 	},
 	async PUT(request, { id: userId }): AsyncResult<'PUT', 'users/:id/contacts'> {
-		const init = await parseBody(request, contact.Init);
+		const { id, ...init } = await parseBody(request, $API['users/:id/contacts'].PUT[0]);
 
 		await checkAuthForUser(request, userId);
+
+		const existing =
+			id &&
+			(await database
+				.selectFrom('contacts')
+				.selectAll()
+				.select(contactsFields)
+				.where('id', '=', id)
+				.where('userId', '=', userId)
+				.executeTakeFirst());
+		if (existing) return existing;
 
 		await tryAutoLink(init);
 		const [contactInit, fieldsInit] = splitInit(init);
@@ -33,7 +44,7 @@ addRoute({
 		try {
 			const contact = await tx
 				.insertInto('contacts')
-				.values({ ...contactInit, userId })
+				.values({ ...contactInit, id, userId })
 				.returningAll()
 				.executeTakeFirstOrThrow();
 

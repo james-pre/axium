@@ -31,7 +31,8 @@
 	import DateFields from './DateFields.svelte';
 	import LabelSelect from './LabelSelect.svelte';
 	import { deviceCountry, formatPhone, parsePhone } from './phoneNumbers';
-	import { saveContact, store } from './store.svelte';
+	import { saveContact } from '@axium/contacts/client/sync';
+	import { store } from './store.svelte';
 
 	const {
 		contact,

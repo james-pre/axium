@@ -28,7 +28,8 @@
 	import { changePicture, contactMenu, mapLink, reachActions } from './actions';
 	import ContactPicture from './ContactPicture.svelte';
 	import { dialedNumber, formatPhone } from './phoneNumbers';
-	import { saveContact, store } from './store.svelte';
+	import { saveContact } from '@axium/contacts/client/sync';
+	import { store } from './store.svelte';
 
 	const {
 		contact,

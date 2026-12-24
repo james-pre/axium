@@ -1,9 +1,14 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
+	import { syncedObjects } from '@axium/client/reactive';
+	import { format } from '@axium/contacts/client';
 	import { List as ContactList } from '@axium/contacts/components';
 
 	const { data } = $props();
+
+	const synced = syncedObjects(data.sync, 'contacts');
+	const contacts = $derived(synced.current.toSorted((a, b) => format.name(a).localeCompare(format.name(b))));
 </script>
 
 <svelte:head>
@@ -20,7 +25,7 @@
 		</a>
 	</div>
 	<div class="contacts">
-		<ContactList contacts={data.contacts} />
+		<ContactList {contacts} />
 	</div>
 </div>
 

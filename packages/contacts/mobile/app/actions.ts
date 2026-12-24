@@ -15,7 +15,8 @@ import { pickPhoto } from '@axium/mobile/photo';
 import { confirmAction, openLink, showMenu, toast, type MenuItem } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 import { dialedNumber } from './phoneNumbers';
-import { deleteContact, savePicture } from './store.svelte';
+import { deleteContact } from '@axium/contacts/client/sync';
+import { savePicture } from './store.svelte';
 
 const vCardType = 'text/x-vcard';
 

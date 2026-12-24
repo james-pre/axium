@@ -5,10 +5,12 @@
 	import { name as formatName } from '@axium/contacts/client/format';
 
 	let { contact, isDefault = $bindable() }: { contact: InitNoExternal & { id: string }; isDefault?: boolean } = $props();
+
+	const linkedUser = $derived(contact.linkedUserId ? await userInfo(contact.linkedUserId).catch(() => null) : null);
 </script>
 
-{#if contact.linkedUserId}
-	<UserPFP user={await userInfo(contact.linkedUserId)} bind:isDefault />
+{#if linkedUser}
+	<UserPFP user={linkedUser} bind:isDefault />
 {:else}
 	<ProfilePicture path="/raw/contacts/pfp/{contact.id}" name={formatName(contact)} bind:isDefault />
 {/if}

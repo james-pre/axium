@@ -1,15 +1,20 @@
 <script lang="ts">
-	import { fetchAPI, origin, text } from '@axium/client';
+	import { goto } from '$app/navigation';
+	import { origin, text } from '@axium/client';
 	import { FormDialog, Icon, Popover } from '@axium/client/components';
+	import { syncedObjects } from '@axium/client/reactive';
 	import { toast, toastStatus } from '@axium/client/toast';
 	import { uploadImage } from '@axium/client/web';
 	import { toVCard } from '@axium/contacts';
-	import { format, getContact } from '@axium/contacts/client';
+	import { format } from '@axium/contacts/client';
+	import { deleteContact } from '@axium/contacts/client/sync';
 	import { ContactPicture, Field } from '@axium/contacts/components';
 	import { download } from 'utilium/dom';
 
 	const { data } = $props();
-	const { contact } = data;
+
+	const contacts = syncedObjects(data.sync, 'contacts');
+	const contact = $derived(contacts.current.find(contact => contact.id == data.contact.id) ?? data.contact);
 
 	let hasDefaultPicture = $state(false);
 
@@ -22,7 +27,7 @@
 		}
 	}
 
-	const contactFileName = contact.emails.find(e => e.isDefault)?.email || format.name(contact).replaceAll(' ', '_');
+	const contactFileName = $derived(contact.emails.find(e => e.isDefault)?.email || format.name(contact).replaceAll(' ', '_'));
 </script>
 
 <svelte:head>
@@ -133,9 +138,10 @@
 		<Icon i="regular/circle-nodes" />
 		<div class="section">
 			{#each contact.relationships as { to, label }}
-				{#await getContact(to) then other}
+				{const other = $derived(contacts.current.find(contact => contact.id == to))}
+				{#if other}
 					<Field text={format.name(other)} {label} link="/contacts/{other.id}" />
-				{/await}
+				{/if}
 			{/each}
 		</div>
 	{/if}
@@ -193,7 +199,10 @@
 	id="delete-contact"
 	submitDanger
 	submitText={text('generic.delete')}
-	submit={() => fetchAPI('DELETE', 'contacts/:id', {}, contact.id).then(() => (window.location.href = '/contacts'))}
+	submit={async () => {
+		await deleteContact(data.sync, contact.id);
+		await goto('/contacts');
+	}}
 >
 	<p>
 		<span>{text('contacts.delete_confirm')}</span>

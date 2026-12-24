@@ -10,7 +10,8 @@ import { readPhoto } from '@axium/mobile/photo';
 import { text } from '@james-pre/locales';
 import { File } from '@nativescript/core';
 import { columnCount, contactFrom, kinds, mergeRows, photoKind, rowsOf, type Row } from './rows';
-import { contactPicture, deleteContact, saveContact, savePicture } from './store.svelte';
+import { deleteContact, saveContact } from '@axium/contacts/client/sync';
+import { contactPicture, savePicture } from './store.svelte';
 
 const { RawContacts, Data, Settings } = android.provider.ContactsContract;
 const { ContentProviderOperation } = android.content;

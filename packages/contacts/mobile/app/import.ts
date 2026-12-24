@@ -6,7 +6,8 @@ import { query } from '@axium/mobile/provider';
 import { readPhoto } from '@axium/mobile/photo';
 import { readRows } from './device';
 import { contactFrom } from './rows';
-import { saveContact, savePicture } from './store.svelte';
+import { saveContact } from '@axium/contacts/client/sync';
+import { savePicture } from './store.svelte';
 
 /** A contact on the phone that isn't from the user's Axium account */
 export interface PhoneContact {

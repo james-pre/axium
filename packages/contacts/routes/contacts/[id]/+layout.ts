@@ -1,10 +1,15 @@
-import type { Contact } from '@axium/contacts';
-import { getContact } from '@axium/contacts/client';
+import { readySyncStore } from '@axium/client/web';
+import { error, redirect } from '@sveltejs/kit';
 
-export async function load({ parent, params }) {
-	let { session } = await parent();
+export async function load({ parent, params, url }) {
+	const { session, sync } = await parent();
 
-	const contact: Contact = await getContact(params.id);
+	if (!session || !sync) redirect(307, '/login?after=' + url.pathname);
 
-	return { session, contact };
+	await readySyncStore(sync);
+	if (!sync.find('contacts', params.id)) await sync.pull();
+	const contact = sync.find('contacts', params.id);
+	if (!contact) error(404);
+
+	return { session, sync, contact };
 }

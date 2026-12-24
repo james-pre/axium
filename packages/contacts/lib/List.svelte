@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { text } from '@axium/client';
 	import '@axium/client/styles/list';
 	import type { Contact } from '@axium/contacts';
@@ -18,7 +19,7 @@
 	</div>
 
 	{#each contacts as contact (contact.id)}
-		<div class="list-item" onclick={() => (location.href = `/contacts/${contact.id}`)}>
+		<div class="list-item" onclick={() => goto(`/contacts/${contact.id}`)}>
 			<ContactPicture {contact} />
 			<span>{format.name(contact)}</span>
 			<span class="mobile-hide">{format.emailDefault(contact)}</span>

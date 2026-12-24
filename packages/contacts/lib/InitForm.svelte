@@ -5,15 +5,27 @@
 	import ContactPicture from './ContactPicture.svelte';
 	import DateSelect from './DateSelect.svelte';
 	import { contactDiscovery } from './discovery.svelte';
-	import { format, getContact } from '@axium/contacts/client';
+	import { format } from '@axium/contacts/client';
 
 	let showDetailed = $state(false);
 
 	let {
 		init = $bindable<Init & Partial<Contact>>(),
+		contacts,
 		save,
 		back = '/contacts',
-	}: { init: Init & Partial<Contact>; save(init: Init): unknown; back?: string } = $props();
+	}: {
+		init: Init & Partial<Contact>;
+		/** The contacts it can be related to */
+		contacts: Contact[];
+		save(init: Init): unknown;
+		back?: string;
+	} = $props();
+
+	function nameOf(id: string): string {
+		const related = contacts.find(contact => contact.id == id);
+		return related ? format.name(related) : '';
+	}
 
 	let more = $state({
 		names: false,
@@ -144,7 +156,7 @@
 					sources={[contactDiscovery]}
 					exclude={target =>
 						[init.id, ...init.relationships.map(r => r.to)].filter((v): v is string => !!v).includes(target.contact.id)}
-					initialValue={format.name(await getContact(rel.to))}
+					initialValue={nameOf(rel.to)}
 				/>
 				<ZodInput
 					bind:rootValue={init}
