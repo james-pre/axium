@@ -48,6 +48,30 @@ export function accountSyncStore(account: AccountInfo, types: string[]): SyncSto
 	return store;
 }
 
+const queues = new Map<string, SyncStore>();
+
+/**
+ * Changes by an account to things that aren't synced, saved on the device until they can be sent.
+ * Changes by another account are discarded.
+ */
+export function accountChangeQueue(account: AccountInfo): SyncStore {
+	const owner = `${account.userId}@${account.server}`;
+
+	const existing = queues.get(owner);
+	if (existing) return existing;
+
+	const storage = fileStorage('changes');
+
+	if (ApplicationSettings.getString('changes.account') != owner) {
+		storage.clear();
+		ApplicationSettings.setString('changes.account', owner);
+	}
+
+	const store = new SyncStore({ types: [], objects: [], storage });
+	queues.set(owner, store);
+	return store;
+}
+
 function openSocket(options: ConnectOptions): void {
 	connect({
 		/**
