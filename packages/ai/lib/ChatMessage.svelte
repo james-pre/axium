@@ -26,6 +26,7 @@
 		decisions,
 		grants,
 		replaced = false,
+		unsent = false,
 		onretry,
 		onedit,
 		ondecide,
@@ -41,6 +42,8 @@
 		grants?: ai.Grants;
 		/** Whether a summary replaced the message for the model */
 		replaced?: boolean;
+		/** Whether the server doesn't have the message yet */
+		unsent?: boolean;
 		onretry?(): void;
 		/** Replaces the message's content */
 		onedit?(content: string): Promise<unknown>;
@@ -187,7 +190,9 @@
 					<span>{text('ai.retry')}</span>
 				</button>
 			{/if}
-			{#if message.status == 'cancelled'}
+			{#if unsent}
+				<span>{text('ai.unsent')}</span>
+			{:else if message.status == 'cancelled'}
 				<span>{text('ai.stopped')}</span>
 			{:else if message.usage?.generationSpeed}
 				<span>{text('ai.speed', { speed: message.usage.generationSpeed.toFixed(1) })}</span>

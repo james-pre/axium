@@ -1,7 +1,9 @@
-import { fetchAPI } from '@axium/client/requests';
+import { fetchAPI, NetworkError } from '@axium/client/requests';
+import type { SyncStore } from '@axium/client/sync';
 import * as ai from '../common.js';
 import type { Approved } from './approvals.js';
 import { onConversationChange, watchConversation } from './live.js';
+import { isUnsent, sendLater, unsentMessages, updateConversation } from './sync.js';
 
 /** What a chat shows and sends. It is changed in place, so user interfaces can pass reactive state. */
 export interface ChatState {
@@ -18,6 +20,8 @@ export interface ChatState {
 	grants: ai.Grants;
 	/** Whether the conversation is left out of periodic memory updates */
 	tainted: boolean;
+	/** IDs of messages the server doesn't have yet */
+	unsent: string[];
 }
 
 type SavedState = Partial<Pick<ai.Conversation, 'model' | 'reasoning' | 'allowedTools' | 'grants' | 'tainted'>>;
@@ -36,14 +40,17 @@ export function chatState(
 		allowedTools: conversation.allowedTools ?? [],
 		grants: conversation.grants ?? {},
 		tainted: conversation.tainted ?? false,
+		unsent: [],
 	};
 }
 
-export type SendOptions = Partial<Omit<ai.MessageInit, 'content'>>;
+export type SendOptions = Partial<Omit<ai.MessageInit, 'content' | 'id'>>;
 
 export interface ChatOptions {
 	/** Nothing is saved: the messages only exist in the state, and the server forgets each response once it is sent */
 	temporary?: boolean;
+	/** The sync store with the conversation, which keeps messages written offline until they can be sent */
+	sync?: SyncStore;
 	/** Shows an error for something the user didn't wait for */
 	onerror(this: void, error: unknown): void;
 	/** Wraps changes that add or lengthen messages, such as to keep the end in view */
@@ -123,10 +130,29 @@ export class Chat {
 			this.state.tainted = updated.tainted;
 		});
 
+		this.showUnsent();
+		const stopSync = this.options.sync?.onChange(() => this.showUnsent());
+
 		return () => {
+			stopSync?.();
 			stopMessages();
 			stopConversation();
 		};
+	}
+
+	/** Shows the messages the server doesn't have yet, getting the others again once it has them. */
+	protected showUnsent(): void {
+		const { state, options } = this;
+		if (!options.sync || options.temporary) return;
+
+		const messages = unsentMessages(options.sync, this.id);
+		const ids = messages.map(message => message.id);
+		if (ids.join() == state.unsent.join()) return;
+
+		const isDone = state.unsent.some(id => !ids.includes(id));
+		state.unsent = ids;
+		for (const message of messages) this.add(message);
+		if (isDone) void this.attempt(() => this.load());
 	}
 
 	protected change(apply: () => void): void {
@@ -166,11 +192,13 @@ export class Chat {
 	 * @throws when that fails
 	 */
 	async load(): Promise<void> {
-		if (this.buffered || this.options.temporary) return;
+		const { sync, temporary } = this.options;
+		if (this.buffered || temporary || (sync && isUnsent(sync, this.id))) return;
 		const buffered: ai.Delta[] = (this.buffered = []);
 		try {
 			const { messages, allowedTools, grants, tainted } = await fetchAPI('GET', 'ai/conversations/:id', {}, this.id);
-			this.change(() => Object.assign(this.state, { messages, allowedTools, grants, tainted }));
+			const unsent = sync ? unsentMessages(sync, this.id).filter(({ id }) => !messages.some(message => message.id == id)) : [];
+			this.change(() => Object.assign(this.state, { messages: [...messages, ...unsent], allowedTools, grants, tainted }));
 		} finally {
 			this.buffered = null;
 		}
@@ -312,14 +340,29 @@ export class Chat {
 		}
 	}
 
+	/** Sends a message to a saved conversation, or keeps it until there is a connection. */
+	protected async sendSaved(content: string, options: SendOptions): Promise<void> {
+		const { sync, onspoken } = this.options;
+		const id = crypto.randomUUID();
+		const canWait = sync && !options.voice && !options.attachments?.length && (options.role ?? 'user') == 'user';
+		if (canWait && (sync.pendingCount || sync.status == 'offline')) return await sendLater(sync, this.id, id, content);
+
+		try {
+			for (const message of await fetchAPI('PUT', 'ai/conversations/:id', { id, content, ...options }, this.id)) {
+				if (message.role == 'user' && options.voice) onspoken?.(message.id);
+				this.upsert(message);
+			}
+		} catch (error) {
+			if (!canWait || !(error instanceof NetworkError)) throw error;
+			await sendLater(sync, this.id, id, content);
+		}
+	}
+
 	/** @throws when the message can't be sent, after showing why */
 	async send(content: string, options: SendOptions = {}): Promise<void> {
 		try {
 			if (this.options.temporary) return await this.sendTemporary(content, options);
-			for (const message of await fetchAPI('PUT', 'ai/conversations/:id', { content, ...options }, this.id)) {
-				if (message.role == 'user' && options.voice) this.options.onspoken?.(message.id);
-				this.upsert(message);
-			}
+			await this.sendSaved(content, options);
 		} catch (error) {
 			this.options.onerror(error);
 			throw error;
@@ -371,8 +414,11 @@ export class Chat {
 	}
 
 	protected save(changes: ai.ConversationInit): void {
-		if (this.options.temporary) return;
-		void this.attempt(() => fetchAPI('PATCH', 'ai/conversations/:id', changes, this.id));
+		const { sync, temporary } = this.options;
+		if (temporary) return;
+		void this.attempt(() =>
+			sync ? updateConversation(sync, this.id, changes) : fetchAPI('PATCH', 'ai/conversations/:id', changes, this.id)
+		);
 	}
 
 	/** Saves which tools the user allowed for the rest of the conversation */

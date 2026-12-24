@@ -88,7 +88,7 @@ addRoute({
 			.where('id', '=', id)
 			.$castTo<memory.Node>()
 			.executeTakeFirstOrThrow()
-			.catch(withError(`No memory has the ID "${id}"`));
+			.catch(withError(`No memory has the ID "${id}"`, 404));
 	},
 	async PATCH(request, { id: userId, memory: id }): AsyncResult<'PATCH', 'users/:id/ai/memories/:memory'> {
 		const update = await parseBody(request, memory.Update);
@@ -108,7 +108,7 @@ addRoute({
 			.returningAll()
 			.$castTo<memory.Node>()
 			.executeTakeFirstOrThrow()
-			.catch(withError(`No memory has the ID "${id}"`));
+			.catch(withError(`No memory has the ID "${id}"`, 404));
 	},
 	async DELETE(request, { id: userId, memory: id }): AsyncResult<'DELETE', 'users/:id/ai/memories/:memory'> {
 		await checkAuthForUser(request, userId);
@@ -120,7 +120,7 @@ addRoute({
 			.returningAll()
 			.$castTo<memory.Node>()
 			.executeTakeFirstOrThrow()
-			.catch(withError(`No memory has the ID "${id}"`));
+			.catch(withError(`No memory has the ID "${id}"`, 404));
 	},
 });
 

@@ -85,7 +85,7 @@
 
 	{#each navigation.screens as screen (screen)}
 		{#if screen.kind == 'chat'}
-			<Chat rowSpan="2" id={screen.id} onclose={closeScreen} />
+			<Chat rowSpan="2" userId={account.userId} id={screen.id} onclose={closeScreen} />
 		{:else if screen.kind == 'memory'}
 			<MemoryEditor rowSpan="2" userId={account.userId} id={screen.id} onclose={closeScreen} />
 		{:else if screen.kind == 'model'}

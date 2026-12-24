@@ -96,9 +96,20 @@ addRoute({
 			.catch(withError('Could not get conversations'));
 	},
 	async PUT(request, { id: userId }): AsyncResult<'PUT', 'users/:id/ai/conversations'> {
-		const init = await parseBody(request, ai.ConversationInit);
+		const init = await parseBody(request, ai.ConversationInit.extend({ id: z.uuid().optional() }));
 
 		await checkAuthForUser(request, userId);
+
+		if (init.id) {
+			const existing = await database
+				.selectFrom('ai_conversations')
+				.selectAll()
+				.where('id', '=', init.id)
+				.executeTakeFirst()
+				.catch(withError('Could not get conversation'));
+			if (existing && existing.userId != userId) error(409, 'Another conversation already has this ID');
+			if (existing) return existing;
+		}
 
 		const model = init.model ?? (await resolveRole('chat'));
 		if (!model) error(503, 'No model is available');
@@ -106,6 +117,7 @@ addRoute({
 		return await database
 			.insertInto('ai_conversations')
 			.values({
+				id: init.id,
 				title: init.title,
 				titleSource: init.title ? 'user' : 'none',
 				model,
@@ -152,11 +164,23 @@ addRoute({
 		return updated;
 	},
 	async PUT(request, { id }): AsyncResult<'PUT', 'ai/conversations/:id'> {
-		const { content, voice, attachments, role } = await parseBody(request, ai.MessageInit);
+		const { id: messageId, content, voice, attachments, role } = await parseBody(request, ai.MessageInit);
 
 		const auth = await authConversation(request, id);
 
 		if (role == 'system' && !auth.isAdmin) error(403, 'Only administrators can send system messages');
+
+		if (messageId) {
+			const existing = await database
+				.selectFrom('ai_messages')
+				.selectAll()
+				.where('id', '=', messageId)
+				.executeTakeFirst()
+				.catch(withError('Could not get message'));
+			if (existing && existing.conversationId != id) error(409, 'Another message already has this ID');
+			if (existing) return [toMessage(existing)];
+		}
+
 		if (isGenerating(id)) error(409, 'A response is already being generated');
 
 		const conversation = await database
@@ -170,6 +194,7 @@ addRoute({
 		const sent = await database
 			.insertInto('ai_messages')
 			.values({
+				id: messageId,
 				conversationId: id,
 				role,
 				content,

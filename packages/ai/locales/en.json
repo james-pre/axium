@@ -349,6 +349,7 @@
 		},
 		"tool_input": "Input",
 		"tool_result": "Result",
+		"unsent": "Not sent yet",
 		"untitled": "New conversation",
 		"role": {
 			"title": "Roles",

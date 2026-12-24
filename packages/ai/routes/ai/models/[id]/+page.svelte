@@ -32,7 +32,7 @@
 		try {
 			await fetchAPI('PATCH', 'ai/models/:id', update, model.id);
 			toast('success', text('ai.model_saved'));
-			await invalidate('ai:conversations');
+			await invalidate('ai:setup');
 		} catch (error) {
 			toast('error', error);
 		} finally {

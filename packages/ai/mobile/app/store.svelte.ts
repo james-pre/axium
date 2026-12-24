@@ -1,9 +1,11 @@
 import { applyModelUpdates, onModelChange } from '@axium/ai/client/live';
+import { deleteConversation } from '@axium/ai/client/sync';
 import * as ai from '@axium/ai/common';
 import * as preferences from '@axium/client/preferences';
 import { fetchAPI } from '@axium/client/requests';
 import type { SyncStore } from '@axium/client/sync';
 import type { AccountInfo } from '@axium/mobile/account';
+import { saveAccountResponses } from '@axium/mobile/savedResponses';
 import { forgetConversation, savedSetup, saveSetup, useSaved, type Setup } from './saved';
 import { conversationSync } from './sync';
 import timers from './timers.svelte';
@@ -17,14 +19,15 @@ export const store = $state<{
 	setup: Setup | null;
 }>({ conversations: [], ready: false, setup: null });
 
-let sync: SyncStore | undefined;
+/** The sync store of the account that was opened */
+export let sync: SyncStore;
 
 let userId = '';
 
 function render(): void {
-	const conversations = sync?.get('ai_conversations') ?? [];
+	const conversations = sync.get('ai_conversations');
 	store.conversations = conversations.sort((first, second) => +second.modified - +first.modified);
-	store.ready = !!sync?.ready;
+	store.ready = sync.ready;
 }
 
 function setModels(models: ai.Models): void {
@@ -58,6 +61,7 @@ export async function loadSetup(): Promise<void> {
 export function openStore(account: AccountInfo): () => void {
 	({ userId } = account);
 	useSaved(account);
+	saveAccountResponses(account, endpoint => endpoint.startsWith('users/:id/ai/memor'));
 	sync = conversationSync(account);
 	store.setup = savedSetup();
 	if (store.setup) voice.useModels(store.setup.models);
@@ -76,27 +80,11 @@ export function openStore(account: AccountInfo): () => void {
 	};
 }
 
-function write<T>(change: () => Promise<T>): Promise<T> {
-	return sync ? sync.write(change) : change();
-}
-
 export function findConversation(id: string): ai.Conversation | undefined {
 	return store.conversations.find(conversation => conversation.id == id);
 }
 
-export async function createConversation(model: string, reasoning: string): Promise<ai.Conversation> {
-	const created = await write(() => fetchAPI('PUT', 'users/:id/ai/conversations', { model: model || undefined, reasoning }, userId));
-	sync?.put('ai_conversations', created);
-	return created;
-}
-
-export async function updateConversation(id: string, changes: ai.ConversationInit): Promise<void> {
-	const updated = await write(() => fetchAPI('PATCH', 'ai/conversations/:id', changes, id));
-	sync?.put('ai_conversations', updated);
-}
-
-export async function deleteConversation(id: string): Promise<void> {
-	await write(() => fetchAPI('DELETE', 'ai/conversations/:id', {}, id));
-	sync?.remove(id);
+export async function removeConversation(id: string): Promise<void> {
+	await deleteConversation(sync, id);
 	forgetConversation(id);
 }

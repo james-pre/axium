@@ -1,5 +1,6 @@
 <script lang="ts">
-	import type { Node as Memory, Update as MemoryUpdate } from '@axium/ai/memory';
+	import type { Node as Memory } from '@axium/ai/memory';
+	import { deleteMemory, saveMemory, withPendingMemories, type MemoryValues } from '@axium/ai/client/sync';
 	import { markdown } from '@axium/ai/markdown';
 	import { fetchAPI, text } from '@axium/client';
 	import { BackLink } from '@axium/ai/components';
@@ -34,7 +35,7 @@
 
 	async function reload() {
 		try {
-			memories = sort((await fetchAPI('GET', 'users/:id/ai/memories', {}, userId)).memories);
+			memories = withPendingMemories(data.sync, (await fetchAPI('GET', 'users/:id/ai/memories', {}, userId)).memories);
 		} catch (error) {
 			toast('error', error);
 		}
@@ -50,25 +51,11 @@
 		}
 	}
 
-	function sort(list: Memory[]): Memory[] {
-		return list.toSorted((a, b) => a.id.localeCompare(b.id));
-	}
-
-	async function add(values: { id: string; description: string; content: string }) {
+	async function save(values: MemoryValues, existing: string | null) {
 		try {
-			memories = sort([...memories, await fetchAPI('PUT', 'users/:id/ai/memories', values, userId)]);
-			adding = false;
-		} catch (error) {
-			toast('error', error);
-			throw error;
-		}
-	}
-
-	async function update(memory: Memory, values: MemoryUpdate) {
-		try {
-			const updated = await fetchAPI('PATCH', 'users/:id/ai/memories/:memory', values, userId, memory.id);
-			memories = sort(memories.map(existing => (existing.id == memory.id ? updated : existing)));
-			editing = undefined;
+			memories = await saveMemory(data.sync, userId, memories, values, existing);
+			if (existing) editing = undefined;
+			else adding = false;
 		} catch (error) {
 			toast('error', error);
 			throw error;
@@ -79,7 +66,7 @@
 		if (!(await confirm(text('ai.memory.delete_confirm', { id: memory.id }), { confirmText: text('ai.memory.delete'), danger: true })))
 			return;
 		try {
-			await fetchAPI('DELETE', 'users/:id/ai/memories/:memory', {}, userId, memory.id);
+			await deleteMemory(data.sync, userId, memory.id);
 			memories = memories.filter(existing => existing.id != memory.id);
 		} catch (error) {
 			toast('error', error);
@@ -149,7 +136,7 @@
 
 	{#if adding}
 		<div class="memory">
-			<MemoryForm {maxLength} onsave={add} oncancel={() => (adding = false)} />
+			<MemoryForm {maxLength} onsave={values => save(values, null)} oncancel={() => (adding = false)} />
 		</div>
 	{/if}
 
@@ -161,7 +148,7 @@
 		{#each memories as memory (memory.id)}
 			<div class="memory">
 				{#if editing == memory.id}
-					<MemoryForm {memory} {maxLength} onsave={values => update(memory, values)} oncancel={() => (editing = undefined)} />
+					<MemoryForm {memory} {maxLength} onsave={values => save(values, memory.id)} oncancel={() => (editing = undefined)} />
 				{:else}
 					<div class="title">
 						<span class="id">{memory.id}</span>

@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { goto, invalidate } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { Chat, chatState, type SendOptions } from '@axium/ai/client/chat';
+	import { createConversation } from '@axium/ai/client/sync';
 	import * as ai from '@axium/ai/common';
 	import { Composer, Conversation } from '@axium/ai/components';
 	import { withUpdates } from '@axium/ai/live';
-	import { fetchAPI, text } from '@axium/client';
+	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import voice from '@axium/ai/voice';
@@ -26,30 +28,28 @@
 	const temporary = $derived(page.url.searchParams.has('temporary'));
 
 	/** Created by the first attachment or message */
-	let created: Promise<ai.Conversation> | undefined;
+	let created: Promise<string> | undefined;
 
-	function conversation(): Promise<ai.Conversation> {
-		created ??= fetchAPI('PUT', 'users/:id/ai/conversations', { model: model || undefined, reasoning }, data.session.userId).catch(
-			error => {
-				created = undefined;
-				throw error;
-			}
-		);
+	function conversation(): Promise<string> {
+		created ??= createConversation(data.sync, data.session.userId, { model: model || null, reasoning }).catch(error => {
+			created = undefined;
+			throw error;
+		});
 		return created;
 	}
 
-	async function start(content: string, options: Partial<Omit<ai.MessageInit, 'content'>> = {}) {
-		try {
-			const { id } = await conversation();
-			const sent = await fetchAPI('PUT', 'ai/conversations/:id', { content, ...options }, id);
-			const message = sent.find(message => message.role == 'user');
-			if (options.voice && message) voice.addTurn(message.id);
-			await invalidate('ai:conversations');
-			await goto('/ai/' + id);
-		} catch (error) {
+	async function start(content: string, options?: SendOptions) {
+		const id = await conversation().catch(error => {
 			toast('error', error);
 			throw error;
-		}
+		});
+		const chat = new Chat(id, chatState({ model, reasoning, messages: [] }, data.models), {
+			sync: data.sync,
+			onerror: error => toast('error', error),
+			onspoken: messageId => voice.addTurn(messageId),
+		});
+		await chat.send(content, options);
+		await goto('/ai/' + id);
 	}
 </script>
 
@@ -90,7 +90,7 @@
 			bind:reasoning
 			onsend={start}
 			onattach={data.sandbox
-				? async (file, path, onProgress, signal) => attach((await conversation()).id, file, path, onProgress, signal)
+				? async (file, path, onProgress, signal) => attach(await conversation(), file, path, onProgress, signal)
 				: undefined}
 			ctrlEnter={data.preferences.ctrl_enter}
 			admin={!!data.session.user.isAdmin}

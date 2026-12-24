@@ -545,6 +545,8 @@ export const Message = z.object({
 export interface Message extends z.infer<typeof Message> {}
 
 export const MessageInit = z.object({
+	/** Sending a message with the same ID again does nothing */
+	id: z.uuid().optional(),
 	content: z.string().trim().min(1).max(100_000),
 	voice: z.boolean().optional(),
 	attachments: Attachment.array().max(100).optional(),
@@ -850,7 +852,7 @@ const AIAPI = {
 	},
 	'users/:id/ai/conversations': {
 		GET: Conversation.array(),
-		PUT: [ConversationInit, Conversation],
+		PUT: [ConversationInit.extend({ id: z.uuid().optional() }), Conversation],
 	},
 	'ai/conversations/:id': {
 		GET: Conversation.extend({ messages: Message.array() }),

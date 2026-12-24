@@ -72,5 +72,10 @@
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 			</intent-filter>
 		</receiver>
+
+		<service
+			android:name="app.axium.UploadJobService"
+			android:exported="false"
+			android:permission="android.permission.BIND_JOB_SERVICE" />
 	</application>
 </manifest>

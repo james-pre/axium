@@ -152,7 +152,8 @@
 
 	function openMenu(row: Row): void {
 		const { message, isRetryable } = row;
-		const canEdit = !generating && (message.role == 'user' || (message.role == 'system' && isAdmin));
+		const canEdit =
+			!generating && !view.unsent.includes(message.id) && (message.role == 'user' || (message.role == 'system' && isAdmin));
 		void attempt(() =>
 			messageMenu(message, {
 				onselect,
@@ -210,6 +211,9 @@
 					{/each}
 					{#if message.content}
 						<label class={isSystem ? 'bubble system' : 'bubble'} text={message.content} textWrap />
+					{/if}
+					{#if view.unsent.includes(message.id)}
+						<label class="subtle unsent" text={text('ai.unsent')} horizontalAlignment="right" />
 					{/if}
 				</stackLayout>
 			{/snippet}
@@ -415,6 +419,11 @@
 		border-radius: 18;
 		margin-left: 48;
 		background-color: var(--bg-alt);
+	}
+
+	.unsent {
+		margin: 4 8 0 0;
+		font-size: 12;
 	}
 
 	.bubble.system {

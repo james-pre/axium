@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { beforeNavigate, goto, invalidate } from '$app/navigation';
-	import { Chat, chatState, isCompactable, isGenerating, toolResults, type ChatState, type SendOptions } from '@axium/ai/client/chat';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import { Chat, chatState, isCompactable, isGenerating, toolResults, type ChatState } from '@axium/ai/client/chat';
 	import * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { Icon, InlineEdit } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
+	import type { SyncStore } from '@axium/client/sync';
 	import { toast } from '@axium/client/toast';
 	import { tick, type Snippet } from 'svelte';
 	import { renameConversation } from './actions.js';
@@ -25,6 +26,7 @@
 		models,
 		title,
 		ctrlEnter,
+		sync,
 		temporary = false,
 		sandbox = false,
 		admin = false,
@@ -35,6 +37,8 @@
 		models: ai.Models;
 		title: string;
 		ctrlEnter?: boolean;
+		/** The sync store with the conversation, unless it is temporary */
+		sync?: SyncStore;
 		/** Nothing is saved: the messages only exist here, and the server forgets each response once it is sent */
 		temporary?: boolean;
 		/** Whether the conversation has a sandbox for files and commands */
@@ -49,6 +53,7 @@
 
 	const chat = new Chat(conversation.id, view, {
 		temporary,
+		sync,
 		onerror: error => toast('error', error),
 		change: update,
 		begin: viewTransition,
@@ -96,11 +101,6 @@
 	const contextKey = $derived(generating ? undefined : `${view.model}/${view.reasoning}/${view.messages.length}`);
 
 	const compact = (instructions?: string) => chat.compact(instructions);
-
-	async function send(content: string, options?: SendOptions) {
-		await chat.send(content, options);
-		if (!temporary) await invalidate('ai:conversations');
-	}
 
 	/** Set once the user agreed to discard a temporary conversation */
 	let discarding = false;
@@ -159,7 +159,7 @@
 					<InlineEdit
 						value={title}
 						schema={ai.ConversationInit.shape.title}
-						commit={value => renameConversation(conversation.id, value)}
+						commit={value => renameConversation(sync!, conversation.id, value)}
 						close={() => (renaming = false)}
 					/>
 				{:else}
@@ -183,7 +183,13 @@
 				bind:grants={view.grants}
 				onchange={() => chat.savePermissions()}
 			/>
-			<ConversationMenu id={conversation.id} tainted={view.tainted} onrename={() => (renaming = true)} showToggle="always" />
+			<ConversationMenu
+				sync={sync!}
+				id={conversation.id}
+				tainted={view.tainted}
+				onrename={() => (renaming = true)}
+				showToggle="always"
+			/>
 		{/if}
 	</div>
 
@@ -208,13 +214,16 @@
 				{:else}
 					<ChatMessage
 						{message}
+						unsent={view.unsent.includes(message.id)}
 						{ctrlEnter}
 						{results}
 						decisions={view.decisions}
 						grants={view.grants}
 						replaced={index < summaryIndex}
 						onretry={index == lastReply && !generating ? () => chat.retry() : undefined}
-						onedit={(message.role == 'user' || (message.role == 'system' && admin)) && !generating
+						onedit={(message.role == 'user' || (message.role == 'system' && admin)) &&
+						!generating &&
+						!view.unsent.includes(message.id)
 							? content => chat.edit(message.id, content)
 							: undefined}
 						ondecide={generating ? undefined : (call, decision, approved) => void chat.decide(call, decision, approved)}
@@ -232,7 +241,7 @@
 			{admin}
 			bind:model={view.model}
 			bind:reasoning={view.reasoning}
-			onsend={send}
+			onsend={(content, options) => chat.send(content, options)}
 			onstop={() => chat.stop()}
 			onattach={sandbox ? (file, path, onProgress, signal) => attach(conversation.id, file, path, onProgress, signal) : undefined}
 			onoptions={temporary ? undefined : () => chat.saveOptions()}

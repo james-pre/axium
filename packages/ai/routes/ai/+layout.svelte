@@ -4,23 +4,25 @@
 	import * as ai from '@axium/ai/common';
 	import { renameConversation } from '@axium/ai/actions';
 	import { ConversationMenu } from '@axium/ai/components';
-	import { onConversationChange, withUpdates } from '@axium/ai/live';
+	import { withUpdates } from '@axium/ai/live';
 	import { preferencesSchema } from '@axium/ai/client/preferences';
 	import { canTransition } from '@axium/ai/transition';
 	import timers from './timers.svelte.ts';
 	import voice from '@axium/ai/voice';
 	import { text } from '@axium/client';
 	import { AppPreferencesDialog, Icon, InlineEdit, TopBarContent } from '@axium/client/components';
+	import { syncedObjects } from '@axium/client/reactive';
 	import TimerAlerts from './TimerAlerts.svelte';
 	import Timers from './Timers.svelte';
 
 	const { data, children } = $props();
 
+	const synced = syncedObjects(data.sync, 'ai_conversations');
+	const conversations = $derived(synced.current.toSorted((first, second) => +second.modified - +first.modified));
+
 	let renaming = $state<string>();
 
 	const schema = $derived(preferencesSchema(withUpdates(data.models.models).filter(ai.isUsable)));
-
-	$effect(() => onConversationChange(() => invalidate('ai:conversations')));
 
 	$effect(() => voice.useModels({ models: withUpdates(data.models.models), roles: data.models.roles }));
 
@@ -48,18 +50,23 @@
 			<Icon i="plus" />
 			<span>{text('ai.new')}</span>
 		</a>
-		{#each data.conversations as conversation (conversation.id)}
+		{#each conversations as conversation (conversation.id)}
 			<div class={['item', page.params.id == conversation.id && 'active']}>
 				{#if renaming == conversation.id}
 					<InlineEdit
 						value={conversation.title}
 						schema={ai.ConversationInit.shape.title}
-						commit={title => renameConversation(conversation.id, title)}
+						commit={title => renameConversation(data.sync, conversation.id, title)}
 						close={() => (renaming = undefined)}
 					/>
 				{:else}
 					<a href="/ai/{conversation.id}">{conversation.title || text('ai.untitled')}</a>
-					<ConversationMenu id={conversation.id} tainted={conversation.tainted} onrename={() => (renaming = conversation.id)} />
+					<ConversationMenu
+						sync={data.sync}
+						id={conversation.id}
+						tainted={conversation.tainted}
+						onrename={() => (renaming = conversation.id)}
+					/>
 				{/if}
 			</div>
 		{/each}
@@ -77,7 +84,7 @@
 				<Icon i="microchip" />
 				<span>{text('ai.models')}</span>
 			</a>
-			<AppPreferencesDialog appId="ai" userId={data.session.userId} {schema} onsave={() => invalidate('ai:conversations')} />
+			<AppPreferencesDialog appId="ai" userId={data.session.userId} {schema} onsave={() => invalidate('ai:setup')} />
 		</div>
 	</nav>
 

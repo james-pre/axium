@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { Chat, chatState, isCompactable, isGenerating, type ChatState, type SendOptions } from '@axium/ai/client/chat';
+	import { createConversation } from '@axium/ai/client/sync';
 	import * as ai from '@axium/ai/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
@@ -24,15 +25,17 @@
 	import Messages from './Messages.svelte';
 	import PermissionsPanel from './PermissionsPanel.svelte';
 	import { saveConversation, savedConversation } from './saved';
-	import { createConversation, findConversation, store } from './store.svelte';
+	import { findConversation, store, sync } from './store.svelte';
 	import TextPanel from './TextPanel.svelte';
 	import voice from './voice.svelte';
 
 	const {
+		userId,
 		id,
 		onclose,
 		...rest
 	}: {
+		userId: string;
 		/** The conversation to open, or nothing to start one */
 		id: string | null;
 		onclose(): void;
@@ -83,6 +86,7 @@
 	function start(conversationId: string, temporary: boolean): Chat {
 		const started = new Chat(conversationId, view, {
 			temporary,
+			sync,
 			onerror: error => toast(errorMessage(error)),
 			onspoken: messageId => voice.addTurn(messageId),
 		});
@@ -97,8 +101,8 @@
 	function ensureChat(): Promise<Chat> {
 		if (chat) return Promise.resolve(chat);
 		if (isTemporary) return Promise.resolve(start(crypto.randomUUID(), true));
-		starting ??= createConversation(view.model, view.reasoning)
-			.then(created => start(created.id, false))
+		starting ??= createConversation(sync, userId, { model: view.model || null, reasoning: view.reasoning })
+			.then(created => start(created, false))
 			.finally(() => (starting = undefined));
 		return starting;
 	}
@@ -128,8 +132,8 @@
 	/** Keeps the finished messages for reading offline. */
 	$effect(() => {
 		if (!conversation || !isLoaded || generating || isEmpty) return;
-		void view.messages.length;
-		const { model, reasoning, allowedTools, grants, tainted, messages } = $state.snapshot(view);
+		const { model, reasoning, allowedTools, grants, tainted, unsent, ...current } = $state.snapshot(view);
+		const messages = current.messages.filter(message => !unsent.includes(message.id));
 		saveConversation({ ...$state.snapshot(conversation), model: model || null, reasoning, allowedTools, grants, tainted, messages });
 	});
 
