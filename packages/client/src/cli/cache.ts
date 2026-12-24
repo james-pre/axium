@@ -144,8 +144,8 @@ export async function update(force: boolean = false) {
 			if (force || !(await handle.isValid())) await handle.update();
 		}
 	} catch (e) {
-		if (!(e instanceof NetworkError)) throw e;
-		io.warn(e.message + ', using cached data');
+		if (!(e instanceof NetworkError) && !((e as { status?: number }).status! >= 500)) throw e;
+		io.warn(io.errorText(e) + ', using cached data');
 	}
 }
 

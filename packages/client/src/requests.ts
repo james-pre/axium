@@ -59,6 +59,10 @@ async function requestJSON(url: string, options: RequestInit): Promise<unknown> 
 
 	const json: any = await response.json().catch(() => ({ message: 'Unknown server error (invalid JSON response)' }));
 
+	// Proxies like Cloudflare can also respond with JSON
+	if (!response.ok && typeof json?.message != 'string')
+		throw new NetworkError(`Could not reach ${origin}: ${json?.title ?? response.status}`);
+
 	logWarnings(response);
 
 	if (!response.ok) throw Object.assign(new Error(json.message), { status: response.status });

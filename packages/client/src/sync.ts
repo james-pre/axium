@@ -296,7 +296,7 @@ const patience = 3000;
 const maxFailures = 5;
 
 /** Statuses that say nothing about the change itself */
-const unrelatedStatuses = [401, 408, 429];
+const unrelatedStatuses = [401, 408, 429, 503];
 
 function sameTypes(a?: string[], b?: string[]): boolean {
 	return a?.toSorted().join() === b?.toSorted().join();

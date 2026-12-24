@@ -93,8 +93,12 @@ function isSaved({ method }: Request, pathname: string): boolean {
 /** Fetches from the server, failing when a proxy answers because it can't reach the server */
 async function fetchFromServer(request: Request): Promise<Response> {
 	const response = await fetch(request);
-	if (response.status > 500 && !response.headers.get('Content-Type')?.includes('application/json'))
-		throw new Error('The server is unreachable: ' + response.status);
+	if (response.status <= 500) return response;
+	const body = await response
+		.clone()
+		.json()
+		.catch(() => null);
+	if (typeof body?.message != 'string') throw new Error('The server is unreachable: ' + response.status);
 	return response;
 }
 

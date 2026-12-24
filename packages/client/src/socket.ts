@@ -121,8 +121,8 @@ export function connect(opts?: ConnectOptions): Promise<Socket> {
 		runListeners(lostListeners, 'connection lost');
 	});
 
-	current.on('connect_error', err => {
-		if (current.active) retry(current);
+	current.on('connect_error', (err: Error & { data?: { status?: number } }) => {
+		if (current.active || err.data?.status == 503) retry(current);
 		else if (socket == current) socket = null;
 		reject(err);
 		runListeners(lostListeners, 'connection lost');
