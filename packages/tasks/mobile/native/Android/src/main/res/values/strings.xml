@@ -2,4 +2,7 @@
 <resources>
 	<string name="app_name">Tasks</string>
 	<string name="title_activity_kimera">Tasks</string>
+	<string name="widget_name">Tasks</string>
+	<string name="widget_description">See and complete the tasks in a list</string>
+	<string name="shortcut_new">New task</string>
 </resources>

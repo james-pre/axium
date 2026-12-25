@@ -6,7 +6,9 @@ import type {} from '../../src/.locale';
 import Tasks from './Tasks.svelte';
 import '@axium/mobile/notifications';
 import './reminders';
+import './requests.svelte';
 import { taskSync } from './sync';
+import './widget';
 
 sendInBackground(taskSync);
 initApp('tasks', Tasks, { locales: { en } });

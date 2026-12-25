@@ -41,6 +41,11 @@
 			"untitled": "Untitled task",
 			"title_hint": "Title",
 			"details_hint": "Add details",
+			"choose_list": "Add to",
+			"widget": {
+				"choose": "Show tasks from",
+				"due": "Tasks with a due date"
+			},
 			"rename_list": "Rename list",
 			"delete_list": "Delete list",
 			"delete_list_confirm": "Delete {name} and all of its tasks?",

@@ -2,7 +2,6 @@
 	import * as preferences from '@axium/client/preferences';
 	import { prefix } from '@axium/client/requests';
 	import type { AccountInfo } from '@axium/mobile/account';
-	import { onIntent } from '@axium/mobile/intents';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import AppHeader from '@axium/mobile/components/AppHeader';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
@@ -33,12 +32,13 @@
 		updateList,
 		updateTask,
 		type ListWithTasks,
+		type TaskChanges,
 	} from '@axium/tasks/client/sync';
 	import { TaskListInit, TasksPreferences, type Task } from '@axium/tasks/common';
 	import { text } from '@james-pre/locales';
-	import { Utils } from '@nativescript/core';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import { savedPreferences, updateReminders } from './reminders';
+	import { requested } from './requests.svelte';
 	import { exportTasks, rowKey, taskRows, type CompletedSubtasks } from './rows';
 	import { openLists, store } from './store.svelte';
 	import TaskItem from './TaskItem.svelte';
@@ -66,29 +66,14 @@
 		[, tasksPreferences] = await Promise.all([sync.pull(), preferences.get(account.userId, 'tasks')]);
 	});
 
-	/** Selects the list a link opens, such as a reminder for `/tasks/<list ID>`, returning whether there was one. */
-	function selectLinkedList(intent: android.content.Intent | null | undefined): boolean {
-		const [, plugin, listId] = intent?.getData()?.getPath()?.split('/') ?? [];
-		if (plugin != 'tasks' || !listId) return false;
-		store.selected = listId;
-		return true;
-	}
-
 	$effect(() => {
 		if (!tasksPreferences) return;
 		updateReminders(store.lists, { userId: account.userId, timeZone: homeTimeZone, preferences: tasksPreferences });
 	});
 
 	onDestroy(openLists(account));
-	selectLinkedList(Utils.android.getCurrentActivity()?.getIntent());
 	void loader.run();
 	onDestroy(syncWhileOpen(sync));
-
-	onDestroy(
-		onIntent(intent => {
-			if (selectLinkedList(intent)) void loader.run();
-		})
-	);
 
 	function edit(id: string, isNew: boolean = false, mirror: boolean = false): void {
 		editing = { id, isNew, mirror };
@@ -106,6 +91,38 @@
 		if (!list) return;
 		edit(await addTask(sync, list.id, { summary: '' }), true);
 	}
+
+	/** Makes a task from what another app shared, in the list the user picks. */
+	async function addShared(shared: TaskChanges): Promise<void> {
+		async function addTo(listId: string): Promise<void> {
+			store.selected = listId;
+			edit(await addTask(sync, listId, shared), false);
+		}
+
+		if (!store.lists.length) throw new Error(text('tasks.no_lists'));
+		if (store.lists.length == 1) return await addTo(store.lists[0].id);
+		await tick();
+		await showMenu(
+			{ header: text('tasks.mobile.choose_list') },
+			...store.lists.map(({ id, name }) => ({ text: name, action: () => addTo(id) }))
+		);
+	}
+
+	/** Opens what a link, widget, shortcut or another app asked for, once there are lists. */
+	$effect(() => {
+		if (!store.ready) return;
+		const { listId, taskId, isNew, shared } = $state.snapshot(requested);
+		if (!listId && !isNew && !shared) return;
+		Object.assign(requested, { listId: null, taskId: null, isNew: false, shared: null });
+
+		untrack(() => {
+			if (listId && !store.lists.some(list => list.id == listId)) return void loader.run().then(() => (store.selected = listId));
+			if (listId) store.selected = listId;
+			if (taskId) edit(taskId);
+			if (isNew) void attempt(newTask);
+			if (shared) void attempt(() => addShared(shared));
+		});
+	});
 
 	async function newList(): Promise<void> {
 		const init = await showForm({

@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="@drawable/widget_outline"
+	android:clipToOutline="true"
+	android:theme="@android:style/Theme.DeviceDefault">
+
+	<ImageView
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:contentDescription="@null"
+		android:scaleType="fitXY"
+		android:src="@drawable/widget_background" />
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:orientation="vertical">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingStart="20dp"
+			android:paddingEnd="8dp">
+
+			<TextView
+				style="@style/WidgetTitle"
+				android:layout_width="0dp"
+				android:layout_height="56dp"
+				android:layout_weight="1"
+				android:gravity="center_vertical"
+				android:text="Groceries" />
+
+			<FrameLayout
+				android:layout_width="48dp"
+				android:layout_height="56dp"
+				android:background="?android:attr/selectableItemBackgroundBorderless">
+
+				<ImageView
+					android:layout_width="40dp"
+					android:layout_height="40dp"
+					android:layout_gravity="center"
+					android:contentDescription="@null"
+					android:src="@drawable/widget_button" />
+
+				<ImageView
+					android:layout_width="18dp"
+					android:layout_height="18dp"
+					android:layout_gravity="center"
+					android:contentDescription="@null"
+					android:src="@drawable/widget_plus" />
+			</FrameLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="8dp"
+			android:paddingEnd="20dp">
+
+			<ImageView
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@null"
+				android:padding="12dp"
+				android:src="@drawable/widget_circle"
+				android:tint="@color/widget_strong" />
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<TextView
+					style="@style/WidgetText"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Pick up the cake" />
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Today" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="8dp"
+			android:paddingEnd="20dp">
+
+			<ImageView
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@null"
+				android:padding="12dp"
+				android:src="@drawable/widget_circle"
+				android:tint="@color/widget_strong" />
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<TextView
+					style="@style/WidgetText"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Return the library books" />
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:textColor="#D47E7E"
+					android:text="Yesterday" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="8dp"
+			android:paddingEnd="20dp">
+
+			<ImageView
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@null"
+				android:padding="12dp"
+				android:src="@drawable/widget_circle"
+				android:tint="@color/widget_strong" />
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<TextView
+					style="@style/WidgetText"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Coffee beans" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="8dp"
+			android:paddingEnd="20dp">
+
+			<ImageView
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@null"
+				android:padding="12dp"
+				android:src="@drawable/widget_circle"
+				android:tint="@color/widget_strong" />
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<TextView
+					style="@style/WidgetText"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Call the dentist" />
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Tomorrow, 3:00 PM" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="8dp"
+			android:paddingEnd="20dp">
+
+			<ImageView
+				android:layout_width="48dp"
+				android:layout_height="48dp"
+				android:contentDescription="@null"
+				android:padding="12dp"
+				android:src="@drawable/widget_circle"
+				android:tint="@color/widget_strong" />
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<TextView
+					style="@style/WidgetText"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Book train tickets" />
+			</LinearLayout>
+		</LinearLayout>
+	</LinearLayout>
+</FrameLayout>
