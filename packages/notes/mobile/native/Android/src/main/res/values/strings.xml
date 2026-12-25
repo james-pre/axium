@@ -2,4 +2,7 @@
 <resources>
 	<string name="app_name">Notes</string>
 	<string name="title_activity_kimera">Notes</string>
+	<string name="widget_name">Notes</string>
+	<string name="widget_description">See your pinned or recent notes, or a single one</string>
+	<string name="shortcut_new">New note</string>
 </resources>

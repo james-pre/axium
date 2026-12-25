@@ -7,14 +7,17 @@
 	import plus from '@axium/mobile/icons/plus';
 	import thumbtack from '@axium/mobile/icons/thumbtack';
 	import { Loader } from '@axium/mobile/loader.svelte';
+	import { readText } from '@axium/mobile/files';
 	import { syncWhileOpen } from '@axium/mobile/sync';
-	import { attempt } from '@axium/mobile/ui';
+	import type { SharedContent } from '@axium/mobile/sharing';
+	import { attempt, toast } from '@axium/mobile/ui';
 	import { createNote } from '@axium/notes/client/sync';
-	import type { Note } from '@axium/notes/common';
+	import { NoteInit, type Note } from '@axium/notes/common';
 	import { text } from '@james-pre/locales';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { noteMenu } from './menu';
 	import NoteEditor from './NoteEditor.svelte';
+	import { requested } from './requests.svelte';
 	import { openNotes, store } from './store.svelte';
 	import { noteSync } from './sync';
 
@@ -35,6 +38,31 @@
 	async function newNote(): Promise<void> {
 		opened = { id: await createNote(sync, account.userId), isNew: true };
 	}
+
+	/** Makes a note from what another app shared. */
+	async function addShared({ subject, text: written, files }: SharedContent): Promise<void> {
+		const contents = await Promise.all(files.map(readText));
+		const content = [written, ...contents].filter(Boolean).join('\n\n');
+		const { title, content: contentSchema } = NoteInit.shape;
+		const limit = contentSchema.unwrap().unwrap().maxLength!;
+		if (content.length > limit) toast(text('notes.mobile.shortened', { count: limit }));
+		const init = { title: (subject || files[0]?.name || '').slice(0, title.maxLength!), content: content.slice(0, limit) };
+		opened = { id: await createNote(sync, account.userId, init), isNew: true };
+	}
+
+	/** Opens what a link, widget, shortcut or another app asked for, once there are notes. */
+	$effect(() => {
+		if (!store.ready) return;
+		const { noteId, isNew, shared } = requested;
+		if (!noteId && !isNew && !shared) return;
+		Object.assign(requested, { noteId: null, isNew: false, shared: null });
+
+		untrack(() => {
+			if (noteId) opened = { id: noteId, isNew: false };
+			if (isNew) void attempt(newNote);
+			if (shared) void attempt(() => addShared(shared));
+		});
+	});
 
 	onDestroy(openNotes(account));
 	onDestroy(syncWhileOpen(sync));
@@ -92,7 +120,9 @@
 		<FloatingButton row="0" icon={plus} ontap={newNote} />
 
 		{#if opened && openedNote}
-			<NoteEditor row="0" note={openedNote} isNew={opened.isNew} {account} onclose={() => (opened = null)} />
+			{#key opened.id}
+				<NoteEditor row="0" note={openedNote} isNew={opened.isNew} {account} onclose={() => (opened = null)} />
+			{/key}
 		{/if}
 	</gridLayout>
 </gridLayout>

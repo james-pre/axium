@@ -19,7 +19,16 @@
 		"unpin": "Unpin note",
 		"no_notes": "No notes yet. Create one to get started.",
 		"pinned": "Pinned",
-		"other": "Other"
+		"other": "Other",
+		"mobile": {
+			"shortened": "Notes can have up to {count} characters, so the end was left out",
+			"widget": {
+				"choose": "Show",
+				"recent": "Recent notes",
+				"no_pinned": "No notes are pinned",
+				"empty_note": "This note is empty"
+			}
+		}
 	},
 	"permission": {
 		"notes": {

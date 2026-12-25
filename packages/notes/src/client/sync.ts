@@ -55,10 +55,10 @@ const remove = defineChange('notes.delete', {
 	send: ({ id }) => deleted(fetchAPI('DELETE', 'notes/:id', {}, id), id),
 });
 
-/** Creates an empty note, returning its ID. */
-export async function createNote(sync: SyncStore, userId: string): Promise<string> {
+/** Creates a note, which is empty by default, returning its ID. */
+export async function createNote(sync: SyncStore, userId: string, init: Partial<NoteInit> = {}): Promise<string> {
 	const id = crypto.randomUUID();
-	await sync.change(create, { id, userId, init: { title: '', labels: [], pinned: false } });
+	await sync.change(create, { id, userId, init: { title: '', labels: [], pinned: false, ...init } });
 	return sync.currentId(id);
 }
 
