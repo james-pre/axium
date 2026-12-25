@@ -29,6 +29,8 @@ const targets: Map<keyof Schema, WithRequired<ObjectTypeConfig<any>, 'parse'>> =
 
 export interface ObjectTypeConfig<K extends keyof Schema> {
 	parse?(this: void, obj: any): any;
+	/** The columns to load, which are all of them by default */
+	columns?: readonly (keyof Schema[K] & string)[];
 	queryAdditions?(
 		this: void,
 		qb: SelectQueryBuilder<Schema, K, any>,
@@ -50,9 +52,9 @@ export function addObjectType<K extends keyof Schema>(type: K, config: ObjectTyp
 }
 
 function selectObject<K extends keyof Schema>(type: K, user: Pick<UserInternal, 'id' | 'roles' | 'tags'>, cfg: ObjectTypeConfig<K>) {
-	return database
-		.selectFrom(type as TargetName)
-		.selectAll()
+	const query = database.selectFrom(type as TargetName);
+
+	return (cfg.columns ? query.select(cfg.columns as never[]) : query.selectAll())
 		.$if(!!cfg.queryAdditions, qb => cfg.queryAdditions!(qb as any, user))
 		.select(aclFrom(type as TargetName, { optional: true }))
 		.where(eb =>
@@ -65,6 +67,9 @@ function selectObject<K extends keyof Schema>(type: K, user: Pick<UserInternal, 
 		)
 		.where(filterTarget(type as TargetName));
 }
+
+/** How many IDs are in a query at once, since Postgres limits how many parameters there can be */
+const maxParameters = 10_000;
 
 export async function getEvents<T extends { id: string }>(
 	user: Pick<UserInternal, 'id' | 'roles' | 'tags'>,
@@ -91,12 +96,14 @@ export async function getEvents<T extends { id: string }>(
 	) as [TargetName, Event<T>[]][]) {
 		const cfg = targets.get(type) || (warnOnce('Missing sync config for', type), { parse: obj => obj });
 
-		const nonDeletedIds = typeEvents.map(e => e.id);
+		const nonDeletedIds = [...new Set(typeEvents.map(e => e.id))];
 		const objectsById = new Map<string, T>();
 
-		const objects = await selectObject(type, user, cfg).where('id', 'in', nonDeletedIds).$castTo<T>().execute();
-
-		for (const obj of objects) objectsById.set(obj.id, obj);
+		for (let start = 0; start < nonDeletedIds.length; start += maxParameters) {
+			const ids = nonDeletedIds.slice(start, start + maxParameters);
+			const objects = await selectObject(type, user, cfg).where('id', 'in', ids).$castTo<T>().execute();
+			for (const obj of objects) objectsById.set(obj.id, obj);
+		}
 
 		for (const ev of typeEvents) {
 			const obj = objectsById.get(ev.id);

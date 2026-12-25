@@ -3,10 +3,13 @@ import * as locales from '@james-pre/locales';
 import * as io from 'ioium/node';
 import { readFileSync } from 'node:fs';
 import { createTransport, type Transporter, type SendMailOptions } from 'nodemailer';
+import type { ConnectionOptions } from 'node:tls';
 import { pick } from 'utilium';
 import * as z from 'zod';
 import * as cfg from './config_types.js';
 import { resolveMx } from 'node:dns/promises';
+
+export type { SendMailOptions };
 
 export const MxConfig = z.object({
 	host: z.string(),
@@ -95,4 +98,56 @@ export async function sendMail(to: string, email: SendMailOptions | (() => SendM
 		}
 	}
 	throw lastError;
+}
+
+/** A server that sends messages for people with an account on it */
+export interface SubmissionServer {
+	/** Host name or IP address to connect to */
+	host: string;
+	port: number;
+	/** Use TLS from the start instead of STARTTLS, one of which is always used */
+	secure: boolean;
+	auth: { user: string; pass: string };
+	tls?: ConnectionOptions;
+}
+
+function submissionTransport({ secure, ...server }: SubmissionServer) {
+	return createTransport({
+		...server,
+		secure,
+		requireTLS: !secure,
+		name: hostname(),
+		connectionTimeout: 30_000,
+	});
+}
+
+/** Checks that a server accepts the credentials, without sending anything. */
+export async function verifySubmission(server: SubmissionServer): Promise<void> {
+	const transport = submissionTransport(server);
+	try {
+		await transport.verify();
+	} finally {
+		transport.close();
+	}
+}
+
+/**
+ * Send a message to all of its recipients through an account on another server.
+ * @returns the recipients that were refused
+ * @throws a {@link PermanentDeliveryError} if the message was refused
+ */
+export async function submitMail(server: SubmissionServer, email: SendMailOptions): Promise<string[]> {
+	try {
+		const { rejected } = await submissionTransport(server).sendMail(email);
+		return rejected.map((recipient: string | { address: string }) => (typeof recipient == 'string' ? recipient : recipient.address));
+	} catch (error) {
+		if (isRefusal(error)) throw new PermanentDeliveryError(io.errorText(error), { cause: error });
+		throw error;
+	}
+}
+
+/** The source of a message as it would be sent, including blind copies */
+export async function mailSource(email: SendMailOptions): Promise<Uint8Array> {
+	const { message } = await createTransport({ streamTransport: true, buffer: true, newline: 'windows' }).sendMail(email);
+	return message as Buffer;
 }
