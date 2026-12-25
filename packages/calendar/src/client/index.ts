@@ -22,6 +22,8 @@ export interface EventInitProp extends Omit<EventData, 'start' | 'end'> {
 	end: Temporal.ZonedDateTime;
 	attendees: AttendeeInit[];
 	calendar?: Calendar;
+	/** Whether new attendees from outside the server are invited by email, which they are by default */
+	sendEmails?: boolean;
 }
 
 export function toEventInit(prop: EventInitProp): EventInit {
@@ -29,6 +31,7 @@ export function toEventInit(prop: EventInitProp): EventInit {
 		...prop,
 		start: new Date(prop.start.epochMilliseconds),
 		end: new Date(prop.end.epochMilliseconds),
-		sendEmails: false,
+		timeZone: prop.timeZone ?? prop.start.timeZoneId,
+		sendEmails: prop.sendEmails ?? true,
 	};
 }

@@ -4,7 +4,6 @@ import * as locales from '@james-pre/locales';
 import type { WithRequired } from 'utilium';
 import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
-import $pkg from '../package.json' with { type: 'json' };
 import { Color } from '@axium/core/color';
 
 export function withOrdinalSuffix(val: number): string {
@@ -88,6 +87,8 @@ export const Attendee = AttendeeInit.extend({
 	eventId: z.uuid(),
 	status: AttendeeStatus,
 	role: z.string().nullish(),
+	/** The address an attendee from outside this server was invited from by email */
+	invitedFrom: z.string().nullish(),
 });
 export interface Attendee extends z.infer<typeof Attendee> {}
 
@@ -152,6 +153,10 @@ export const EventData = z.object({
 	recurrenceExcludes: z.string().max(100).array().max(100).nullish(),
 	/** The recurring event this one replaces an occurrence of */
 	recurrenceId: z.uuid().nullish(),
+	/** An IANA time zone that decides when the event repeats, or nothing to use the time zone it is shown in */
+	timeZone: z.string().max(100).nullish(),
+	/** Identifies an event from another calendar service, which can only be set when creating it */
+	uid: z.string().max(1000).nullish(),
 	/** Only for the current user, or `null` to use their preferences */
 	reminders: Reminders.nullish(),
 });
@@ -159,6 +164,7 @@ export interface EventData extends z.infer<typeof EventData> {}
 
 export const EventInit = EventData.extend({
 	attendees: AttendeeInit.array().max(100),
+	/** Whether new attendees from outside this server get an invitation. Attendees who already have one always get changes. */
 	sendEmails: z.boolean(),
 	/** Whether to update all recurring events (true) or just subsequent ones (false). Only valid when changing a recurring event. */
 	recurrenceUpdateAll: z.boolean().optional(),
@@ -169,6 +175,10 @@ export const Event = EventData.extend({
 	id: z.uuid(),
 	created: z.coerce.date(),
 	attendees: Attendee.array(),
+	/** Counts the changes that attendees outside this server were told about */
+	sequence: z.int().optional(),
+	/** The original start of the occurrence that an event from another calendar service replaces, from {@link occurrenceKey} */
+	recurrenceKey: z.string().nullish(),
 });
 export interface Event extends z.infer<typeof Event> {
 	calendar?: Calendar;
@@ -281,6 +291,10 @@ export function getCalPermissionsInfo(
 }
 
 const CalendarAPI = {
+	'users/:id/calendars/email': {
+		/** The address invitations are sent from, if they can be sent by email */
+		GET: z.object({ address: z.string().nullable() }),
+	},
 	'users/:id/calendars': {
 		PUT: [CalendarInit.extend({ id: z.uuid().optional() }), Calendar],
 		GET: Calendar.required({ acl: true }).array(),
@@ -353,53 +367,4 @@ export function weekdays(firstDay: number): WeekdayInfo[] {
 			rrule: toByDay(date),
 		};
 	});
-}
-
-function escapeICS(value: string): string {
-	return value.replaceAll('\\', '\\\\').replaceAll('\n', '\\n').replaceAll(/[,;]/g, '\\$&');
-}
-
-export function eventToICS(event: ZonedEvent): string {
-	const lines: string[] = [
-		'BEGIN:VCALENDAR',
-		'VERSION:2.0',
-		`PRODID:-//Axium//Calendar ${$pkg.version}//EN`,
-		'CALSCALE:GREGORIAN',
-		'BEGIN:VEVENT',
-		'UID:' + event.id,
-		'DTSTAMP:' + toDateTime(Temporal.Now.instant()),
-		...(event.isAllDay
-			? ['DTSTART;VALUE=DATE:' + toDate(event.start), 'DTEND;VALUE=DATE:' + toDate(event.end)]
-			: ['DTSTART:' + toDateTime(event.start.toInstant()), 'DTEND:' + toDateTime(event.end.toInstant())]),
-		'SUMMARY:' + escapeICS(event.summary),
-	];
-
-	if (event.description) lines.push('DESCRIPTION:' + escapeICS(event.description));
-	if (event.location) lines.push('LOCATION:' + escapeICS(event.location));
-
-	if (event.attendees) {
-		for (const attendee of event.attendees) {
-			const name = attendee.name ? `;CN="${attendee.name.replaceAll('"', "'")}"` : '';
-			if (attendee.isOrganizer) lines.push(`ORGANIZER${name}:mailto:${attendee.email}`);
-			const role = attendee.role ? ';ROLE=' + attendee.role : '';
-			lines.push(`ATTENDEE;PARTSTAT=${attendee.status.toUpperCase()}${name}${role}:mailto:${attendee.email}`);
-		}
-	}
-
-	if (event.recurrence) lines.push('RRULE:' + event.recurrence);
-	if (event.recurrenceExcludes?.length) lines.push(`EXDATE${event.isAllDay ? ';VALUE=DATE' : ''}:` + event.recurrenceExcludes.join(','));
-
-	for (const reminder of event.reminders ?? []) {
-		const description = 'DESCRIPTION:' + escapeICS(event.summary);
-		lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', description, 'TRIGGER:' + reminder.negated().toString(), 'END:VALARM');
-	}
-
-	lines.push('END:VEVENT');
-	lines.push('END:VCALENDAR');
-
-	return lines.join('\r\n');
-}
-
-export function eventFromICS(ics: string): Event {
-	throw 'eventFromICS not implemented yet';
 }

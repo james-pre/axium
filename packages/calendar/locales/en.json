@@ -70,6 +70,30 @@
 			"tentative": "Maybe"
 		},
 		"organizer": "Organizer",
+		"email": {
+			"invited": "Invitation: {event}",
+			"changed": "Changed: {event}",
+			"canceled": "Canceled: {event}",
+			"accepted": "Accepted: {event}",
+			"declined": "Declined: {event}",
+			"tentative": "Maybe: {event}",
+			"send": "Email the invitation from {address}",
+			"unavailable": "People outside this server won't be told, since it can't send invitations by email."
+		},
+		"import": {
+			"title": "Import events",
+			"file": "Calendar file (.ics)",
+			"submit": "Import",
+			"confirm": {
+				"one": "Import 1 event to {name}?",
+				"other": "Import {count} events to {name}?"
+			},
+			"done": {
+				"one": "Imported 1 event",
+				"other": "Imported {count} events"
+			},
+			"none": "There are no new events in this file"
+		},
 		"notification": {
 			"invited": "{name} invited you to {event}",
 			"changed": "Changed: {event}",

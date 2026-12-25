@@ -18,15 +18,19 @@ function overlaps({ start, end }: ZonedEvent, rangeStart: Temporal.ZonedDateTime
 
 /** Each time `source` happens between two times, which includes occurrences that are only partly between them */
 export function occurrencesOf(source: ZonedEvent, rangeStart: Temporal.ZonedDateTime, rangeEnd: Temporal.ZonedDateTime): Occurrence[] {
-	const rule = source.recurrence ? parseRule(source.recurrence, toRRuleDate(source.start)) : null;
+	const shownZone = source.start.timeZoneId;
+	const timeZone = source.isAllDay ? shownZone : (source.timeZone ?? shownZone);
+	const toRuleDate = (time: Temporal.ZonedDateTime) => toRRuleDate(time.withTimeZone(timeZone));
+
+	const rule = source.recurrence ? parseRule(source.recurrence, toRuleDate(source.start)) : null;
 	if (!rule) return overlaps(source, rangeStart, rangeEnd) ? [{ event: source, source }] : [];
 
 	const length = source.start.until(source.end, { largestUnit: 'days' });
 	const excluded = new Set(source.recurrenceExcludes);
 
-	return datesBetween(rule, toRRuleDate(rangeStart.subtract(length)), toRRuleDate(rangeEnd))
+	return datesBetween(rule, toRuleDate(rangeStart.subtract(length)), toRuleDate(rangeEnd))
 		.map(date => {
-			const start = fromRRuleDate(date, source.start.timeZoneId);
+			const start = fromRRuleDate(date, timeZone).withTimeZone(shownZone);
 			return { event: { ...source, start, end: start.add(length) }, source };
 		})
 		.filter(({ event }) => overlaps(event, rangeStart, rangeEnd) && !excluded.has(occurrenceKey(event)));

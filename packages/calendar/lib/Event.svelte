@@ -2,7 +2,8 @@
 	import { recurrenceText } from '@axium/calendar/client/recurrence';
 	import { invitationOf } from '@axium/calendar/client/sync';
 	import type { AttendeeStatus, Reminders as ReminderList, ZonedEvent } from '@axium/calendar/common';
-	import { attendeeStatuses, eventToICS, formatEventSpan, formatEventTimes } from '@axium/calendar/common';
+	import { attendeeStatuses, formatEventSpan, formatEventTimes } from '@axium/calendar/common';
+	import { eventToICS } from '@axium/calendar/ics/write';
 	import { reminderText } from '@axium/calendar/reminders';
 	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';

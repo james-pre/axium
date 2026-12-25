@@ -72,7 +72,7 @@ function initOf(event: Event): EventInit {
 }
 
 /** Fields that only make sense together, so a change to one keeps the others from being changed by someone else */
-const scheduleFields = ['start', 'end', 'isAllDay', 'recurrence', 'recurrenceExcludes'] as const;
+const scheduleFields = ['start', 'end', 'isAllDay', 'recurrence', 'recurrenceExcludes', 'timeZone'] as const;
 
 const EventChanges = EventInit.partial();
 type EventChanges = z.infer<typeof EventChanges>;
@@ -211,7 +211,10 @@ export async function saveEvent(sync: SyncStore, init: EventInit, id?: string): 
 	}
 
 	const current = sync.find('events', id);
-	const changes: EventChanges = current ? changedFields({ ...initOf(current), reminders: current.reminders }, wanted) : wanted;
+	const { sendEmails, timeZone } = wanted;
+	const before = current && { ...initOf(current), reminders: current.reminders, timeZone: current.timeZone ?? timeZone, sendEmails };
+	const changes: EventChanges = before ? changedFields(before, wanted) : wanted;
+	if ('attendees' in changes) changes.sendEmails = sendEmails;
 	if (scheduleFields.some(field => field in changes))
 		for (const field of scheduleFields) Object.assign(changes, { [field]: wanted[field] });
 	if (Object.keys(changes).length) await sync.change(updateEventChange, { id, changes });
@@ -245,7 +248,7 @@ export async function excludeOccurrence(sync: SyncStore, source: Pick<ZonedEvent
 
 /** Replaces one time a recurring event happens with an event of its own. */
 export async function replaceOccurrence(sync: SyncStore, source: ZonedEvent, key: string, init: EventInitProp): Promise<Event> {
-	const replacement = { ...init, recurrence: null, recurrenceExcludes: [], recurrenceId: source.id };
+	const replacement = { ...init, recurrence: null, recurrenceExcludes: [], recurrenceId: source.id, uid: null };
 	const saved = await saveEvent(sync, toEventInit(replacement));
 	await excludeOccurrence(sync, source, key);
 	return saved;

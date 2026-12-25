@@ -3,37 +3,19 @@ import type { AsyncResult } from '@axium/core/api';
 import { from as aclFrom, userHasAccess } from '@axium/server/acl';
 import { authRequestForItem, checkAuthForUser, requireSession } from '@axium/server/auth';
 import { database, type Schema } from '@axium/server/database';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { parseBody, parseSearch, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
-import { sql, type AliasedRawBuilder, type ExpressionBuilder, type Transaction } from 'kysely';
-import { jsonObjectFrom } from 'kysely/helpers/postgres';
-import type { Omit } from 'utilium';
+import { sql, type Transaction } from 'kysely';
 import * as z from 'zod';
-import type schema from '../../db.json';
-import type { Attendee, Calendar, Event, Reminders } from '../common.js';
+import type { Attendee, Event, Reminders } from '../common.js';
 import { CalendarInit, EventFilter, EventInit } from '../common.js';
-import { canSeeEvent, parseReminders, withAttendees, withReminders, type Accessor } from './access.js';
+import { canSeeEvent, parseReminders, withAttendees, withReminders } from './access.js';
 import { saveAttendees } from './attendees.js';
+import { findEvent, touchEvent, withDecoded, withEncoded } from './events.js';
+import { emailAddressFor, sendAnswer, sendCancellation, sendInvitations } from './invitations.js';
 import { eventAnswered, eventDeleted, eventSaved } from './notifications.js';
 import { rescheduleReminders } from './reminders.js';
-
-declare module '@axium/server/database' {
-	export interface Schema extends FromSchemaFile<typeof schema> {}
-}
-
-function withEncoded<T>(value: Omit<T, 'color'> & { color?: number | null }): T {
-	return (
-		value.color === undefined || value.color === null
-			? value
-			: Object.assign(value, { color: value.color.toString(16).padStart(8, '0') })
-	) as T;
-}
-
-function withDecoded<T>(value: T & { color?: string | null }): Omit<T, 'color'> & { color?: number | null } {
-	return (value.color === undefined || value.color === null ? value : Object.assign(value, { color: parseInt(value.color, 16) })) as any;
-}
 
 addSyncObjectType('calendars', {
 	parse: withEncoded,
@@ -88,6 +70,15 @@ addRoute({
 				.executeTakeFirstOrThrow()
 				.catch(withError('Could not create calendar'))
 		);
+	},
+});
+
+addRoute({
+	path: '/api/users/:id/calendars/email',
+	params: { id: z.uuid() },
+	async GET(request, { id: userId }): AsyncResult<'GET', 'users/:id/calendars/email'> {
+		await checkAuthForUser(request, userId);
+		return { address: await emailAddressFor(userId) };
 	},
 });
 
@@ -153,28 +144,6 @@ addRoute({
 	},
 });
 
-function withCalendar(eb: ExpressionBuilder<Schema, 'events'>): AliasedRawBuilder<Calendar, 'calendar'> {
-	return jsonObjectFrom(eb.selectFrom('calendars').selectAll().whereRef('id', '=', 'events.calId'))
-		.$castTo<Calendar>() // json dates
-		.as('calendar');
-}
-
-function selectEvent(id: string, user: Accessor) {
-	return database
-		.selectFrom('events')
-		.selectAll()
-		.select(withAttendees)
-		.select(withReminders(user))
-		.select(withCalendar)
-		.where('events.id', '=', id)
-		.where(canSeeEvent(user));
-}
-
-async function findEvent(id: string, user: Accessor): Promise<Event & { calendar: Calendar }> {
-	const event = await selectEvent(id, user).executeTakeFirstOrThrow().catch(withError('Event does not exist', 404));
-	return withEncoded(parseReminders(event));
-}
-
 /** Everyone who may be reminded of an event */
 async function remindedUsers(eventId: string, ownerId: string, attendees: Attendee[]): Promise<(string | null | undefined)[]> {
 	const reminded = await database.selectFrom('event_reminders').select('userId').where('eventId', '=', eventId).execute();
@@ -192,15 +161,6 @@ async function saveReminders(tx: Transaction<Schema>, eventId: string, userId: s
 		.insertInto('event_reminders')
 		.values({ eventId, userId, reminders })
 		.onConflict(conflict => conflict.columns(['eventId', 'userId']).doUpdateSet({ reminders }))
-		.execute();
-}
-
-/** Sends an event to devices again after something about it that is kept elsewhere changed */
-async function touchEvent(tx: Transaction<Schema>, id: string): Promise<void> {
-	await tx
-		.updateTable('events')
-		.set(eb => ({ created: eb.ref('created') }))
-		.where('id', '=', id)
 		.execute();
 }
 
@@ -264,6 +224,7 @@ addRoute({
 		const event = await findEvent(eventId, user);
 		await rescheduleReminders(await remindedUsers(eventId, calendar.userId, event.attendees));
 		await eventSaved(event, replaced, user);
+		await sendInvitations(event, undefined, calendar.userId, sendEmails);
 		return event;
 	},
 });
@@ -276,7 +237,7 @@ addRoute({
 		return await findEvent(id, user);
 	},
 	async PATCH(request: Request, { id }): AsyncResult<'PATCH', 'events/:id'> {
-		const { attendees = [], sendEmails, recurrenceUpdateAll, reminders, ...init } = await parseBody(request, EventInit);
+		const { attendees = [], sendEmails, recurrenceUpdateAll, reminders, uid: _uid, ...init } = await parseBody(request, EventInit);
 
 		const { user } = await requireSession(request);
 		const previous = await findEvent(id, user);
@@ -299,6 +260,7 @@ addRoute({
 		const reminded = await remindedUsers(id, event.calendar.userId, [...previous.attendees, ...event.attendees]);
 		await rescheduleReminders([...reminded, previous.calendar.userId]);
 		await eventSaved(event, previous, user);
+		await sendInvitations(event, previous, event.calendar.userId, sendEmails);
 		return event;
 	},
 	async DELETE(request: Request, { id }): AsyncResult<'DELETE', 'events/:id'> {
@@ -310,6 +272,7 @@ addRoute({
 		await database.deleteFrom('events').where('id', '=', id).executeTakeFirstOrThrow().catch(withError('Could not delete event'));
 
 		await eventDeleted(event, user);
+		await sendCancellation(event, event.calendar.userId);
 		return event;
 	},
 });
@@ -338,6 +301,7 @@ addRoute({
 		const event = await findEvent(id, user);
 		await rescheduleReminders([user.id]);
 		await eventAnswered(event, event.calendar.userId, status, user);
+		await sendAnswer(event, user, status);
 		return event;
 	},
 });

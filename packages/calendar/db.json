@@ -139,6 +139,28 @@
 			"add_indexes": {
 				"event_reminders_userId": { "on": "event_reminders", "columns": ["userId"] }
 			}
+		},
+		{
+			"delta": true,
+			"alter_tables": {
+				"events": {
+					"add_columns": {
+						"timeZone": { "type": "text" },
+						"uid": { "type": "text" },
+						"sequence": { "type": "integer", "required": true, "default": 0 },
+						"stamp": { "type": "timestamptz" },
+						"recurrenceKey": { "type": "text" }
+					}
+				},
+				"attendees": {
+					"add_columns": {
+						"invitedFrom": { "type": "text" }
+					}
+				}
+			},
+			"add_indexes": {
+				"events_uid": { "on": "events", "columns": ["uid"] }
+			}
 		}
 	],
 	"wipe": ["calendars", "events"]

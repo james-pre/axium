@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { toEventInit, type EventInitFormData, type EventInitProp } from '@axium/calendar/client';
+	import { getEmailAddress, needsEmail } from '@axium/calendar/client/invitations';
 	import { occurrencesOf, type Occurrence } from '@axium/calendar/client/occurrences';
 	import {
 		answerEvent,
@@ -53,6 +54,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import * as z from 'zod';
 	import './cal.css';
+	import ImportDialog from './ImportDialog.svelte';
 	import RecurrenceSelect from './RecurrenceSelect.svelte';
 	import ScopeDialog from './ScopeDialog.svelte';
 
@@ -118,6 +120,12 @@
 			.then(loaded => (calendarPreferences = loaded))
 			.catch(e => console.warn('Could not load calendar preferences:', e));
 	void loadPreferences();
+
+	/** Where invitations are sent from, or `null` if the server can't send them */
+	let emailAddress = $state<string | null>();
+	getEmailAddress(user.id)
+		.then(address => (emailAddress = address))
+		.catch(e => console.warn('Could not check for invitations by email:', e));
 
 	let canSubscribe = $state(false);
 
@@ -514,6 +522,10 @@
 				</div>
 			{/each}
 		{/if}
+		<button class="icon-text" command="show-modal" commandfor="event-import">
+			<Icon i="file-import" />
+			<span>{text('calendar.import.title')}</span>
+		</button>
 		{#if canSubscribe}
 			<button class="icon-text" onclick={() => enableNotifications().catch(e => toast('error', e))}>
 				<Icon i="bell" />
@@ -584,6 +596,8 @@
 </div>
 
 <ScopeDialog bind:this={scopeDialog} />
+
+<ImportDialog {sync} calendars={calendars.filter(cal => permissionsFor(cal).edit)} calendarId={defaultCalendar?.id} />
 
 <FormDialog
 	id="event-init"
@@ -703,6 +717,24 @@
 					{/if}
 				</div>
 			{/each}
+			{#if needsEmail(eventInit.attendees)}
+				{#if emailAddress}
+					<div class="attendee">
+						<input
+							checked={eventInit.sendEmails ?? true}
+							onchange={e => (eventInit.sendEmails = e.currentTarget.checked)}
+							id="eventInit.sendEmails:checkbox"
+							type="checkbox"
+						/>
+						<label for="eventInit.sendEmails:checkbox" class="checkbox">
+							{#if eventInit.sendEmails ?? true}<Icon i="check" --size="1.3em" />{/if}
+						</label>
+						<label for="eventInit.sendEmails:checkbox">{text('calendar.email.send', { address: emailAddress })}</label>
+					</div>
+				{:else if emailAddress === null}
+					<span class="subtle">{text('calendar.email.unavailable')}</span>
+				{/if}
+			{/if}
 		</div>
 	</div>
 

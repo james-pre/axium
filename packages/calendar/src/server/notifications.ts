@@ -106,7 +106,7 @@ export async function eventSaved(event: Event, previous: Event | undefined, acto
 }
 
 /** Tells people an event they were invited to won't happen, or not with them. */
-async function eventCanceled(event: Event, userIds: string[]): Promise<void> {
+export async function eventCanceled(event: Event, userIds: string[]): Promise<void> {
 	await notifyAbout(event, userIds, zoned => ({
 		title: text('calendar.notification.canceled', { event: titleOf(event) }),
 		body: formatStart(zoned),

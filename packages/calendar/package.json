@@ -43,11 +43,13 @@
 		"@axium/server": ">=0.63.7",
 		"@james-pre/locales": "^1.0.0",
 		"@sveltejs/kit": "^3.0.0",
+		"ioium": "^1.6.0",
 		"kysely": "^0.29.0",
 		"utilium": "^3.0.0"
 	},
 	"dependencies": {
 		"@james-pre/zod-temporal": "^1.1.0",
+		"ical.js": "^2.2.1",
 		"rrule": "^2.8.1",
 		"svelte-gestures": "^5.2.2",
 		"zod": "^4.0.5"
