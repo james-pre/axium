@@ -33,12 +33,15 @@ function parseRequest(intent: android.content.Intent): AuthenticatorRequest | nu
 
 /** Keeps the latest sign-in request from another app, cancelling it if the app closes before it is completed. */
 export function listenForRequests(): void {
-	onIntent(intent => {
-		const request = parseRequest(intent);
-		if (!request) return;
-		cancelRequest();
-		pendingRequest = request;
-	});
+	onIntent(
+		intent => {
+			const request = parseRequest(intent);
+			if (!request) return;
+			cancelRequest();
+			pendingRequest = request;
+		},
+		{ restored: true }
+	);
 	Application.android.on(AndroidApplication.activityDestroyedEvent, () => cancelRequest());
 }
 

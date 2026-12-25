@@ -1,6 +1,11 @@
 declare namespace androidx.core.content {
 	namespace IntentCompat {
 		function getParcelableExtra<T>(intent: android.content.Intent, name: string, type: java.lang.Class<T>): T | null;
+		function getParcelableArrayListExtra<T>(
+			intent: android.content.Intent,
+			name: string,
+			type: java.lang.Class<T>
+		): java.util.ArrayList<T> | null;
 	}
 
 	class FileProvider extends android.content.ContentProvider {

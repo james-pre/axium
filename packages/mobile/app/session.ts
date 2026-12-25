@@ -1,11 +1,19 @@
-import { accountManager, accountType, currentAccount, loadAccount, tokenType, userDataKeys } from '@axium/mobile/account';
+import {
+	accountChangedAction,
+	accountManager,
+	accountType,
+	currentAccount,
+	loadAccount,
+	tokenType,
+	userDataKeys,
+} from '@axium/mobile/account';
 import { fetchAPI, setPrefix, setToken } from '@axium/client/requests';
 import { AuthInfo, Passkey, Session, User, type NewSessionResponse } from '@axium/core';
 import type { Feature } from '@axium/core/features';
 import { text } from '@james-pre/locales';
-import { ApplicationSettings } from '@nativescript/core';
+import { ApplicationSettings, Utils } from '@nativescript/core';
 import * as z from 'zod';
-import { resetPush, resumePush } from './push';
+import { notifyPermission, resetPush, resumePush } from './push';
 
 const SessionInfo = z.object({ ...Session.shape, user: User });
 export interface SessionInfo extends z.infer<typeof SessionInfo> {}
@@ -111,6 +119,16 @@ export async function saveSession(origin: string, session: Pick<NewSessionRespon
 	return await syncAccount(user);
 }
 
+/** Lets the other apps update their widgets, which use the account's theme. */
+function announceChange(): void {
+	const context = Utils.android.getApplicationContext();
+	const receivers = context.getPackageManager().queryBroadcastReceivers(new android.content.Intent(accountChangedAction), 0);
+	for (let i = 0; i < receivers.size(); i++) {
+		const { packageName, name } = receivers.get(i).activityInfo;
+		context.sendBroadcast(new android.content.Intent(accountChangedAction).setClassName(packageName, name), notifyPermission);
+	}
+}
+
 /**
  * Updates the device account after the user's name, username, preferences, or features change, renaming the account to match.
  * Every Axium app reads the preferences and features from the account.
@@ -123,10 +141,14 @@ export async function syncAccount(
 	const account = currentAccount();
 	if (!account) throw new Error(text('mobile.account.missing'));
 
+	const updated: [string, string][] = [[userDataKeys.preferences, JSON.stringify(user.preferences)]];
+	if (features) updated.push([userDataKeys.features, JSON.stringify(features)]);
+	const isChanged = updated.some(([key, value]) => manager.getUserData(account, key) != value);
+
 	manager.setUserData(account, userDataKeys.name, user.name);
-	manager.setUserData(account, userDataKeys.preferences, JSON.stringify(user.preferences));
-	if (features) manager.setUserData(account, userDataKeys.features, JSON.stringify(features));
+	for (const [key, value] of updated) manager.setUserData(account, key, value);
 	loadAccount();
+	if (isChanged) announceChange();
 
 	const name = accountName(user.username, manager.getUserData(account, userDataKeys.server));
 	if (account.name == name) return account;

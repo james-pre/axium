@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/widget_heading"
+	style="@style/WidgetDetail"
+	android:layout_width="match_parent"
+	android:layout_height="wrap_content"
+	android:fontFamily="sans-serif-medium"
+	android:paddingStart="20dp"
+	android:paddingTop="10dp"
+	android:paddingEnd="20dp"
+	android:paddingBottom="4dp" />

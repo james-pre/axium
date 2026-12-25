@@ -7,27 +7,47 @@ const sendJobId = 1;
 
 const pullJobId = 2;
 
+const regularPullJobId = 3;
+
+/** How often to get changes for widgets, which Android delays to when it is already doing other work */
+const pullInterval = Temporal.Duration.from({ hours: 1 });
+
 let open: ((account: AccountInfo) => SyncStore) | undefined;
 
 let pulled: ((account: AccountInfo) => Promise<unknown>) | undefined;
 
-/** Runs the job with an ID once there is a connection. */
-function schedule(id: number): void {
-	const { JobInfo, JobScheduler } = android.app.job;
-	const context = Utils.android.getApplicationContext();
-	const service = new android.content.ComponentName(context, 'app.axium.UploadJobService');
-	const job = new JobInfo.Builder(id, service).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true).build();
-	(context.getSystemService(JobScheduler.class) as android.app.job.JobScheduler).schedule(job);
+function jobScheduler(): android.app.job.JobScheduler {
+	const { JobScheduler } = android.app.job;
+	return Utils.android.getApplicationContext().getSystemService(JobScheduler.class) as android.app.job.JobScheduler;
 }
 
-function sendLater(): void {
+/** A job with an ID that needs a connection */
+function jobFor(id: number): android.app.job.JobInfo.Builder {
+	const { JobInfo } = android.app.job;
+	const service = new android.content.ComponentName(Utils.android.getApplicationContext(), 'app.axium.UploadJobService');
+	return new JobInfo.Builder(id, service).setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPersisted(true);
+}
+
+/** Sends the account's changes once there is a connection, if there are any. */
+export function sendLater(): void {
 	const account = currentAccount();
-	if (account && open?.(accountInfo(account)).pendingCount) schedule(sendJobId);
+	if (account && open?.(accountInfo(account)).pendingCount) jobScheduler().schedule(jobFor(sendJobId).build());
 }
 
 /** Gets changes from the server while the app is closed, such as when a notification is about something new. */
 export function pullInBackground(): void {
-	schedule(pullJobId);
+	jobScheduler().schedule(jobFor(pullJobId).build());
+}
+
+/** Gets changes from the server every now and then while the app is closed, for as long as the device has widgets. */
+export function pullRegularly(): void {
+	if (jobScheduler().getPendingJob(regularPullJobId)) return;
+	const job = jobFor(regularPullJobId).setPeriodic(pullInterval.total('milliseconds')).setRequiresBatteryNotLow(true);
+	jobScheduler().schedule(job.build());
+}
+
+export function stopPullingRegularly(): void {
+	jobScheduler().cancel(regularPullJobId);
 }
 
 /**
@@ -67,7 +87,7 @@ async function pullChanges(): Promise<boolean> {
 @JavaProxy('app.axium.UploadJobService')
 export class UploadJobService extends android.app.job.JobService {
 	onStartJob(parameters: android.app.job.JobParameters): boolean {
-		(parameters.getJobId() == pullJobId ? pullChanges() : sendChanges())
+		(parameters.getJobId() == sendJobId ? sendChanges() : pullChanges())
 			.catch(error => {
 				console.error('Could not sync in the background:', error);
 				return true;

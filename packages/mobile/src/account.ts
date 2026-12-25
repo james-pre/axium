@@ -8,6 +8,9 @@ export const accountType = 'app.axium';
 
 export const tokenType = 'session';
 
+/** Sent by the Axium app to the others when the account's preferences change, which include the theme */
+export const accountChangedAction = 'app.axium.ACCOUNT_CHANGED';
+
 /**
  * @internal
  */

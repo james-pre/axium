@@ -12,6 +12,7 @@
 		keyboardType,
 		autocapitalizationType = keyboardType ? 'none' : 'sentences',
 		onloaded,
+		onblur,
 		...rest
 	}: {
 		value?: string | null;
@@ -19,6 +20,7 @@
 		keyboardType?: 'phone' | 'email' | 'url';
 		autocapitalizationType?: 'none' | 'words' | 'sentences' | 'allcharacters';
 		onloaded?(event: EventData): void;
+		onblur?(): unknown;
 		[key: string]: unknown;
 	} = $props();
 </script>
@@ -33,6 +35,7 @@
 		{autocapitalizationType}
 		autocorrect={!keyboardType}
 		{onloaded}
+		{onblur}
 	/>
 	<label class="Field-label" text={label} visibility={value ? 'visible' : 'hidden'} isUserInteractionEnabled={false} />
 </gridLayout>

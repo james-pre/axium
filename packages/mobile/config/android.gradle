@@ -11,8 +11,9 @@ dependencies {
 }
 
 android {
-	// Java shared by the apps
+	// Java and resources shared by the apps
 	sourceSets.main.java.srcDir new File(buildscript.sourceFile.canonicalFile.parentFile, '../java')
+	sourceSets.main.res.srcDir new File(buildscript.sourceFile.canonicalFile.parentFile, '../res')
 
 	defaultConfig {
 		versionName version

@@ -1,12 +1,15 @@
 import { decodeColor } from '@axium/core/color';
+import themes from '@axium/client/themes' with { type: 'json' };
 import { Application } from '@nativescript/core';
+import { theme } from './account';
 
 /** Colors as the web shows them, whose variables NativeScript doesn't fill in on single views */
 function filledIn(color: string): string {
 	const style = Application.getRootView()?.style;
+	const variables: Record<string, string> = themes[theme as keyof typeof themes] ?? {};
 	return color.replaceAll(
 		/var\((--[\w-]+), ([\d.]+)\)/g,
-		(_, name: string, fallback: string) => style?.getCssVariable(name) ?? fallback + '%'
+		(_, name: string, fallback: string) => style?.getCssVariable(name) ?? variables[name.slice(2)] ?? fallback + '%'
 	);
 }
 

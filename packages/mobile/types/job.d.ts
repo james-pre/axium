@@ -10,6 +10,9 @@ declare namespace android.app.job {
 			constructor(jobId: number, service: android.content.ComponentName);
 			setRequiredNetworkType(type: number): this;
 			setPersisted(isPersisted: boolean): this;
+			/** @param interval In milliseconds */
+			setPeriodic(interval: number): this;
+			setRequiresBatteryNotLow(isRequired: boolean): this;
 			build(): JobInfo;
 		}
 	}
@@ -22,6 +25,7 @@ declare namespace android.app.job {
 		static class: java.lang.Class<JobScheduler>;
 		schedule(job: JobInfo): number;
 		cancel(jobId: number): void;
+		getPendingJob(jobId: number): JobInfo | null;
 	}
 
 	abstract class JobService extends android.app.Service {

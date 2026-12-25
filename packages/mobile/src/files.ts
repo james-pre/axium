@@ -60,14 +60,15 @@ export function readFile(filePath: string): ReadableStream<Uint8Array<ArrayBuffe
 	return readable(android.net.Uri.fromFile(new java.io.File(filePath)));
 }
 
-function pickedFile(uri: android.net.Uri): PickedFile {
+/** The file at a URI that another app gave this one */
+export function pickedFile(uri: android.net.Uri): PickedFile {
 	const { DISPLAY_NAME, SIZE } = android.provider.OpenableColumns;
 	const cursor = resolver().query(uri, [DISPLAY_NAME, SIZE], null, null, null);
 	if (!cursor?.moveToFirst()) throw new Error(text('mobile.files.unreadable'));
 
 	try {
 		return {
-			name: cursor.getString(0),
+			name: cursor.getString(0) ?? uri.getLastPathSegment() ?? '',
 			size: cursor.getLong(1),
 			type: resolver().getType(uri) ?? 'application/octet-stream',
 			stream: () => readable(uri),
@@ -96,8 +97,8 @@ export async function pickFiles({ types, multiple = true }: PickOptions = {}): P
 	return pickedFiles(await activityResult(picker));
 }
 
-/** The files in an intent, such as the result of a picker or what another app shares */
-export function pickedFiles(result: android.content.Intent | null): PickedFile[] {
+/** The files in the result of a picker */
+function pickedFiles(result: android.content.Intent | null): PickedFile[] {
 	const clips = result?.getClipData();
 	if (!clips) {
 		const uri = result?.getData();
@@ -105,6 +106,14 @@ export function pickedFiles(result: android.content.Intent | null): PickedFile[]
 	}
 
 	return Array.from({ length: clips.getItemCount() }, (_, i) => pickedFile(clips.getItemAt(i).getUri()));
+}
+
+/** Reads a file with text, which has to be UTF-8. */
+export async function readText(file: PickedFile): Promise<string> {
+	const decoder = new TextDecoder();
+	let content = '';
+	for await (const chunk of file.stream()) content += decoder.decode(chunk, { stream: true });
+	return content + decoder.decode();
 }
 
 /** Lets the user pick photos with the system photo picker, resolving with none if they back out. */

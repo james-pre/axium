@@ -117,3 +117,17 @@ declare namespace com.google.android.material.progressindicator {
 		setIndicatorSize(size: number): void;
 	}
 }
+
+declare namespace com.google.android.material.dialog {
+	class MaterialAlertDialogBuilder {
+		constructor(context: android.content.Context);
+		setTitle(title: string): this;
+		setSingleChoiceItems(
+			items: androidNative.Array<string>,
+			checkedItem: number,
+			listener: android.content.DialogInterface.OnClickListener
+		): this;
+		setOnDismissListener(listener: android.content.DialogInterface.OnDismissListener): this;
+		show(): android.app.Dialog;
+	}
+}

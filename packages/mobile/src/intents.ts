@@ -7,28 +7,77 @@ import {
 	type AndroidActivityNewIntentEventData,
 	type AndroidActivityResultEventData,
 } from '@nativescript/core';
+import { attempt } from './ui';
 
 type Listener = (intent: android.content.Intent) => void;
 
-const listeners = new Set<Listener>();
+/** Asks an app to start something new, such as a task, from a widget or app shortcut */
+export const newAction = 'app.axium.NEW';
 
-function receive(intent: android.content.Intent | null): void {
+export interface IntentOptions {
+	/** Also pass on the intent the app was launched with when Android closed the app in the background and shows it again */
+	restored?: boolean;
+}
+
+const listeners = new Map<Listener, IntentOptions>();
+
+function receive(intent: android.content.Intent | null, isAgain: boolean = false): void {
 	if (!intent) return;
-	for (const listener of listeners) listener(intent);
+	for (const [listener, { restored }] of listeners) if (restored || !isAgain) void attempt(() => listener(intent));
+}
+
+/** Whether Android closed the app in the background and is showing the activity again */
+let isRestored = false;
+
+/** NativeScript also reports the intent of an activity as a new one while creating it */
+let isCreating = false;
+
+function receiveLaunch({ activity }: AndroidActivityEventData): void {
+	if (!('isNativeScriptActivity' in activity)) return;
+	isCreating = true;
+	const intent = activity.getIntent();
+	const isFromHistory = !!(intent.getFlags() & android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY);
+	receive(intent, isRestored || isFromHistory);
+}
+
+function receiveNew({ intent }: AndroidActivityNewIntentEventData): void {
+	if (!isCreating) receive(intent);
 }
 
 /** Starts passing the intents the app receives, including the one that launched it, to the `onIntent` listeners. */
 export function listenForIntents(): void {
-	Application.android.on(AndroidApplication.activityCreatedEvent, (event: AndroidActivityEventData) =>
-		receive(event.activity.getIntent())
+	Utils.android.getApplication().registerActivityLifecycleCallbacks(
+		new android.app.Application.ActivityLifecycleCallbacks({
+			onActivityPreCreated(_activity: android.app.Activity, state: android.os.Bundle | null) {
+				isRestored = !!state;
+			},
+			onActivityCreated() {},
+			onActivityStarted() {
+				isCreating = false;
+			},
+			onActivityResumed() {},
+			onActivityPaused() {},
+			onActivityStopped() {},
+			onActivitySaveInstanceState() {},
+			onActivityDestroyed() {},
+		})
 	);
-	Application.android.on(AndroidApplication.activityNewIntentEvent, (event: AndroidActivityNewIntentEventData) => receive(event.intent));
+	Application.android.on(AndroidApplication.activityCreatedEvent, receiveLaunch);
+	Application.android.on(AndroidApplication.activityNewIntentEvent, receiveNew);
 }
 
 /** Calls `listener` with each intent the app receives, in the order listeners were added. */
-export function onIntent(listener: Listener): () => void {
-	listeners.add(listener);
+export function onIntent(listener: Listener, options: IntentOptions = {}): () => void {
+	listeners.set(listener, options);
 	return () => listeners.delete(listener);
+}
+
+/** Marks an intent as handled, since the activity keeps it and would pass it on again when it is recreated. */
+export function finishIntent(intent: android.content.Intent): void {
+	intent.setAction(android.content.Intent.ACTION_MAIN);
+	intent.setData(null!);
+	intent.setClipData(null!);
+	intent.replaceExtras(new android.os.Bundle());
 }
 
 /** Opens an installed app like the launcher does. */

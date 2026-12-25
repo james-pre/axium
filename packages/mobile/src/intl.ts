@@ -271,7 +271,9 @@ interface DateTimeFormatPart {
 class DateTimeFormat {
 	readonly #locale: ULocale;
 	readonly #options: DateTimeFormatOptions;
-	readonly #timeZone: string;
+	/** Whether the device's time zone is used, which can change at any time */
+	readonly #isLocal: boolean;
+	#timeZone: string;
 	readonly #format: android.icu.text.DateFormat;
 
 	#rangeFormat: android.icu.text.DateIntervalFormat | null = null;
@@ -291,6 +293,7 @@ class DateTimeFormat {
 
 		this.#locale = resolveLocale(locales);
 		this.#calendar = option(options, 'calendar', calendars) ?? 'gregory';
+		this.#isLocal = options.timeZone === undefined;
 		this.#timeZone = resolveTimeZone(options.timeZone);
 
 		if (options.hourCycle === undefined && options.hour12 === undefined) options.hourCycle = defaultHourCycle(this.#locale);
@@ -303,11 +306,22 @@ class DateTimeFormat {
 		this.#format.setTimeZone(android.icu.util.TimeZone.getTimeZone(this.#timeZone));
 	}
 
+	#followDevice(): void {
+		if (!this.#isLocal) return;
+		const timeZone = resolveTimeZone();
+		if (timeZone == this.#timeZone) return;
+		this.#timeZone = timeZone;
+		this.#format.setTimeZone(android.icu.util.TimeZone.getTimeZone(timeZone));
+		this.#rangeFormat = null;
+	}
+
 	format = (date: Date | number = Date.now()): string => {
+		this.#followDevice();
 		return this.#format.format(toJavaDate(date));
 	};
 
 	formatToParts(date: Date | number = Date.now()): DateTimeFormatPart[] {
+		this.#followDevice();
 		const javaDate = toJavaDate(date);
 		const text = this.#format.format(javaDate);
 		const iterator = this.#format.formatToCharacterIterator(javaDate);
@@ -330,6 +344,7 @@ class DateTimeFormat {
 	}
 
 	formatRange(start: Date | number, end: Date | number): string {
+		this.#followDevice();
 		const [first, last] = [toJavaDate(start), toJavaDate(end)];
 
 		if (!this.#rangeFormat) {
@@ -344,6 +359,7 @@ class DateTimeFormat {
 	}
 
 	resolvedOptions() {
+		this.#followDevice();
 		return {
 			...this.#options,
 			locale: this.#locale.toLanguageTag(),

@@ -13,6 +13,10 @@
 			"offline": "Couldn't reach the server. Tap to try again.",
 			"sign_out_offline": "The server can't be reached, so you can't sign in again until it can. Changes that haven't been sent and anything saved for offline use can be lost."
 		},
+		"widget": {
+			"signed_out": "Tap to sign in to Axium",
+			"not_ready": "Tap to open the app and load this widget"
+		},
 		"sync": {
 			"refused": "A change couldn't be saved: {reason}"
 		},

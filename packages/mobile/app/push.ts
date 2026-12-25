@@ -25,7 +25,7 @@ const channels = {
 } as const;
 
 /** Only apps signed like this one can receive notifications for their plugin */
-const notifyPermission = 'app.axium.permission.NOTIFY';
+export const notifyPermission = 'app.axium.permission.NOTIFY';
 
 const serviceNotificationId = 1;
 
