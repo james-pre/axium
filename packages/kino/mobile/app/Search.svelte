@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { mediaDate, mediaKey, mediaTitle, recordSearchPick, releaseYear, searchMedia, type Media } from '@axium/kino/client';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import { errorMessage, focusField } from '@axium/mobile/ui';
+	import { attempt, confirmAction, errorMessage, focusField } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
 	import Poster from './Poster.svelte';
 	import { openMedia } from './screens.svelte';
 	import { store } from './store.svelte';
+	import { shared, titleIn, uploadShared } from './uploads.svelte';
 
 	const { onclose, ...rest }: { onclose(): void; [key: string]: unknown } = $props();
 
@@ -15,7 +16,7 @@
 
 	const filters = [undefined, 'movie', 'tv'] as const;
 
-	let search = $state(''),
+	let search = $state(shared.files.length ? titleIn(shared.files[0]) : ''),
 		filter = $state<(typeof filters)[number]>(),
 		results = $state.raw<Media[] | null>(null),
 		error = $state<string | null>(null);
@@ -50,8 +51,18 @@
 		};
 	});
 
+	/** Uploads what another app shared, once the user confirms what it is. */
+	async function addShared(media: Media): Promise<void> {
+		if (!store.options.upload) throw new Error(text('kino.mobile.upload_not_allowed'));
+		const message = text('kino.mobile.upload_shared_confirm', { name: shared.files[0].name, title: mediaTitle(media) });
+		if (!(await confirmAction(message, text('kino.mobile.upload'), false))) return;
+		openMedia(media);
+		await uploadShared(media);
+	}
+
 	function pick(media: Media): void {
 		Utils.android.dismissSoftInput();
+		if (shared.files.length) return void attempt(() => addShared(media));
 		openMedia(media);
 		store.searches = [media, ...store.searches.filter(other => mediaKey(other) != mediaKey(media))];
 		recordSearchPick({ type: media.type, id: media.id }).catch(thrown => console.warn('Could not record a search result:', thrown));
@@ -61,9 +72,12 @@
 </script>
 
 <Overlay title={text('kino.search.label')} {onclose} {...rest}>
-	<gridLayout rows="auto, auto, *">
+	<gridLayout rows="auto, auto, auto, *">
+		{#if shared.files.length}
+			<label row="0" margin="0 16 12 16" text={text('kino.mobile.upload_shared', { name: shared.files[0].name })} textWrap />
+		{/if}
 		<textField
-			row="0"
+			row="1"
 			margin="0 16"
 			bind:text={search}
 			hint={text('kino.search.placeholder')}
@@ -72,7 +86,7 @@
 			returnKeyType="search"
 			onloaded={focusField}
 		/>
-		<stackLayout row="1" orientation="horizontal" class="filters">
+		<stackLayout row="2" orientation="horizontal" class="filters">
 			{#each filters as option (option)}
 				<label
 					class={option == filter ? 'filter selected' : 'filter'}
@@ -82,7 +96,7 @@
 			{/each}
 		</stackLayout>
 
-		<scrollView row="2">
+		<scrollView row="3">
 			<stackLayout paddingBottom={24}>
 				{#if !query && shown?.length}
 					<label class="heading" text={text('page.kino.recently_searched')} />
@@ -106,11 +120,11 @@
 		</scrollView>
 
 		{#if error}
-			<label row="2" class="error list-message" text={`${text('kino.search.failed')}\n${error}`} textWrap verticalAlignment="top" />
+			<label row="3" class="error list-message" text={`${text('kino.search.failed')}\n${error}`} textWrap verticalAlignment="top" />
 		{:else if query && !results}
-			<activityIndicator row="2" busy verticalAlignment="top" marginTop={32} />
+			<activityIndicator row="3" busy verticalAlignment="top" marginTop={32} />
 		{:else if query && !results?.length}
-			<label row="2" class="subtle list-message" text={text('kino.search.no_results')} verticalAlignment="top" />
+			<label row="3" class="subtle list-message" text={text('kino.search.no_results')} verticalAlignment="top" />
 		{/if}
 	</gridLayout>
 </Overlay>

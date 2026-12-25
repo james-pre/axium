@@ -62,13 +62,17 @@ export async function watchEpisode(show: Show, season: number, number: number): 
 
 /** Goes on with something from the recently watched list. */
 export async function watchView(view: KinoView): Promise<void> {
-	if (view.type == 'tv') {
-		// the list's shows have no seasons, which finding the next episode needs
-		const show = await getTv(view.show.id);
-		return await watchEpisode(show, view.episode.season_number, view.episode.episode_number);
-	}
+	if (view.type == 'movie') return await watchTarget({ type: 'movie', id: view.movie.id });
+	const { season_number: season, episode_number: episode } = view.episode;
+	await watchTarget({ type: 'tv', id: view.show.id, season, episode });
+}
 
-	const [movie, [latest]] = await Promise.all([getMovie(view.movie.id), getViews({ type: 'movie', id: view.movie.id, limit: 1 })]);
+/** Goes on with a movie or episode where the user stopped. */
+export async function watchTarget(target: KinoViewTarget): Promise<void> {
+	if (target.type == 'tv') return await watchEpisode(await getTv(target.id), target.season, target.episode);
+
+	const { id } = target;
+	const [movie, [latest]] = await Promise.all([getMovie(id), getViews({ type: 'movie', id, limit: 1 })]);
 	if (!movie.upload) throw new Error(text('kino.not_uploaded'));
 	watchMovie(movie, latest);
 }

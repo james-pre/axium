@@ -2,4 +2,6 @@
 <resources>
 	<string name="app_name">Movies and TV</string>
 	<string name="title_activity_kimera">Movies and TV</string>
+	<string name="widget_name">Continue watching</string>
+	<string name="widget_description">Go on with the movies and shows you watched last</string>
 </resources>

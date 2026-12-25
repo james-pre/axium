@@ -23,6 +23,7 @@ import { saveAccountResponses } from '@axium/mobile/savedResponses';
 import { accountChangeQueue, connectWhileOpen } from '@axium/mobile/sync';
 import { SvelteMap } from 'svelte/reactivity';
 import { openDeviceFiles } from './offline';
+import { saveRecent } from './widget';
 
 export const store = $state<{
 	movies: KinoSearchResults | null;
@@ -58,8 +59,11 @@ function isSaved(endpoint: string): boolean {
 
 let queue: SyncStore;
 
+let userId = '';
+
 /** Uses what is saved on the device for an account. This has to happen before anything is loaded. */
 export function openStore(account: AccountInfo): void {
+	({ userId } = account);
 	saveAccountResponses(account, isSaved);
 	queue = accountChangeQueue(account);
 	queueViews(queue);
@@ -91,6 +95,7 @@ async function loadAccess(): Promise<void> {
 
 export async function loadHistory(): Promise<void> {
 	[store.views, store.searches] = await Promise.all([getViews(), getRecentSearches()]);
+	saveRecent(userId, store.views).catch(error => console.warn('Could not save what was watched last:', error));
 }
 
 export async function loadLibrary(): Promise<void> {

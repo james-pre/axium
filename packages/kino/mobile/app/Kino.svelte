@@ -10,20 +10,22 @@
 	import magnifyingGlass from '@axium/mobile/icons/magnifying-glass';
 	import tv from '@axium/mobile/icons/tv';
 	import { Loader } from '@axium/mobile/loader.svelte';
-	import { onBack, toast } from '@axium/mobile/ui';
+	import { attempt, onBack, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { onDestroy } from 'svelte';
+	import { onDestroy, tick } from 'svelte';
 	import EpisodeView from './EpisodeView.svelte';
 	import Library from './Library.svelte';
 	import MovieView from './MovieView.svelte';
 	import OfflineView from './OfflineView.svelte';
 	import Overview from './Overview.svelte';
-	import { closeScreen, screens } from './screens.svelte';
+	import { watchTarget } from './play';
+	import { closeScreen, requested, screens } from './screens.svelte';
 	import Search from './Search.svelte';
 	import SeasonView from './SeasonView.svelte';
 	import ShowView from './ShowView.svelte';
 	import Stats from './Stats.svelte';
 	import { load, loadStats, openStore, stopFollowing, store } from './store.svelte';
+	import { shared } from './uploads.svelte';
 	import UploadStatus from './UploadStatus.svelte';
 
 	const { account }: { account: AccountInfo } = $props();
@@ -56,6 +58,22 @@
 		tab = selected;
 		if (tab == 'stats' ? !store.stats : !store.movies) void refresh();
 	}
+
+	/** Forgets shared videos when the user leaves without choosing what they are of. */
+	$effect(() => {
+		if (!screens.length) shared.files = [];
+	});
+
+	/** Plays what a widget asked for. */
+	$effect(() => {
+		const { watch } = requested;
+		if (!watch) return;
+		requested.watch = null;
+		void attempt(async () => {
+			await tick();
+			await watchTarget(watch);
+		});
+	});
 
 	onDestroy(stopFollowing);
 	onDestroy(

@@ -1,5 +1,8 @@
 import type { Media } from '@axium/kino/client';
-import type { KinoDownloadTarget } from '@axium/kino/common';
+import type { KinoDownloadTarget, KinoViewTarget } from '@axium/kino/common';
+import { finishIntent, onIntent } from '@axium/mobile/intents';
+import { takeShared } from '@axium/mobile/sharing';
+import { shared } from './uploads.svelte';
 
 export type Screen =
 	| { kind: 'search' }
@@ -11,6 +14,9 @@ export type Screen =
 
 /** What covers the tabs, topmost last */
 export const screens = $state<Screen[]>([]);
+
+/** What a widget asked to play */
+export const requested = $state<{ watch: KinoViewTarget | null }>({ watch: null });
 
 export function openMedia({ type, id }: Pick<Media, 'type' | 'id'>): void {
 	screens.push({ kind: type == 'movie' ? 'movie' : 'show', id });
@@ -32,3 +38,25 @@ export function returnTo(screen: Screen): void {
 export function closeScreen(): void {
 	screens.pop();
 }
+
+onIntent(intent => {
+	const files = takeShared(intent)?.files;
+	if (files?.length) {
+		shared.files = files;
+		screens.splice(0, screens.length, { kind: 'search' });
+		return;
+	}
+
+	const { page, numbers, action } =
+		/^\/(?<page>movies|tv)\/(?<numbers>[\d/]+?)(?<action>\/watch)?\/?$/.exec(intent.getData()?.getPath() ?? '')?.groups ?? {};
+	if (!page) return;
+	const [id, season, episode] = numbers.split('/').map(Number);
+
+	screens.splice(0);
+	if (action) requested.watch = page == 'movies' ? { type: 'movie', id } : { type: 'tv', id, season, episode };
+	else if (page == 'movies') screens.push({ kind: 'movie', id });
+	else if (episode) screens.push({ kind: 'episode', id, season, episode });
+	else if (season !== undefined) screens.push({ kind: 'season', id, season });
+	else screens.push({ kind: 'show', id });
+	finishIntent(intent);
+});

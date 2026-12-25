@@ -34,7 +34,7 @@
 		previous = download;
 	});
 
-	function upload(): Promise<void> {
+	function upload(): Promise<unknown> {
 		return target.type == 'season' ? pickEpisodes(target.id, target.season) : pickUpload(target);
 	}
 
@@ -49,7 +49,7 @@
 		downloads.set(started.hash, started);
 	}
 
-	function add(): Promise<void> {
+	function add(): Promise<unknown> {
 		if (!store.options.magnet) return upload();
 		if (!offersUpload) return addMagnet();
 		return showMenu(

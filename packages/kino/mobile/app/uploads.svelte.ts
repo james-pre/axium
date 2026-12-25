@@ -5,6 +5,7 @@ import {
 	showTarget,
 	uploadEpisode,
 	uploadMovie,
+	type Media,
 	type PendingEpisode,
 	type UploadOptions,
 } from '@axium/kino/client';
@@ -33,6 +34,9 @@ interface UploadPart {
 	target: KinoDownloadTarget;
 	send(options: UploadOptions): Promise<unknown>;
 }
+
+/** Videos another app shared, until the user chooses what they are of */
+export const shared = $state<{ files: PickedFile[] }>({ files: [] });
 
 /** Uploads in the order they were added, which run one at a time */
 export const uploads = $state<Upload[]>([]);
@@ -99,7 +103,8 @@ function start(parts: UploadPart[]): void {
 
 /** Lets the user pick videos, throwing when there are none that can be uploaded. */
 async function pickMedia(multiple: boolean): Promise<PickedFile[]> {
-	const files = await pickFiles({ types: ['video/*', 'application/x-matroska'], multiple });
+	const files = shared.files.length ? shared.files : await pickFiles({ types: ['video/*', 'application/x-matroska'], multiple });
+	shared.files = [];
 	if (!files.length) return [];
 
 	const media = files.filter(isMediaFile);
@@ -108,6 +113,21 @@ async function pickMedia(multiple: boolean): Promise<PickedFile[]> {
 	const activity = Utils.android.getCurrentActivity();
 	if (activity) await requestNotificationPermission(activity);
 	return media;
+}
+
+/** The title in a video's file name, for searching for what it is of */
+export function titleIn({ name }: PickedFile): string {
+	const words = name.replace(/\.[^.]+$/, '').replaceAll(/[._]+/g, ' ');
+	return words.split(/[([\]]|\b(?:(?:19|20)\d\d|s\d+ ?e\d+|season|\d{3,4}p)\b/i)[0].trim();
+}
+
+/** Uploads what another app shared as a movie, or as episodes of a show. */
+export async function uploadShared({ type, id }: Pick<Media, 'type' | 'id'>): Promise<void> {
+	const { files } = shared;
+	if (type == 'movie') return await pickUpload({ type, id });
+	if (await pickEpisodes(id)) return;
+	shared.files = files;
+	toast(text('kino.mobile.choose_episode'));
 }
 
 /** Lets the user pick the file for a movie or episode and uploads it. */
@@ -122,10 +142,13 @@ export async function pickUpload(target: KinoDownloadTarget & { type: 'movie' | 
 	start([{ file, target, send }]);
 }
 
-/** Lets the user pick any number of episodes, which are matched by their names, and uploads them. */
-export async function pickEpisodes(id: number, season?: number): Promise<void> {
+/**
+ * Lets the user pick any number of episodes, which are matched by their names, and uploads them.
+ * @returns whether the names were clear
+ */
+export async function pickEpisodes(id: number, season?: number): Promise<boolean> {
 	const files = await pickMedia(true);
-	if (!files.length) return;
+	if (!files.length) return true;
 
 	const { uploads: episodes, invalid } = resolveEpisodes(
 		files.map(file => ({ file, directories: [] })),
@@ -134,7 +157,8 @@ export async function pickEpisodes(id: number, season?: number): Promise<void> {
 
 	if (invalid.size) {
 		const reasons = invalid.entries().map(([reason, names]) => text(reason as any, { names: names.join(', ') }));
-		return await showMessage([...reasons].join('\n\n'));
+		await showMessage([...reasons].join('\n\n'));
+		return false;
 	}
 
 	start(
@@ -144,4 +168,5 @@ export async function pickEpisodes(id: number, season?: number): Promise<void> {
 			send: options => uploadEpisode(file, id, season, episode, options),
 		}))
 	);
+	return true;
 }
