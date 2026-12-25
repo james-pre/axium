@@ -1,17 +1,20 @@
 import type { Init } from '@axium/contacts/common';
-import { onIntent } from '@axium/mobile/intents';
+import type { PickedFile } from '@axium/mobile/files';
+import { finishIntent, newAction, onIntent } from '@axium/mobile/intents';
 import { hasPermissions } from '@axium/mobile/permissions';
 import { query } from '@axium/mobile/provider';
+import { takeOpenedFile, takeShared } from '@axium/mobile/sharing';
 import { parsePhone } from './phoneNumbers';
 
-const { Intents } = android.provider.ContactsContract;
+const { ContactsContract } = android.provider;
 
 export type Screen =
 	| { kind: 'contact'; id: string }
 	/** A new contact has no ID */
 	| { kind: 'editor'; id: string | null; initial?: Partial<Init> }
 	| { kind: 'settings' }
-	| { kind: 'import' };
+	/** Contacts to import, which are the phone's without files */
+	| { kind: 'import'; files?: PickedFile[] };
 
 /** What covers the list of contacts, topmost last */
 export const screens = $state<Screen[]>([]);
@@ -29,7 +32,7 @@ function parsedPhone(written: string): Init['phones'] {
 }
 
 function initFrom(intent: android.content.Intent): Partial<Init> {
-	const { NAME, PHONE, EMAIL, COMPANY, JOB_TITLE, NOTES } = Intents.Insert;
+	const { NAME, PHONE, EMAIL, COMPANY, JOB_TITLE, NOTES } = ContactsContract.Intents.Insert;
 	const names = intent.getStringExtra(NAME)?.trim().split(/\s+/) ?? [];
 	const phone = intent.getStringExtra(PHONE);
 	const email = intent.getStringExtra(EMAIL);
@@ -52,16 +55,18 @@ function linkedContact(detail: android.net.Uri): string | null {
 }
 
 onIntent(intent => {
-	const { ACTION_INSERT, ACTION_MAIN, ACTION_VIEW } = android.content.Intent;
+	const { ACTION_INSERT, ACTION_VIEW } = android.content.Intent;
 	const action = intent.getAction();
 	const data = intent.getData();
 
-	const id = action == ACTION_VIEW && data ? linkedContact(data) : null;
+	const id = action == ACTION_VIEW && data?.getHost() == ContactsContract.AUTHORITY ? linkedContact(data) : null;
+	const opened = !id && takeOpenedFile(intent);
+	const files = opened ? [opened] : takeShared(intent)?.files;
+	if (files) return files.length ? show({ kind: 'import', files }) : undefined;
 
-	if (action == ACTION_INSERT) show({ kind: 'editor', id: null, initial: initFrom(intent) });
+	if (action == ACTION_INSERT || action == newAction) show({ kind: 'editor', id: null, initial: initFrom(intent) });
 	else if (id) show({ kind: 'contact', id });
 	else return;
 
-	// The activity keeps its intent, which would run the request again when it is recreated
-	intent.setAction(ACTION_MAIN);
+	finishIntent(intent);
 });

@@ -5,6 +5,7 @@
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Picture from '@axium/mobile/components/Picture';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
+	import type { PickedFile } from '@axium/mobile/files';
 	import circleCheck from '@axium/mobile/icons/circle-check';
 	import circle from '@axium/mobile/icons/regular/circle';
 	import { attempt, errorMessage, toast } from '@axium/mobile/ui';
@@ -12,12 +13,25 @@
 	import { Template } from '@nativescript-community/svelte-native/components';
 	import { onDestroy } from 'svelte';
 	import { deviceSync } from './deviceSync.svelte';
-	import { importContact, phoneContacts, type PhoneContact } from './import';
+	import { fileContacts, importContact, phoneContacts, type ImportableContact } from './import';
 	import { store } from './store.svelte';
 
-	const { sync, userId, onclose, ...rest }: { sync: SyncStore; userId: string; onclose(): void; [key: string]: unknown } = $props();
+	const {
+		sync,
+		userId,
+		files,
+		onclose,
+		...rest
+	}: {
+		sync: SyncStore;
+		userId: string;
+		/** vCard files to import, instead of the contacts on the phone */
+		files?: PickedFile[];
+		onclose(): void;
+		[key: string]: unknown;
+	} = $props();
 
-	let contacts = $state.raw<PhoneContact[] | null>(null),
+	let contacts = $state.raw<ImportableContact[] | null>(null),
 		selected = $state.raw(new Set<string>()),
 		error = $state<string | null>(null),
 		/** How many contacts have been handled, while importing */
@@ -31,8 +45,11 @@
 	);
 
 	async function load(): Promise<void> {
-		await deviceSync.allow();
-		contacts = phoneContacts(store.contacts);
+		if (files) contacts = await fileContacts(files, store.contacts);
+		else {
+			await deviceSync.allow();
+			contacts = phoneContacts(store.contacts);
+		}
 		selected = new Set(contacts.filter(contact => !contact.isKnown).map(contact => contact.id));
 	}
 
@@ -73,7 +90,7 @@
 	}
 </script>
 
-<Overlay title={text('contacts.mobile.import')} {onclose} {...rest}>
+<Overlay title={text(files ? 'contacts.mobile.import_file' : 'contacts.mobile.import')} {onclose} {...rest}>
 	{#snippet actions()}
 		{#if contacts?.length && progress === null}
 			<button
@@ -91,7 +108,12 @@
 	{:else if !contacts}
 		<activityIndicator busy verticalAlignment="top" marginTop={32} />
 	{:else if !contacts.length}
-		<label class="subtle list-message" text={text('contacts.mobile.import_empty')} textWrap verticalAlignment="top" />
+		<label
+			class="subtle list-message"
+			text={text(files ? 'contacts.mobile.import_file_empty' : 'contacts.mobile.import_empty')}
+			textWrap
+			verticalAlignment="top"
+		/>
 	{:else}
 		<gridLayout rows="auto, *">
 			<stackLayout row="0" class="status">

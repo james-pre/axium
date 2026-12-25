@@ -2,4 +2,5 @@
 <resources>
 	<string name="app_name">Contacts</string>
 	<string name="title_activity_kimera">Contacts</string>
+	<string name="shortcut_new">New contact</string>
 </resources>

@@ -89,6 +89,8 @@
 			"import_hint": "Copy contacts from other accounts on this phone to Axium",
 			"import_count": "Import ({count})",
 			"import_empty": "There are no other contacts on this phone",
+			"import_file": "Import contacts",
+			"import_file_empty": "There are no contacts in this file",
 			"imported": "Imported {count} contacts",
 			"already_known": "Already in Axium"
 		}

@@ -46,6 +46,7 @@
 			android:exported="true">
 
 			<meta-data android:name="SET_THEME_ON_LAUNCH" android:resource="@style/AppTheme" />
+			<meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
@@ -57,6 +58,15 @@
 				<category android:name="android.intent.category.DEFAULT" />
 				<data android:mimeType="vnd.android.cursor.dir/contact" />
 				<data android:mimeType="vnd.android.cursor.dir/raw_contact" />
+			</intent-filter>
+
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<action android:name="android.intent.action.SEND" />
+				<action android:name="android.intent.action.SEND_MULTIPLE" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/vcard" />
+				<data android:mimeType="text/x-vcard" />
 			</intent-filter>
 
 			<!-- Contacts apps can only see this app's sync adapter because it opens a kind of contact detail -->

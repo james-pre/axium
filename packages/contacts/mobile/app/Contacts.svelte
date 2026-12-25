@@ -118,8 +118,8 @@
 			/>
 		{:else if screen.kind == 'settings'}
 			<Settings {sync} onclose={close} onimport={() => screens.push({ kind: 'import' })} />
-		{:else}
-			<Import {sync} userId={account.userId} onclose={close} />
+		{:else if store.ready}
+			<Import {sync} userId={account.userId} files={screen.files} onclose={close} />
 		{/if}
 	{/each}
 </gridLayout>

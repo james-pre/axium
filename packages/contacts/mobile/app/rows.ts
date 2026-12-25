@@ -35,16 +35,16 @@ export interface Row {
 
 const customType = '0';
 
-const phoneTypes = { home: '1', mobile: '2', work: '3', 'work fax': '4', 'home fax': '5', pager: '6', other: '7', main: '12' };
-const emailTypes = { home: '1', work: '2', other: '3', mobile: '4' };
-const addressTypes = { home: '1', work: '2', other: '3' };
-const eventTypes = { anniversary: '1', other: '2' };
-const birthdayType = '3';
+export const phoneTypes = { home: '1', mobile: '2', work: '3', 'work fax': '4', 'home fax': '5', pager: '6', other: '7', main: '12' };
+export const emailTypes = { home: '1', work: '2', other: '3', mobile: '4' };
+export const addressTypes = { home: '1', work: '2', other: '3' };
+export const eventTypes = { anniversary: '1', other: '2' };
+export const birthdayType = '3';
 
 type Types = Record<string, string> & { other: string };
 
 /** The type and label columns for a label, which is only written out when Android has no type for it */
-function typeColumns(types: Types, label: string | null | undefined): [string, string | null] {
+export function typeColumns(types: Types, label: string | null | undefined): [string, string | null] {
 	if (!label) return [types.other, null];
 	const type = types[label.trim().toLowerCase()];
 	return type ? [type, null] : [customType, label];
@@ -66,10 +66,10 @@ function dateText({ year, month, day }: SigDateLike): string {
 }
 
 function parseDate(written: string | null | undefined): Omit<SigDate, 'label'> | null {
-	const match = /^(\d{4}|-)-?(\d{2})-?(\d{2})/.exec(written ?? '');
+	const match = /^(\d{4}|--?)-?(\d{2})-?(\d{2})/.exec(written ?? '');
 	if (!match) return null;
 	const [, year, month, day] = match;
-	return { year: year == '-' ? null : Number(year), month: Number(month), day: Number(day) };
+	return { year: year.startsWith('-') ? null : Number(year), month: Number(month), day: Number(day) };
 }
 
 /** Describes a contact the way Android stores it. Linked users and custom fields have no equivalent. */
