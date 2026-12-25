@@ -2,4 +2,9 @@
 <resources>
 	<string name="app_name">Calendar</string>
 	<string name="title_activity_kimera">Calendar</string>
+	<string name="widget_name">Schedule</string>
+	<string name="widget_description">See what is coming up</string>
+	<string name="month_widget_name">Month</string>
+	<string name="month_widget_description">See the events of the month</string>
+	<string name="shortcut_new">New event</string>
 </resources>

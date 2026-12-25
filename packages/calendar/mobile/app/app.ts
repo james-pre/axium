@@ -9,6 +9,7 @@ import './pager';
 import './reminders.svelte';
 import './screens.svelte';
 import { calendarSync } from './sync';
+import './widget';
 
 sendInBackground(calendarSync);
 initApp('calendar', Calendar, { locales: { en } });

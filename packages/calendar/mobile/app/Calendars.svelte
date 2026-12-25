@@ -15,12 +15,13 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import check from '@axium/mobile/icons/check';
+	import fileImport from '@axium/mobile/icons/file-import';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import plus from '@axium/mobile/icons/plus';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, AccessibilityState } from '@nativescript/core';
-	import { calendarMenu } from './actions';
+	import { calendarMenu, chooseImport } from './actions';
 	import { deviceSync } from './deviceSync.svelte';
 	import { setShowsReminders, showsReminders } from './reminders.svelte';
 	import { screens } from './screens.svelte';
@@ -94,6 +95,7 @@
 
 <Overlay title={text('calendar.mobile.calendars')} {onclose} {...rest}>
 	{#snippet actions()}
+		<IconButton icon={fileImport} label={text('calendar.import.title')} ontap={() => attempt(() => chooseImport(sync))} />
 		<IconButton icon={plus} label={text('calendar.mobile.new_calendar')} ontap={() => screens.push({ kind: 'calendar', id: null })} />
 	{/snippet}
 

@@ -1,8 +1,10 @@
 import type { EventInitProp } from '@axium/calendar/client';
 import { accountType } from '@axium/mobile/account';
-import { onIntent } from '@axium/mobile/intents';
+import type { PickedFile } from '@axium/mobile/files';
+import { finishIntent, newAction, onIntent } from '@axium/mobile/intents';
 import { hasPermissions } from '@axium/mobile/permissions';
 import { query } from '@axium/mobile/provider';
+import { takeOpenedFile, takeShared } from '@axium/mobile/sharing';
 import { eventScheme } from './device';
 
 const { CalendarContract } = android.provider;
@@ -20,8 +22,12 @@ export type Screen =
 /** What covers the calendar, topmost last */
 export const screens = $state<Screen[]>([]);
 
-/** What a link or another app asked to show: a day, or an event that may not be on this phone yet */
-export const requested = $state<{ date: Temporal.PlainDate | null; eventId: string | null }>({ date: null, eventId: null });
+/** What a link or another app asked to show: a day, an event that may not be on this phone yet, or calendar files */
+export const requested = $state<{ date: Temporal.PlainDate | null; eventId: string | null; files: PickedFile[] }>({
+	date: null,
+	eventId: null,
+	files: [],
+});
 
 function show(screen: Screen): void {
 	screens.splice(0, screens.length, screen);
@@ -73,12 +79,30 @@ function linkedEvent(event: android.net.Uri): string | null {
 }
 
 onIntent(intent => {
+	const opened = takeOpenedFile(intent);
+	const files = opened ? [opened] : takeShared(intent)?.files;
+	if (files) {
+		screens.splice(0);
+		requested.files = files;
+		return;
+	}
+
 	const { ACTION_EDIT, ACTION_INSERT, ACTION_MAIN, ACTION_VIEW } = android.content.Intent;
 	const action = intent.getAction();
 	const data = intent.getData();
 	const custom = intent.getStringExtra(CalendarContract.EXTRA_CUSTOM_APP_URI);
 	const start = timeExtra(intent, CalendarContract.EXTRA_EVENT_BEGIN_TIME) ?? undefined;
 	const linked = data?.getPath() == '/calendar' ? data.getQueryParameter('event') : null;
+
+	const day = data?.getPath() == '/calendar' ? data.getQueryParameter('date') : null;
+
+	if (day || action == newAction) {
+		screens.splice(0);
+		if (day) requested.date = Temporal.PlainDate.from(day);
+		if (action == newAction) screens.push({ kind: 'editor', id: null });
+		finishIntent(intent);
+		return;
+	}
 
 	if (linked) {
 		const at = data!.getQueryParameter('at');

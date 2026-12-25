@@ -5,13 +5,12 @@
 
 <script lang="ts">
 	import type { Occurrence } from '@axium/calendar/client/occurrences';
-	import { formatEventTimes } from '@axium/calendar/common';
 	import { backgroundColor, textColor } from '@axium/mobile/color';
 	import { clearFloatingButton } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
 	import type { EventData, ListView } from '@nativescript/core';
-	import { isAllDay, isOn } from './layout';
+	import { isAllDay, isOn, timesOn } from './layout';
 	import { answerStyle, eventColor, occurrencesBetween } from './store.svelte';
 
 	const {
@@ -73,19 +72,6 @@
 		}
 		return entries;
 	});
-
-	/** When an event happens on a day, which may only have its start or end */
-	function timesOn(occurrence: Occurrence, day: Temporal.PlainDate): string {
-		if (isAllDay(occurrence)) return '';
-		const { start, end } = occurrence.event;
-		if (start.toPlainDate().equals(end.toPlainDate())) return formatEventTimes(occurrence.event);
-		if (start.toPlainDate().equals(day)) return timeText(start);
-		return text('calendar.mobile.until', { time: timeText(end) });
-	}
-
-	function timeText(time: Temporal.ZonedDateTime): string {
-		return time.toPlainTime().toLocaleString(undefined, { timeStyle: 'short' });
-	}
 
 	let list: ListView | undefined;
 

@@ -20,11 +20,12 @@
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import * as userPreferences from '@axium/client/preferences';
-	import { errorMessage, pickDate, toast } from '@axium/mobile/ui';
+	import { attempt, errorMessage, pickDate, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, Application, ApplicationSettings, type ScrollView } from '@nativescript/core';
 	import { flushSync, onDestroy, untrack } from 'svelte';
 	import pkg from '../../package.json' with { type: 'json' };
+	import { importFiles } from './actions';
 	import CalendarEditor from './CalendarEditor.svelte';
 	import Calendars from './Calendars.svelte';
 	import { deviceSync } from './deviceSync.svelte';
@@ -203,6 +204,15 @@
 		untrack(() => {
 			requested.eventId = null;
 			void loadLinked(id);
+		});
+	});
+
+	$effect(() => {
+		const { files } = requested;
+		if (!files.length || !store.ready) return;
+		untrack(() => {
+			requested.files = [];
+			void attempt(() => importFiles(sync, files));
 		});
 	});
 

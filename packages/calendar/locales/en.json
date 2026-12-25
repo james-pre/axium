@@ -25,6 +25,7 @@
 			"until": "Until {time}",
 			"default": "Default",
 			"no_events": "Nothing planned",
+			"nothing_soon": "Nothing planned for the next {count} days",
 			"views": {
 				"schedule": "Schedule",
 				"day": "Day",

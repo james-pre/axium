@@ -1,4 +1,6 @@
 import type { Occurrence } from '@axium/calendar/client/occurrences';
+import { formatEventTimes } from '@axium/calendar/common';
+import { text } from '@james-pre/locales';
 
 /** Where an event is drawn on a day */
 export interface PlacedEvent {
@@ -69,4 +71,17 @@ export function placeEvents(occurrences: Occurrence[], day: Temporal.PlainDate):
 	closeGroup();
 
 	return placed;
+}
+
+/** When an event happens on a day, which may only have its start or end */
+export function timesOn(occurrence: Occurrence, day: Temporal.PlainDate): string {
+	if (isAllDay(occurrence)) return '';
+	const { start, end } = occurrence.event;
+	if (start.toPlainDate().equals(end.toPlainDate())) return formatEventTimes(occurrence.event);
+	if (start.toPlainDate().equals(day)) return timeText(start);
+	return text('calendar.mobile.until', { time: timeText(end) });
+}
+
+function timeText(time: Temporal.ZonedDateTime): string {
+	return time.toPlainTime().toLocaleString(undefined, { timeStyle: 'short' });
 }

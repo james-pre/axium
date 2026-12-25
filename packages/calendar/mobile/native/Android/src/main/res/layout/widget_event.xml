@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+	android:id="@+id/widget_event"
+	style="@style/WidgetText"
+	android:layout_width="match_parent"
+	android:layout_height="16dp"
+	android:layout_marginStart="1dp"
+	android:layout_marginEnd="1dp"
+	android:layout_marginBottom="1dp"
+	android:background="@drawable/widget_chip"
+	android:ellipsize="none"
+	android:gravity="center_vertical"
+	android:paddingStart="3dp"
+	android:paddingEnd="2dp"
+	android:singleLine="true"
+	android:textSize="10sp" />

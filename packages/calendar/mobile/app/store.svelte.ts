@@ -4,9 +4,10 @@ import { CalendarPreferences, getCalPermissionsInfo, type Calendar, type ZonedEv
 import type { SyncStore } from '@axium/client/sync';
 import { colorHashHex, encodeColor } from '@axium/core/color';
 import type { AccountInfo } from '@axium/mobile/account';
+import { updateSoon } from '@axium/mobile/widgets';
 import { ApplicationSettings } from '@nativescript/core';
 import { SvelteSet } from 'svelte/reactivity';
-import { calendarSync, savedUser, type CurrentUser } from './sync';
+import { calendarSync, savedEmailAddress, savedUser, type CurrentUser } from './sync';
 
 /** The user's preferences, which are the defaults until they are known */
 export const preferences = $state<{ calendar: CalendarPreferences; isLoaded: boolean }>({
@@ -14,7 +15,14 @@ export const preferences = $state<{ calendar: CalendarPreferences; isLoaded: boo
 	isLoaded: false,
 });
 
-export const store = $state<{ calendars: Calendar[]; ready: boolean; timeZone: string; version: number }>({
+export const store = $state<{
+	calendars: Calendar[];
+	ready: boolean;
+	timeZone: string;
+	version: number;
+	/** Where invitations are sent from, or `null` if the server can't send them. Not set until it is known. */
+	emailAddress?: string | null;
+}>({
 	calendars: [],
 	version: 0,
 	ready: false,
@@ -37,12 +45,14 @@ export function setHidden(id: string, hidden: boolean): void {
 	if (hidden) hiddenCalendars.add(id);
 	else hiddenCalendars.delete(id);
 	ApplicationSettings.setString(hiddenKey, JSON.stringify([...hiddenCalendars]));
+	updateSoon();
 }
 
 let sync: SyncStore | undefined;
 
 function render(account: AccountInfo): void {
 	user = savedUser(account);
+	store.emailAddress = savedEmailAddress(account);
 	const stored = sync?.get('events') ?? [];
 	const calendars = (sync?.get('calendars') ?? []).toSorted(
 		(first, second) =>
@@ -76,8 +86,10 @@ export function findEvent(id: string): ZonedEvent | undefined {
 
 /** Events in shown calendars from `start` up to but not including `end`, by when they start */
 export function occurrencesBetween(start: Temporal.PlainDate, end: Temporal.PlainDate): Occurrence[] {
-	const rangeStart = start.toZonedDateTime(store.timeZone);
-	const rangeEnd = end.toZonedDateTime(store.timeZone);
+	return shownOccurrences(events, start.toZonedDateTime(store.timeZone), end.toZonedDateTime(store.timeZone));
+}
+
+export function shownOccurrences(events: ZonedEvent[], rangeStart: Temporal.ZonedDateTime, rangeEnd: Temporal.ZonedDateTime): Occurrence[] {
 	return events
 		.filter(event => !hiddenCalendars.has(event.calendar!.id))
 		.filter(({ start }) => start.epochMilliseconds < rangeEnd.epochMilliseconds)

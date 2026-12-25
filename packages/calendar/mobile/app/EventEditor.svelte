@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { toEventInit, type EventInitProp } from '@axium/calendar/client';
+	import { needsEmail } from '@axium/calendar/client/invitations';
 	import { presetKinds, presetText, recurrenceKind, recurrencePresets, recurrenceText } from '@axium/calendar/client/recurrence';
 	import { editableEvent, saveEvent, updateEvent } from '@axium/calendar/client/sync';
 	import { defaultReminders } from '@axium/calendar/reminders';
@@ -89,6 +90,7 @@
 		color = $state(init.color ?? null),
 		attendees = $state<AttendeeInit[]>(init.attendees.map(attendee => ({ ...attendee }))),
 		reminders = $state.raw(init.reminders ?? null),
+		sendEmails = $state(true),
 		customizing = $state(false),
 		saving = $state(false),
 		error = $state<string | null>(null);
@@ -201,6 +203,7 @@
 				color,
 				attendees: $state.snapshot(attendees),
 				reminders,
+				sendEmails,
 			};
 			const result = EventInit.safeParse(toEventInit(changed));
 			if (!result.success) throw result.error.issues.map(issue => issue.message).join('\n');
@@ -367,6 +370,21 @@
 							{/if}
 						</gridLayout>
 					{/each}
+					{#if needsEmail(attendees)}
+						{#if store.emailAddress}
+							<gridLayout rows="auto" columns="*, auto" class="attendee" ontap={() => (sendEmails = !sendEmails)}>
+								<label
+									col="0"
+									text={text('calendar.email.send', { address: store.emailAddress })}
+									textWrap
+									verticalAlignment="middle"
+								/>
+								<switch col="1" checked={sendEmails} oncheckedChange={event => (sendEmails = event.value)} />
+							</gridLayout>
+						{:else if store.emailAddress === null}
+							<label class="subtle" text={text('calendar.email.unavailable')} textWrap />
+						{/if}
+					{/if}
 				{/snippet}
 				{@render section(userGroup, people)}
 

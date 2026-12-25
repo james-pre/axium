@@ -51,6 +51,7 @@
 			android:exported="true">
 
 			<meta-data android:name="SET_THEME_ON_LAUNCH" android:resource="@style/AppTheme" />
+			<meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
 
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
@@ -82,6 +83,23 @@
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.APP_CALENDAR" />
+			</intent-filter>
+
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
+				<data android:scheme="content" />
+				<data android:mimeType="text/calendar" />
+				<data android:mimeType="application/ics" />
+			</intent-filter>
+
+			<intent-filter>
+				<action android:name="android.intent.action.SEND" />
+				<action android:name="android.intent.action.SEND_MULTIPLE" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/calendar" />
+				<data android:mimeType="application/ics" />
 			</intent-filter>
 
 			<!-- Calendar apps link events to this app with this -->
@@ -123,5 +141,42 @@
 			android:name="app.axium.UploadJobService"
 			android:exported="false"
 			android:permission="android.permission.BIND_JOB_SERVICE" />
+
+		<receiver
+			android:name="app.axium.WidgetProvider"
+			android:exported="true"
+			android:label="@string/widget_name"
+			android:permission="app.axium.permission.NOTIFY">
+			<intent-filter>
+				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+				<action android:name="android.accounts.LOGIN_ACCOUNTS_CHANGED" />
+				<action android:name="android.intent.action.TIMEZONE_CHANGED" />
+				<action android:name="android.intent.action.TIME_SET" />
+				<action android:name="android.intent.action.LOCALE_CHANGED" />
+				<action android:name="app.axium.ACCOUNT_CHANGED" />
+			</intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/widget" />
+		</receiver>
+
+		<receiver
+			android:name="app.axium.MonthWidgetProvider"
+			android:exported="true"
+			android:label="@string/month_widget_name"
+			android:permission="app.axium.permission.NOTIFY">
+			<intent-filter>
+				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+				<action android:name="android.accounts.LOGIN_ACCOUNTS_CHANGED" />
+				<action android:name="android.intent.action.TIMEZONE_CHANGED" />
+				<action android:name="android.intent.action.TIME_SET" />
+				<action android:name="android.intent.action.LOCALE_CHANGED" />
+				<action android:name="app.axium.ACCOUNT_CHANGED" />
+			</intent-filter>
+			<meta-data android:name="android.appwidget.provider" android:resource="@xml/month_widget" />
+		</receiver>
+
+		<service
+			android:name="app.axium.WidgetRowsService"
+			android:exported="false"
+			android:permission="android.permission.BIND_REMOTEVIEWS" />
 	</application>
 </manifest>

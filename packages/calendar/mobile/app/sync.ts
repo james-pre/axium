@@ -1,3 +1,4 @@
+import { getEmailAddress } from '@axium/calendar/client/invitations';
 import { pullCalendars as pull, syncedTypes } from '@axium/calendar/client/sync';
 import type { SyncStore } from '@axium/client/sync';
 import { currentSession } from '@axium/client/user';
@@ -22,10 +23,28 @@ export function savedUser(account: Pick<AccountInfo, 'userId'>): CurrentUser {
 	return saved?.id == account.userId ? saved : { id: account.userId, roles: [], tags: [], email: null };
 }
 
+const emailKey = 'calendar.email';
+
+/** Where the account's invitations are sent from as of the last sync, so it is known offline */
+export function savedEmailAddress({ userId }: Pick<AccountInfo, 'userId'>): string | null | undefined {
+	const saved = JSON.parse(ApplicationSettings.getString(emailKey, 'null')) as { userId: string; address: string | null } | null;
+	return saved?.userId == userId ? saved.address : undefined;
+}
+
+async function pullEmailAddress(userId: string): Promise<void> {
+	try {
+		const address = await getEmailAddress(userId);
+		ApplicationSettings.setString(emailKey, JSON.stringify({ userId, address }));
+	} catch (error) {
+		console.warn('Could not check for invitations by email:', error);
+	}
+}
+
 /** Brings the calendars and events up to date, along with what the user can do with them. */
 export async function pullCalendars(account: AccountInfo): Promise<SyncStore> {
 	const sync = calendarSync(account);
 	await pull(sync, account.userId);
+	await pullEmailAddress(account.userId);
 
 	const user = (await currentSession())?.user;
 	if (user) {

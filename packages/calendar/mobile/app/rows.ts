@@ -1,3 +1,4 @@
+import { fromStandardRule, toStandardRule } from '@axium/calendar/ics/rule';
 import type { EventInitProp } from '@axium/calendar/client';
 import { editableEvent } from '@axium/calendar/client/sync';
 import { movedExcludes } from '@axium/calendar/client/recurrence';
@@ -65,26 +66,6 @@ export function calendarColorNumber({ color, name }: { color?: string | null; na
 
 /* Recurrence */
 
-const untilPattern = /UNTIL=(\d{8})(?:T(\d{6})Z?)?/;
-
-/** Converts the end of a recurrence rule from the time zone's own time, which Axium uses, to UTC. */
-function toDeviceRule(recurrence: string, timeZone: string, isAllDay: boolean): string {
-	return recurrence.replace(untilPattern, (_, date: string, time?: string) => {
-		if (isAllDay) return 'UNTIL=' + date;
-		const local = Temporal.PlainDateTime.from(`${date}T${time ?? '235959'}`);
-		return 'UNTIL=' + toDateTime(local.toZonedDateTime(timeZone).toInstant());
-	});
-}
-
-function fromDeviceRule(recurrence: string, timeZone: string, isAllDay: boolean): string {
-	return recurrence.replace(untilPattern, (_, date: string, time?: string) => {
-		if (isAllDay || !time) return `UNTIL=${date}T235959Z`;
-		const local = Temporal.Instant.from(`${date}T${time}Z`).toZonedDateTimeISO(timeZone);
-		const [localDate, localTime] = local.toPlainDateTime().toString({ smallestUnit: 'second' }).replaceAll(/[-:]/g, '').split('T');
-		return `UNTIL=${localDate}T${localTime}Z`;
-	});
-}
-
 /** Reads Android's list of times a recurring event doesn't happen. */
 export function parseExcludes(written: string | null, isAllDay: boolean, timeZone: string): string[] {
 	return (written ?? '')
@@ -129,7 +110,7 @@ export function deviceEvent(event: ZonedEvent, userId: string, preferences: Cale
 	const others = event.attendees.filter(attendee => attendee.userId != userId);
 	const organizer = others.find(attendee => attendee.isOrganizer);
 	const person = ({ email, name, status }: Attendee): DevicePerson => ({ email, name: name || null, status });
-	const { timeZoneId } = event.start;
+	const timeZoneId = event.timeZone ?? event.start.timeZoneId;
 	const start = isAllDay ? utcDay(event.start) : event.start.epochMilliseconds;
 	const end = isAllDay ? utcDay(event.end) : event.end.epochMilliseconds;
 
@@ -142,7 +123,7 @@ export function deviceEvent(event: ZonedEvent, userId: string, preferences: Cale
 		length: Math.max(end - start, isAllDay ? day : 0),
 		isAllDay,
 		timeZone: isAllDay ? 'UTC' : timeZoneId,
-		recurrence: event.recurrence ? toDeviceRule(event.recurrence, timeZoneId, isAllDay) : null,
+		recurrence: event.recurrence ? toStandardRule(event.recurrence, timeZoneId, isAllDay) : null,
 		excludes: event.recurrence ? (event.recurrenceExcludes ?? []) : [],
 		color: event.color ? colorNumber(event.color) : null,
 		attendees: others
@@ -202,7 +183,7 @@ export function initFromDevice(event: DeviceEvent, timeZone: string): EventInitP
 		location: event.location,
 		...timesOf(event, timeZone),
 		color: color && encodeColor(color, builtinColors.includes('#' + color)),
-		recurrence: event.recurrence ? fromDeviceRule(event.recurrence, timeZone, event.isAllDay) : null,
+		recurrence: event.recurrence ? fromStandardRule(event.recurrence, timeZone, event.isAllDay) : null,
 		recurrenceExcludes: event.excludes,
 		attendees: attendeesOf(event),
 		reminders: event.reminders.map(wholeDuration),
