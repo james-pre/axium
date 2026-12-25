@@ -428,6 +428,7 @@
 	.ZodInput-array {
 		display: flex;
 		gap: 0.5em;
+		flex-wrap: wrap;
 		align-items: center;
 
 		&.large {
