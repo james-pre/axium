@@ -5,7 +5,7 @@
 
 <script lang="ts">
 	import type { InlineImage } from '@axium/email/common';
-	import { currentTheme } from '@axium/mobile/account';
+	import { theme } from '@axium/mobile/account';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import WebPage from '@axium/mobile/components/WebPage';
 	import type { IconData } from '@axium/mobile/icons';
@@ -77,7 +77,7 @@
 	}
 
 	function open(): void {
-		post({ type: 'open', content: $state.snapshot(content) as RichTextDocument, theme: currentTheme(), placeholder });
+		post({ type: 'open', content: $state.snapshot(content) as RichTextDocument, theme, placeholder });
 		ready = true;
 		if (focused) focus();
 	}

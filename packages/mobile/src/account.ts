@@ -88,12 +88,7 @@ export function accountInfo(account: android.accounts.Account): AccountInfo {
 	};
 }
 
-let theme = 'default';
-
-/** The name of the theme that is shown, which has the variables of `@axium/client/themes` unless it is the default */
-export function currentTheme(): string {
-	return theme;
-}
+export let theme = 'default';
 
 export function isLightTheme(): boolean {
 	const variables: Record<string, string> = themes[theme as keyof typeof themes] ?? {};
