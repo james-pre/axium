@@ -1,6 +1,6 @@
-import { prefix } from '@axium/client/requests';
+import { NetworkError, prefix } from '@axium/client/requests';
 import type { AccountInfo } from '@axium/mobile/account';
-import { downloadFile, openFile, pickFiles, saveToDownloads } from '@axium/mobile/files';
+import { downloadFile, openFile, pickFiles, saveToDownloads, type PickedFile } from '@axium/mobile/files';
 import { showForm } from '@axium/mobile/forms';
 import { iconForMime } from '@axium/mobile/icons';
 import download from '@axium/mobile/icons/download';
@@ -12,12 +12,15 @@ import rotateLeft from '@axium/mobile/icons/rotate-left';
 import trash from '@axium/mobile/icons/trash';
 import trashCanXmark from '@axium/mobile/icons/trash-can-xmark';
 import uploadIcon from '@axium/mobile/icons/upload';
-import { confirmAction, copyText, promptText, showMenu, toast, type MenuEntry } from '@axium/mobile/ui';
+import type { SharedContent } from '@axium/mobile/sharing';
+import { confirmAction, copyText, promptText, showMenu, showMessage, toast, type MenuEntry } from '@axium/mobile/ui';
 import { createDirectory, createItem } from '@axium/storage/client';
 import { shortPath, type StorageItemMetadata } from '@axium/storage/common';
 import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
+import type { ComponentProps } from 'svelte';
 import { encodeUTF8 } from 'utilium';
+import { iteratorToStream } from 'utilium/iterators-streams';
 import * as z from 'zod';
 import FolderPicker from './FolderPicker.svelte';
 import { deleteItemForever, saveItem, store, updateItem, write } from './store.svelte';
@@ -66,8 +69,41 @@ async function confirmReplacements(names: string[], parentId: string | null): Pr
 	return (await confirmAction(message, text('storage.generic.replace'))) ? conflicts : null;
 }
 
-async function uploadFiles(parentId: string | null): Promise<void> {
-	const files = await pickFiles();
+type UploadedFile = Omit<PickedFile, 'save'>;
+
+/** Text as a file, for uploading it */
+function textFile(name: string, content: string): UploadedFile {
+	const data = encodeUTF8(content);
+	return { name, size: data.byteLength, type: 'text/plain', stream: () => iteratorToStream([data].values()) };
+}
+
+/** Lets the user pick a folder, resolving with its ID, `null` for the root, or nothing if they cancel. */
+function pickFolder(props: ComponentProps<typeof FolderPicker>): Promise<string | null | undefined> {
+	return showModal<string | null | undefined, object>({ page: FolderPicker, props, fullscreen: false });
+}
+
+/** Uploads what another app shared to a folder the user picks. */
+export async function uploadShared({ subject, text: content, files }: SharedContent, { userId }: AccountInfo): Promise<void> {
+	const uploaded = files.length ? files : [textFile((subject || text('storage.mobile.shared_text')) + '.txt', content)];
+	const parentId = await pickFolder({
+		title:
+			uploaded.length == 1
+				? text('storage.mobile.upload_to', { name: uploaded[0].name })
+				: text('storage.mobile.upload_many_to', { count: uploaded.length }),
+		submitText: text('storage.mobile.upload_here'),
+		userId,
+	});
+	if (parentId === undefined) return;
+
+	try {
+		await uploadFiles(uploaded, parentId);
+	} catch (error) {
+		if (!(error instanceof NetworkError)) throw error;
+		await showMessage(text('storage.mobile.upload_offline'));
+	}
+}
+
+async function uploadFiles(files: UploadedFile[], parentId: string | null): Promise<void> {
 	if (!files.length) return;
 
 	const replacements = await confirmReplacements(
@@ -118,33 +154,23 @@ async function newFolder(parentId: string | null): Promise<void> {
 }
 
 async function newTextFile(parentId: string | null): Promise<void> {
-	const file = await showForm({
+	const init = await showForm({
 		title: text('storage.Add.plain_text'),
 		schema: TextFile,
 		submitText: text('storage.Add.create'),
 		localeInfo: { prefix: 'storage.mobile.text_file' },
 	});
-	if (!file) return;
+	if (!init) return;
 
-	const content = encodeUTF8(file.content);
-	const stream = new ReadableStream<Uint8Array<ArrayBuffer>>({
-		start(controller) {
-			controller.enqueue(content);
-			controller.close();
-		},
-	});
-	saveItem(
-		await write(() =>
-			createItem(stream, { parentId: parentId ?? undefined, name: file.name, size: content.byteLength, type: 'text/plain' })
-		)
-	);
+	const { stream, ...file } = textFile(init.name, init.content);
+	saveItem(await write(() => createItem(stream(), { ...file, parentId: parentId ?? undefined })));
 }
 
 /** The ways to add items to a folder, or to the root when `parentId` is `null` */
 export function addMenu(parentId: string | null): Promise<void> {
 	return showMenu(
 		{ header: text('storage.Add.text') },
-		{ icon: uploadIcon, text: text('storage.Add.upload'), action: () => uploadFiles(parentId) },
+		{ icon: uploadIcon, text: text('storage.Add.upload'), action: async () => uploadFiles(await pickFiles(), parentId) },
 		{ icon: iconForMime('inode/directory'), text: text('storage.Add.new_folder'), action: () => newFolder(parentId) },
 		{ icon: iconForMime('text/plain'), text: text('storage.Add.plain_text'), action: () => newTextFile(parentId) }
 	);
@@ -158,7 +184,12 @@ async function rename(item: StorageItemMetadata): Promise<void> {
 }
 
 async function move(item: StorageItemMetadata): Promise<void> {
-	const parentId = await showModal<string | null | undefined, object>({ page: FolderPicker, props: { item }, fullscreen: false });
+	const parentId = await pickFolder({
+		title: text('storage.generic.move'),
+		submitText: text('storage.mobile.move_here'),
+		userId: item.userId,
+		item,
+	});
 	if (parentId === undefined || parentId == item.parentId) return;
 	await updateItem(item, { parentId });
 	toast(text('storage.generic.move_success'));

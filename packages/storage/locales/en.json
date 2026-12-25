@@ -212,7 +212,12 @@
 			"largest_files": "Largest files",
 			"restored": "File restored",
 			"move_here": "Move here",
-			"no_folders": "No folders here"
+			"no_folders": "No folders here",
+			"shared_text": "Shared text",
+			"upload_to": "Upload {name}",
+			"upload_many_to": "Upload {count} files",
+			"upload_here": "Upload here",
+			"upload_offline": "Files can't be uploaded without a connection to the server. Share them again once there is one."
 		}
 	},
 	"preset": {

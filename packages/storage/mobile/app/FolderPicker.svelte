@@ -8,9 +8,21 @@
 	import { closeModal } from '@nativescript-community/svelte-native';
 	import { parentsOf, store } from './store.svelte';
 
-	const { item }: { item: StorageItemMetadata } = $props();
+	const {
+		title,
+		submitText,
+		userId,
+		item,
+	}: {
+		title: string;
+		submitText: string;
+		/** Whose folders to show */
+		userId: string;
+		/** An item to move, which can't be moved into itself */
+		item?: StorageItemMetadata;
+	} = $props();
 
-	let folder = $state<StorageItemMetadata | null>(store.items.find(other => other.id == item.parentId) ?? null);
+	let folder = $state<StorageItemMetadata | null>(store.items.find(other => other.id == item?.parentId) ?? null);
 
 	const folders = $derived(
 		store.items
@@ -18,8 +30,8 @@
 				other =>
 					other.type == 'inode/directory' &&
 					!other.trashedAt &&
-					other.id != item.id &&
-					other.userId == item.userId &&
+					other.id != item?.id &&
+					other.userId == userId &&
 					other.parentId == (folder?.id ?? null)
 			)
 			.toSorted((first, second) => first.name.localeCompare(second.name))
@@ -29,7 +41,7 @@
 
 <Sheet>
 	<stackLayout class="FolderPicker">
-		<label class="title" text={text('storage.generic.move')} />
+		<label class="title" text={title} />
 
 		<scrollView orientation="horizontal" scrollBarIndicatorVisible={false}>
 			<stackLayout orientation="horizontal" class="path">
@@ -57,7 +69,7 @@
 
 		<gridLayout rows="auto" columns="*, auto, auto" class="actions">
 			<button col="1" class="secondary" text={text('generic.cancel')} ontap={() => closeModal(undefined)} />
-			<button col="2" text={text('storage.mobile.move_here')} ontap={() => closeModal(folder?.id ?? null)} />
+			<button col="2" text={submitText} ontap={() => closeModal(folder?.id ?? null)} />
 		</gridLayout>
 	</stackLayout>
 </Sheet>

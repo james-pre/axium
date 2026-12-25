@@ -21,12 +21,13 @@
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import { text } from '@james-pre/locales';
 	import type { ScrollView } from '@nativescript/core';
-	import { onDestroy } from 'svelte';
-	import { addMenu, itemMenu } from './actions';
+	import { onDestroy, tick } from 'svelte';
+	import { addMenu, itemMenu, uploadShared } from './actions';
 	import ItemList from './ItemList.svelte';
 	import Preview from './Preview.svelte';
 	import { emptyTrash, load, loadUsage, openStorage, parentsOf, store } from './store.svelte';
 	import LargestFiles from './LargestFiles.svelte';
+	import { requested } from './requests.svelte';
 	import Settings from './Settings.svelte';
 	import Synced from './Synced.svelte';
 	import { storageSync } from './sync';
@@ -95,6 +96,17 @@
 	$effect(() => {
 		void trail.length;
 		setTimeout(() => pathView?.scrollToHorizontalOffset(pathView.scrollableWidth, false));
+	});
+
+	/** Uploads what another app shared, once there are folders to choose from. */
+	$effect(() => {
+		const { shared } = requested;
+		if (!shared || !store.ready) return;
+		requested.shared = null;
+		void attempt(async () => {
+			await tick();
+			await uploadShared(shared, account);
+		});
 	});
 
 	function open(item: StorageItemMetadata): void {
