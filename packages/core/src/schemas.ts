@@ -126,6 +126,10 @@ export interface SchemaMetadata {
 	secret?: boolean;
 	/** Translation key of the text shown while the field is empty */
 	placeholder?: string;
+	/** Translation key of the text explaining the field, which is shown below its label */
+	help?: string;
+	/** If set this string is hidden while it is entered. Unlike `secret`, it is a normal part of the value */
+	password?: boolean;
 }
 
 export const SecretStore = z.literal(['systemd', 'file']);
