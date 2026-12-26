@@ -43,6 +43,15 @@ cli.command('dns')
 		console.log(`_dmarc.${domain}.\tIN\tTXT\t"v=DMARC1; p=quarantine; rua=mailto:postmaster@${domain}"`);
 	});
 
+/** The SMTP status or network error in a message, leaving out the rest since it can include addresses */
+function errorCode(message: string): string {
+	const [, status, network] =
+		/(?:^|: )([45]\d\d(?:[ -][45](?:\.\d{1,3}){2})?)(?:[ -]|$)|\b(?:connect|read|write|getaddrinfo|query\w+) (E[A-Z_]+)\b/.exec(
+			message
+		) ?? [];
+	return status ?? network ?? 'other error';
+}
+
 cli.command('queue')
 	.description('Show outbound messages that are waiting to be delivered or failed')
 	.option('--retry', 'Retry failed messages now', false)
@@ -55,31 +64,19 @@ cli.command('queue')
 			return;
 		}
 
-		const deliveries = await jobs.list<{ emailId: string; recipient: string }>('email.deliver');
-		const submissions = await jobs.list<{ emailId: string; recipient?: string }>('email.submit');
-		const queued = [...deliveries, ...submissions];
+		const queued = [...(await jobs.list('email.deliver')), ...(await jobs.list('email.submit'))];
 
 		if (!queued.length) {
 			console.log(styleText(['italic', 'dim'], 'The queue is empty.'));
 			return;
 		}
 
-		const ids = queued.map(job => job.input.emailId);
-		const subjects = new Map(
-			(await database.selectFrom('emails').select(['id', 'subject']).where('id', 'in', ids).execute()).map(email => [
-				email.id,
-				email.subject,
-			])
-		);
-
 		for (const job of queued) {
 			const color = job.state == 'failed' ? 'red' : job.state == 'running' ? 'green' : 'yellow';
 			console.log(
 				styleText(color, job.state.padEnd(7)),
-				job.input.recipient ?? 'all recipients',
 				styleText('dim', `(${job.attempts} attempts, next ${job.runAt.toISOString()})`),
-				styleText('yellow', JSON.stringify(subjects.get(job.input.emailId) ?? null)),
-				job.lastError ? styleText('red', job.lastError) : ''
+				job.lastError ? styleText('red', errorCode(job.lastError)) : ''
 			);
 		}
 	});
