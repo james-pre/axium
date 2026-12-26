@@ -113,12 +113,7 @@
 	}
 
 	fieldset.ZodForm {
-		grid-column: 1 / -1;
-		grid-template-columns: subgrid;
-		margin: 0.75em 0 0;
-		padding: 0;
-		border: none;
-		min-width: 0;
+		display: contents;
 
 		&:disabled {
 			color: inherit;
@@ -137,7 +132,9 @@
 	legend {
 		display: flex;
 		align-items: center;
-		padding: 0 0 0.75em;
+		grid-column: 1 / -1;
+		margin-top: 0.75em;
+		padding: 0;
 		font-weight: bold;
 
 		> :global(.ZodInput) {

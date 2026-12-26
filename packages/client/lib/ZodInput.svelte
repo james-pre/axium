@@ -6,6 +6,7 @@
 	import * as forms from '@axium/client/forms';
 	import { isSchemaPart, partText, secretsContext, splitTemplate, type Field, type SecretsGetter } from '@axium/client/forms';
 	import { getContext } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import { getByString, pick } from 'utilium';
 	import Icon from './Icon.svelte';
@@ -59,9 +60,16 @@
 		if (rootValue === lastRoot) return;
 		lastRoot = rootValue;
 		value = getByString(rootValue, path);
+		error = null;
 	});
 
-	let error = $state();
+	let error = $state<string | null>(null);
+
+	/** Keeps a form from being submitted while the text in it isn't the value it would submit */
+	const blockInvalid: Attachment<HTMLInputElement | HTMLTextAreaElement> = element => element.setCustomValidity(error ?? '');
+
+	/** Counts removed elements, since the ones after them have to be created again */
+	let removals = $state(0);
 
 	/** A date as `<input type="date">` expects it, in this device's time zone */
 	function dateAttr(date: Date | null): string | null {
@@ -80,6 +88,12 @@
 	const saveSecret = (secret: string) => forms.saveSecret(rootValue, field, secret, updateValue);
 
 	const oninput = onchange;
+
+	function choose(option: unknown, isChosen: boolean, event: Event) {
+		const others = (value ?? []).filter((other: unknown) => other !== option);
+		value = isChosen ? [...others, option] : others;
+		onchange(event);
+	}
 
 	function setTemplatePart(
 		parts: readonly unknown[],
@@ -101,15 +115,24 @@
 	const largeArrayTypes = ['object', 'array', 'record', 'tuple', 'template_literal'];
 </script>
 
-{#snippet labelFor(target: string)}
+{#snippet labelFor(target?: string)}
 	{#if !noLabel}
-		<label for={target}>
-			{labelText}{#if localeInfo?.experimental}<Icon
-					i="regular/flask"
-					class="ZodInput-experimental"
-					title={text('ZodInput.experimental')}
-				/>{/if}
-		</label>
+		<div class="ZodInput-label">
+			<svelte:element this={target ? 'label' : 'span'} for={target}>
+				{labelText}{#if localeInfo?.experimental}<Icon
+						i="regular/flask"
+						class="ZodInput-experimental"
+						title={text('ZodInput.experimental')}
+					/>{/if}
+			</svelte:element>
+			{#if localeInfo?.help}<span id="{id}:help" class="subtle">{text(localeInfo.help)}</span>{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet emptyOption()}
+	{#if optional}
+		<option value={empty} selected={value === empty}>{placeholder ?? text('generic.none')}</option>
 	{/if}
 {/snippet}
 
@@ -127,7 +150,9 @@
 			{defaultValue}
 			{placeholder}
 			{readonly}
+			aria-describedby={localeInfo?.help && !noLabel ? `${id}:help` : undefined}
 			class={[error && 'error']}
+			{@attach blockInvalid}
 		/>
 	</div>
 {/snippet}
@@ -176,8 +201,11 @@
 			maxlength={schema.maxLength}
 			{placeholder}
 			{readonly}
-			class={[error && 'error']}></textarea>
+			class={[error && 'error']}
+			{@attach blockInvalid}></textarea>
 	</div>
+{:else if schema.type == 'string' && localeInfo?.password}
+	{@render _in({ type: 'password', autocomplete: 'new-password', ...pick(schema, 'minLength', 'maxLength') })}
 {:else if schema.type == 'string'}
 	{@render _in({ type: schema.format == 'email' ? 'email' : 'text', ...pick(schema, 'minLength', 'maxLength') })}
 {:else if schema.type == 'number'}
@@ -187,7 +215,7 @@
 {:else if schema.type == 'boolean'}
 	<span class={['ZodInput', noLabel && 'no-label']}>
 		{@render labelFor(`${id}:checkbox`)}
-		<input bind:checked={value} id="{id}:checkbox" type="checkbox" {onchange} required={!optional} {placeholder} />
+		<input bind:checked={value} id="{id}:checkbox" type="checkbox" {onchange} {placeholder} />
 		<label for="{id}:checkbox" {id} class="checkbox">
 			{#if value}<Icon i="check" --size="1.3em" />{/if}
 		</label>
@@ -200,6 +228,7 @@
 	<div class="ZodInput">
 		{@render labelFor(id)}
 		<select bind:value {id} {onchange} required={!optional}>
+			{@render emptyOption()}
 			{#each schema.values as literal}
 				<option value={literal} selected={value === literal}>{subText(String(literal), { $default: String(literal) })}</option>
 			{/each}
@@ -266,24 +295,56 @@
 	/>
 {:else if schema.type == 'nonoptional'}
 	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.innerType} optional={false} />
+{:else if schema.type == 'array' && schema.element.type == 'enum'}
+	<div class={['ZodInput', noLabel && 'no-label']} role="group" aria-label={labelText}>
+		{@render labelFor()}
+		<div class="ZodInput-choices">
+			{#each Object.entries(schema.element.enum) as [name, enumValue] (enumValue)}
+				{const isChosen = $derived(!!value?.includes(enumValue))}
+				<span class="ZodInput-choice">
+					<input
+						id="{id}:{enumValue}"
+						type="checkbox"
+						checked={isChosen}
+						disabled={readonly}
+						onchange={event => choose(enumValue, event.currentTarget.checked, event)}
+					/>
+					<label for="{id}:{enumValue}" class="checkbox">
+						{#if isChosen}<Icon i="check" --size="1.3em" />{/if}
+					</label>
+					<label for="{id}:{enumValue}">{subText(name, { $default: name })}</label>
+				</span>
+			{/each}
+		</div>
+	</div>
 {:else if schema.type == 'array'}
 	<div class={['ZodInput', noLabel && 'no-label']}>
 		{@render labelFor(id)}
 		<div class={['ZodInput-array', (largeArrayTypes.includes(schema.element.type) || zIsTemporal(schema.element)) && 'large']}>
-			{#each value, i}
-				<div class="ZodInput-element">
-					<ZodInput bind:rootValue {updateValue} {idPrefix} path="{path}.{i}" schema={schema.element} noLabel={noLabel || true} />
-					<button
-						type="button"
-						onclick={e => {
-							value.splice(i, 1);
-							onchange(e);
-						}}
-					>
-						<Icon i="trash" --size="16px" />
-					</button>
-				</div>
-			{/each}
+			{#key removals}
+				{#each value, i}
+					<div class="ZodInput-element">
+						<ZodInput
+							bind:rootValue
+							{updateValue}
+							{idPrefix}
+							path="{path}.{i}"
+							schema={schema.element}
+							noLabel={noLabel || true}
+						/>
+						<button
+							type="button"
+							onclick={e => {
+								value.splice(i, 1);
+								removals++;
+								onchange(e);
+							}}
+						>
+							<Icon i="trash" --size="16px" />
+						</button>
+					</div>
+				{/each}
+			{/key}
 			{#if value.length < forms.maxElements(schema)}
 				<button type="button" class="icon-text" onclick={() => value.push('')}>
 					<Icon i="plus" --size="16px" />
@@ -317,6 +378,7 @@
 		{@render labelFor(id)}
 		{#if error}<span class="ZodInput-error">{error}</span>{/if}
 		<select {id} {onchange} bind:value required={!optional}>
+			{@render emptyOption()}
 			{#each Object.entries(schema.enum) as [name, enumValue]}
 				<option value={enumValue} selected={value === enumValue}>{subText(name, { $default: name })}</option>
 			{/each}
@@ -347,6 +409,25 @@
 		bottom: calc(anchor(top) - 0.3em);
 		left: anchor(left);
 		color: var(--fg-error);
+	}
+
+	.ZodInput-label {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25em;
+	}
+
+	.ZodInput-choices {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5em;
+	}
+
+	.ZodInput-choice {
+		display: flex;
+		align-items: center;
+		gap: 0.75em;
+		overflow-wrap: anywhere;
 	}
 
 	.ZodInput {
