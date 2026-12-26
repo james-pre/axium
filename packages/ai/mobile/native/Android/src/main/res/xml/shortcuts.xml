@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+	<shortcut
+		android:shortcutId="new"
+		android:icon="@drawable/shortcut_plus"
+		android:shortcutShortLabel="@string/shortcut_new">
+		<intent
+			android:action="app.axium.NEW"
+			android:targetClass="com.tns.NativeScriptActivity"
+			android:targetPackage="app.axium.ai" />
+	</shortcut>
+	<shortcut
+		android:shortcutId="voice"
+		android:icon="@drawable/shortcut_voice"
+		android:shortcutShortLabel="@string/shortcut_voice">
+		<intent
+			android:action="app.axium.NEW"
+			android:targetClass="com.tns.NativeScriptActivity"
+			android:targetPackage="app.axium.ai">
+			<extra
+				android:name="voice"
+				android:value="true" />
+		</intent>
+	</shortcut>
+</shortcuts>

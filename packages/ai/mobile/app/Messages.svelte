@@ -16,6 +16,7 @@
 
 <script lang="ts">
 	import { latestReasoning, toolResults, tokensFreed, type Chat, type ChatState } from '@axium/ai/client/chat';
+	import { linkedPath } from '@axium/ai/client/sandbox';
 	import type { Message } from '@axium/ai/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
@@ -167,7 +168,11 @@
 {#snippet markdown(block: Block, conversationId: string)}
 	<MarkdownBlock {block} onlink={href => openChatLink(conversationId, href)}>
 		{#snippet image({ href, text })}
-			<RemoteImage {conversationId} source={href} description={text} />
+			{#if linkedPath(href)}
+				<RemoteImage {conversationId} source={href} description={text} />
+			{:else}
+				<label class="image-link" text={text || href} textWrap ontap={() => openChatLink(conversationId, href)} />
+			{/if}
 		{/snippet}
 	</MarkdownBlock>
 {/snippet}
@@ -401,6 +406,11 @@
 </gridLayout>
 
 <style>
+	.image-link {
+		color: var(--fg-strong);
+		text-decoration: underline;
+	}
+
 	.row {
 		padding: 14 16 0 16;
 	}

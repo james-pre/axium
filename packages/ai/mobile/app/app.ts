@@ -7,6 +7,7 @@ import type {} from '../../src/.locale';
 import Main from './Main.svelte';
 import { conversationSync } from './sync';
 import './timers.svelte';
+import './widget';
 
 sendInBackground(conversationSync);
 initApp('ai', Main, { locales: { en } });

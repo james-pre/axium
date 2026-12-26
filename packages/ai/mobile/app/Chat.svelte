@@ -25,6 +25,7 @@
 	import Messages from './Messages.svelte';
 	import PermissionsPanel from './PermissionsPanel.svelte';
 	import { saveConversation, savedConversation } from './saved';
+	import type { ChatStart } from './screens.svelte';
 	import { findConversation, store, sync } from './store.svelte';
 	import TextPanel from './TextPanel.svelte';
 	import voice from './voice.svelte';
@@ -32,12 +33,15 @@
 	const {
 		userId,
 		id,
+		initial,
 		onclose,
 		...rest
 	}: {
 		userId: string;
 		/** The conversation to open, or nothing to start one */
 		id: string | null;
+		/** What a new conversation starts with */
+		initial?: ChatStart;
 		onclose(): void;
 		[key: string]: unknown;
 	} = $props();
@@ -271,6 +275,7 @@
 				{editing}
 				{generating}
 				isNew={!id && isEmpty}
+				{initial}
 				onsend={send}
 				onstop={() => chat?.stop()}
 				onedit={(message, content) => chat!.edit(message.id, content)}

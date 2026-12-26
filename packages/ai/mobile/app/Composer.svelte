@@ -21,13 +21,15 @@
 	import stop from '@axium/mobile/icons/stop';
 	import waveform from '@axium/mobile/icons/waveform-lines';
 	import xmark from '@axium/mobile/icons/xmark';
-	import { attempt, errorMessage, focusField, showMenu } from '@axium/mobile/ui';
+	import type { SharedContent } from '@axium/mobile/sharing';
+	import { attempt, errorMessage, focusField, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, type TextView } from '@nativescript/core';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { bytes } from 'utilium/format';
 	import { Uploads } from './attachments.svelte';
 	import { iconForFile } from './files';
+	import type { ChatStart } from './screens.svelte';
 	import { store } from './store.svelte';
 	import voice from './voice.svelte';
 	import VoiceMode from './VoiceMode.svelte';
@@ -38,6 +40,7 @@
 		editing,
 		generating,
 		isNew,
+		initial,
 		onsend,
 		onstop,
 		onedit,
@@ -53,6 +56,8 @@
 		generating: boolean;
 		/** Whether nothing was sent yet, which opens the keyboard */
 		isNew: boolean;
+		/** What a new conversation starts with */
+		initial?: ChatStart;
 		onsend(content: string, options: SendOptions): Promise<void>;
 		onstop(): void;
 		onedit(message: ai.Message, content: string): Promise<void>;
@@ -66,7 +71,14 @@
 
 	const uploads = new Uploads();
 
-	let content = $state(''),
+	function textOf(shared?: SharedContent): string {
+		if (!shared) return '';
+		const lines = shared.text.includes(shared.subject) ? [shared.text] : [shared.subject, shared.text];
+		return lines.filter(Boolean).join('\n');
+	}
+
+	let content = $state(textOf(initial?.shared)),
+		hasStarted = !initial,
 		asSystem = $state(false),
 		sending = $state(false),
 		recording = $state.raw<Recording<ArrayBuffer>>(),
@@ -91,6 +103,22 @@
 		content = editing.content;
 		if (field) focusField({ eventName: 'edit', object: field });
 		return () => (content = draft);
+	});
+
+	/** Adds shared files or starts talking, once it is known what the server supports. */
+	$effect(() => {
+		if (hasStarted || !setup) return;
+		hasStarted = true;
+		untrack(() => {
+			if (initial!.shared?.files.length) {
+				if (conversationId) uploads.add(initial!.shared.files, conversationId);
+				else toast(text('ai.mobile.no_files'));
+			}
+			if (!initial!.voice) return;
+			const { dictation, speech } = voice.state.available;
+			if (dictation && speech) voice.startConversation();
+			else toast(text('ai.mobile.no_voice'));
+		});
 	});
 
 	async function send(): Promise<void> {

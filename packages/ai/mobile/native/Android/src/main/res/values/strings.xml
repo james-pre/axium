@@ -2,4 +2,10 @@
 <resources>
 	<string name="app_name">AI</string>
 	<string name="title_activity_kimera">AI</string>
+	<string name="widget_name">Ask AI</string>
+	<string name="widget_description">Start a conversation by writing or talking</string>
+	<string name="widget_ask">Ask anything</string>
+	<string name="widget_voice">Talk</string>
+	<string name="shortcut_new">New chat</string>
+	<string name="shortcut_voice">Talk</string>
 </resources>
