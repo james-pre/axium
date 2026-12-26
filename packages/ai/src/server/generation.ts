@@ -1,6 +1,6 @@
 import { getConfig } from '@axium/core';
 import { getUser } from '@axium/server/auth';
-import { callAPI } from '@axium/server/call';
+import { callAPI, requestAs } from '@axium/server/call';
 import { database, type Schema } from '@axium/server/database';
 import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { io as socketServer } from '@axium/server/socket';
@@ -239,6 +239,8 @@ async function respond(init: TurnInit): Promise<void> {
 			conversationId: init.temporary ? undefined : store.conversationId,
 			signal,
 			api: (method, endpoint, data, ...params) => callAPI(user, method, endpoint, data, ...params),
+			request: (path, init) => requestAs(user, path, init),
+			timeZone: init.timeZone ?? user.preferences.time_zone ?? 'UTC',
 			timers: timers.forUser(user.id),
 			sandbox,
 		};

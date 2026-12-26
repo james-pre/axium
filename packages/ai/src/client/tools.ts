@@ -12,6 +12,12 @@ export interface ToolCallText {
 	preview?: string;
 }
 
+function describeValue(value: unknown): string {
+	if (typeof value == 'string') return value.includes('\n') ? '\n' + value.replaceAll(/^/gm, '\t') : value;
+	if (Array.isArray(value) && value.every(item => typeof item != 'object')) return value.join(', ');
+	return JSON.stringify(value);
+}
+
 export function describeCall(call: ai.ToolCall): ToolCallText {
 	let input: unknown;
 	try {
@@ -19,10 +25,15 @@ export function describeCall(call: ai.ToolCall): ToolCallText {
 	} catch {
 		return { input: call.arguments };
 	}
-	if (typeof input == 'string') return { input };
 
-	const preview = input && typeof input == 'object' ? Object.values(input).find(value => typeof value == 'string') : undefined;
-	return { input: JSON.stringify(input, null, 2), preview };
+	if (!input || typeof input != 'object') return { input: call.arguments };
+
+	return {
+		input: Object.entries(input)
+			.map(([key, value]) => `${key}: ${describeValue(value)}`)
+			.join('\n'),
+		preview: Object.values(input).find(value => typeof value == 'string'),
+	};
 }
 
 /** A tool's result, formatted for reading and shortened when it is long */

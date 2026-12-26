@@ -31,6 +31,7 @@ tools.add({
 	environment: 'sandbox',
 	access: 'write',
 	approval: 'allow',
+	outbound: ({ sandbox }) => sandbox?.network == 'public' || sandbox?.network == 'all',
 	input: z.object({
 		command: z.string().min(1).max(100_000).describe('A bash script'),
 		timeout: zt

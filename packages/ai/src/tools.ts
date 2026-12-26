@@ -2,6 +2,7 @@ import type { $API, APIParameters, Endpoint, RequestBody, Result } from '@axium/
 import features from '@axium/core/features';
 import type { RequestMethod } from '@axium/core/requests';
 import * as io from 'ioium';
+import { omit } from 'utilium';
 import * as z from 'zod';
 import type * as ai from './common.js';
 
@@ -55,6 +56,13 @@ export interface Context {
 	/** The conversation the call is from, when it is saved */
 	conversationId?: string;
 	api: APICaller;
+	/**
+	 * Requests a route that `api` can't, such as `/raw/storage/:id` for a file's content.
+	 * @throws when the route responds with an error
+	 */
+	request(this: void, path: string, init?: RequestInit): Promise<Response>;
+	/** What local times given to and by the user are in */
+	timeZone: string;
 	signal: AbortSignal;
 	timers: Timers;
 	/** Only present when the host offers one */
@@ -112,6 +120,15 @@ export interface Tool<Input extends z.ZodObject = z.ZodObject, Key extends strin
 	needs?: ai.Modality;
 	/** Calling the tool taints the conversation, leaving it out of periodic memory updates for good */
 	taints?: boolean;
+	/**
+	 * Results have text that anyone could have written, such as messages the user received.
+	 * After calling the tool, outbound tools ask first for the rest of the conversation.
+	 */
+	untrusted?: boolean;
+	/** Whether the tool can send data to places the model chooses, such as any website */
+	outbound?(context: Context): boolean;
+	/** Only offered when the host offers a sandbox, for tools that use it along with another environment */
+	usesSandbox?: boolean;
 	/** The result is given to the model as-is when it's a string, and as JSON otherwise */
 	run(input: z.infer<Input>, context: CallContext<Key>): Promise<unknown>;
 }
@@ -189,6 +206,7 @@ export function allowed(preferences: ai.Preferences['tools'], { anonymous, sandb
 	return Array.from(registry.values()).filter(tool => {
 		if (tool.available && !tool.available()) return false;
 		if (tool.needs && !inputs?.includes(tool.needs)) return false;
+		if (tool.usesSandbox && !sandbox) return false;
 
 		switch (tool.environment) {
 			case null:
@@ -209,25 +227,43 @@ export function allowed(preferences: ai.Preferences['tools'], { anonymous, sandb
 /**
  * Whether a call must wait for the user's approval.
  * @param allowed Tools and tool groups the user allowed for the rest of the conversation
+ * @param risky Whether the call could send away what an untrusted result asked for, so it asks unless the user allowed the tool
  */
-export function needsApproval(tool: Tool | undefined, preferences: ai.Preferences['tools'], allowed: ReadonlySet<string>): boolean {
+export function needsApproval(
+	tool: Tool | undefined,
+	preferences: ai.Preferences['tools'],
+	allowed: ReadonlySet<string>,
+	risky: boolean = false
+): boolean {
 	if (!tool) return false;
 
 	const key = approvalKey(tool);
 	if (allowed.has(key)) return false;
 
 	const preference = preferences.approvals[key];
-	if (tool.approval == 'ask') return preference != 'allow';
+	if (tool.approval == 'ask' || risky) return preference != 'allow';
 	if (tool.access != 'write' || !preferences.confirm_writes) return false;
 	return (preference ?? tool.approval ?? 'ask') == 'ask';
 }
 
+/** A date and time in a time zone, as tools show them to the model */
+export function localTime(date: Date, timeZone: string): string {
+	return date.toTemporalInstant().toZonedDateTimeISO(timeZone).toPlainDateTime().toString({ smallestUnit: 'minute' });
+}
+
 /** Tools in the OpenAI chat completions format */
 export function definitions(offered: Tool[]) {
-	return offered.map(tool => ({
-		type: 'function' as const,
-		function: { name: tool.name, description: tool.description, parameters: z.toJSONSchema(tool.input) },
-	}));
+	return offered.map(tool => {
+		const schema = z.toJSONSchema(tool.input, {
+			override({ jsonSchema }) {
+				if (jsonSchema.format == 'uuid') delete jsonSchema.pattern;
+			},
+		});
+		return {
+			type: 'function' as const,
+			function: { name: tool.name, description: tool.description, parameters: omit(schema, '$schema') },
+		};
+	});
 }
 
 /** Characters of a result given to the model */

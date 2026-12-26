@@ -26,7 +26,13 @@ export function markdown(source: string, options: MarkdownOptions = {}): Attachm
 				async: false,
 				walkTokens(token) {
 					if (token.type != 'link' && token.type != 'image') return;
-					token.href = options?.resolve?.(token.href) ?? token.href;
+					const resolved = options?.resolve?.(token.href);
+					// Images from other servers become links
+					if (token.type == 'image' && !resolved) {
+						const label = token.text || token.href;
+						Object.assign(token, { type: 'link', tokens: [{ type: 'text', raw: label, text: label }] });
+					}
+					token.href = resolved ?? token.href;
 				},
 			})
 		);

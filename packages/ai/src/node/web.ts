@@ -264,6 +264,7 @@ tools.add({
 		'Long pages are returned in parts: when a result has `next`, call again with it as `offset` to read further.',
 	environment: 'web',
 	access: 'read',
+	outbound: () => true,
 	input: PageInput,
 	async run({ url, offset = 0 }, { signal }) {
 		return part(await read(url, signal), offset);
@@ -277,6 +278,7 @@ tools.add({
 		'Use fetch_url to read web pages. Long content is returned in parts: when a result has `next`, call again with it as `offset` to read further.',
 	environment: 'web',
 	access: 'read',
+	outbound: () => true,
 	input: PageInput,
 	async run({ url, offset = 0 }, { signal }) {
 		const content = await readRaw(url, signal);
@@ -341,6 +343,7 @@ tools.add({
 		'Long pages are returned in parts: when a result has `next`, call again with it as `offset` to read further.',
 	environment: 'sandbox',
 	access: 'read',
+	outbound: () => true,
 	input: PageInput,
 	async run({ url, offset = 0 }, { sandbox, signal, userId }) {
 		if (!sandbox) throw new Error('The sandbox is not available');

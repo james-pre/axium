@@ -44,10 +44,14 @@
 		"build": "tsc"
 	},
 	"peerDependencies": {
+		"@axium/calendar": ">=0.9.1",
 		"@axium/client": ">=0.49.0",
+		"@axium/contacts": ">=0.5.2",
 		"@axium/core": ">=0.48.0",
+		"@axium/email": ">=0.3.0",
 		"@axium/notes": ">=0.4.10",
 		"@axium/server": ">=0.63.7",
+		"@axium/storage": ">=0.35.10",
 		"@axium/tasks": ">=0.5.13",
 		"@james-pre/config": "^1.2.3",
 		"@james-pre/locales": "^1.0.0",
@@ -56,7 +60,19 @@
 		"kysely": "^0.29.0"
 	},
 	"peerDependenciesMeta": {
+		"@axium/calendar": {
+			"optional": true
+		},
+		"@axium/contacts": {
+			"optional": true
+		},
+		"@axium/email": {
+			"optional": true
+		},
 		"@axium/notes": {
+			"optional": true
+		},
+		"@axium/storage": {
 			"optional": true
 		},
 		"@axium/tasks": {
@@ -69,6 +85,7 @@
 		"htmlparser2": "^12.0.0",
 		"ioium": "^1.6.0",
 		"marked": "^18.2.0",
+		"mime": "^4.1.0",
 		"utilium": "^3.16.0",
 		"zod": "^4.0.5"
 	},
@@ -81,7 +98,11 @@
 			"db": "./db.json",
 			"web_client_hooks": "./dist/common.js",
 			"integrations": {
+				"@axium/calendar": "./dist/integrations/calendar.js",
+				"@axium/contacts": "./dist/integrations/contacts.js",
+				"@axium/email": "./dist/integrations/email.js",
 				"@axium/notes": "./dist/integrations/notes.js",
+				"@axium/storage": "./dist/integrations/storage.js",
 				"@axium/tasks": "./dist/integrations/tasks.js"
 			}
 		},
