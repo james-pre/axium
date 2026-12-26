@@ -1,7 +1,8 @@
 import { textDocument, parseMailboxes, type Composition, type View } from '@axium/email/client';
 import type { Attachment, Mailbox } from '@axium/email/common';
-import { pickedFiles, type PickedFile } from '@axium/mobile/files';
-import { onIntent } from '@axium/mobile/intents';
+import type { PickedFile } from '@axium/mobile/files';
+import { finishIntent, newAction, onIntent } from '@axium/mobile/intents';
+import { takeShared } from '@axium/mobile/sharing';
 
 export type Screen =
 	| { kind: 'thread'; id: string }
@@ -10,6 +11,8 @@ export type Screen =
 	| { kind: 'attachment'; attachment: Attachment }
 	| { kind: 'settings' }
 	| { kind: 'signature' }
+	/** A new account has no ID */
+	| { kind: 'account'; id: string | null }
 	/** A new filter has no ID */
 	| { kind: 'filter'; id: string | null };
 
@@ -21,10 +24,12 @@ export interface MessageRequest {
 
 export const navigation = $state<{
 	view: View;
+	/** The separate external account whose messages are listed */
+	account: string | null;
 	/** What covers the list, topmost last */
 	screens: Screen[];
 	requested: MessageRequest | null;
-}>({ view: 'inbox', screens: [], requested: null });
+}>({ view: 'inbox', account: null, screens: [], requested: null });
 
 export function openScreen(screen: Screen): void {
 	navigation.screens.push(screen);
@@ -80,20 +85,16 @@ function extrasOf(intent: android.content.Intent): Partial<Composition> {
 }
 
 onIntent(intent => {
-	const { ACTION_MAIN, ACTION_SEND, ACTION_SEND_MULTIPLE } = android.content.Intent;
-	const action = intent.getAction() ?? '';
 	const data = intent.getData();
+	const fields = extrasOf(intent);
+	const shared = takeShared(intent);
 	const opened = /^\/email\/[^/]+\/([\da-f-]{36})$/.exec(data?.getPath() ?? '')?.[1];
 
-	if (opened) navigation.screens.splice(0, navigation.screens.length, { kind: 'thread', id: opened });
-	else if (data?.getScheme() == 'mailto')
-		navigation.requested = { fields: { ...parseLink(data.toString()), ...extrasOf(intent) }, files: [] };
-	else if (action == ACTION_SEND || action == ACTION_SEND_MULTIPLE)
-		navigation.requested = { fields: extrasOf(intent), files: pickedFiles(intent) };
+	if (shared) navigation.requested = { fields, files: shared.files };
+	else if (intent.getAction() == newAction) navigation.requested = { fields: {}, files: [] };
+	else if (opened) navigation.screens.splice(0, navigation.screens.length, { kind: 'thread', id: opened });
+	else if (data?.getScheme() == 'mailto') navigation.requested = { fields: { ...parseLink(data.toString()), ...fields }, files: [] };
 	else return;
 
-	// The activity keeps its intent, which would run the request again when it is recreated
-	intent.setAction(ACTION_MAIN);
-	intent.setData(null!);
-	intent.setClipData(null!);
+	finishIntent(intent);
 });

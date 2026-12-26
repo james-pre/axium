@@ -10,6 +10,7 @@
 	import { attempt, confirmAction, promptText } from '@axium/mobile/ui';
 	import { toPlainText } from '@axium/rich-text';
 	import { text } from '@james-pre/locales';
+	import Accounts from './Accounts.svelte';
 	import { openScreen } from './screens.svelte';
 	import { store, updateSettings } from './store.svelte';
 
@@ -96,6 +97,8 @@
 				horizontalAlignment="left"
 				ontap={() => openScreen({ kind: 'filter', id: null })}
 			/>
+
+			<Accounts />
 
 			{#if settings.trustedSenders.length}
 				<label class="heading" text={text('email.settings.trusted')} />

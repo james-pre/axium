@@ -2,4 +2,7 @@
 <resources>
 	<string name="app_name">Email</string>
 	<string name="title_activity_kimera">Email</string>
+	<string name="widget_name">Inbox</string>
+	<string name="widget_description">See your latest messages and write new ones</string>
+	<string name="shortcut_new">Compose</string>
 </resources>

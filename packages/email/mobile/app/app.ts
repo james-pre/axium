@@ -11,6 +11,7 @@ import { keepMessages } from './contents';
 import Email from './Email.svelte';
 import './screens.svelte';
 import { emailSync } from './sync';
+import './widget';
 
 locales.extend('en', richText);
 sendInBackground(emailSync, account => keepMessages(account, emailSync(account)));

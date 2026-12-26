@@ -1,11 +1,15 @@
 import {
 	commonMoves,
+	countEmails,
+	inMailbox,
 	isDeletedForever,
 	isUnread,
 	labelPrefix,
 	saveToFiles,
+	separateAccounts,
 	viewCount,
 	viewIcons,
+	withOlder,
 	type BulkChanges,
 	type NamedView,
 } from '@axium/email/client';
@@ -14,10 +18,12 @@ import type { Attachment, Email, EmailFolder } from '@axium/email/common';
 import { openFile, saveToDownloads, shareFile } from '@axium/mobile/files';
 import type { IconData } from '@axium/mobile/icons';
 import arrowUpRight from '@axium/mobile/icons/arrow-up-right-from-square';
+import at from '@axium/mobile/icons/at';
 import boxArchive from '@axium/mobile/icons/box-archive';
 import download from '@axium/mobile/icons/download';
 import envelope from '@axium/mobile/icons/envelope';
 import envelopeOpen from '@axium/mobile/icons/envelope-open';
+import envelopesBulk from '@axium/mobile/icons/envelopes-bulk';
 import fileLines from '@axium/mobile/icons/file-lines';
 import floppyDisk from '@axium/mobile/icons/floppy-disk';
 import gear from '@axium/mobile/icons/gear';
@@ -32,6 +38,7 @@ import triangleExclamation from '@axium/mobile/icons/triangle-exclamation';
 import { confirmAction, showMenu, toast, type MenuItem } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 import { loadAttachment } from './contents';
+import { older } from './older.svelte';
 import { navigation, openScreen } from './screens.svelte';
 import { changeMessages, removeMessages, store, sync } from './store.svelte';
 
@@ -58,9 +65,22 @@ export function viewName(view: string): string {
 /** Lets the user pick a folder or label to list, or open the settings. */
 export function chooseView(): Promise<void> {
 	const { labels } = store.settings;
+	const separate = separateAccounts(store.user);
+	const counts = countEmails(inMailbox(store.mailbox.emails, store.user, navigation.account));
+
 	return showMenu(
+		...(separate.length ? [undefined, ...separate] : []).map(mailbox => ({
+			icon: mailbox ? at : envelopesBulk,
+			text: mailbox?.name ?? text('email.accounts.server_mailbox'),
+			selected: navigation.account == (mailbox?.id ?? null),
+			action() {
+				navigation.account = mailbox?.id ?? null;
+				navigation.view = 'inbox';
+			},
+		})),
+		!!separate.length && { header: text('email.folders') },
 		...(Object.keys(viewIcons) as NamedView[]).map(view => {
-			const count = viewCount(view, store.mailbox.counts);
+			const count = viewCount(view, counts);
 			return {
 				icon: icons[viewIcons[view]],
 				text: count ? `${viewName(view)} (${count})` : viewName(view),
@@ -104,7 +124,9 @@ export async function removeWithConfirmation(emails: Email[]): Promise<boolean> 
 /** Deletes everything in a folder that is on the device, so nothing is deleted that the user hasn't seen. */
 export async function emptyFolder(folder: EmailFolder): Promise<void> {
 	if (!(await confirmAction(text('email.empty_confirm', { folder: viewName(folder) }), text('email.delete_forever')))) return;
-	const ids = store.mailbox.emails.filter(email => email.folder == folder).map(({ id }) => id);
+	const shown = inMailbox(withOlder(store.mailbox.emails, older.emails), store.user, navigation.account);
+	const ids = shown.filter(email => email.folder == folder).map(({ id }) => id);
+	older.remove(ids);
 	await deleteForever(sync, store.user.id, ids);
 	toast(text('email.toast_deleted'));
 }

@@ -1,7 +1,8 @@
 import { fetchAPI, NetworkError } from '@axium/client/requests';
 import type { SyncStore } from '@axium/client/sync';
 import { attachmentURL } from '@axium/email/client';
-import { Email, type Attachment } from '@axium/email/common';
+import { getInvitation } from '@axium/email/client/invitations';
+import { Email, hasInvitation, type Attachment } from '@axium/email/common';
 import type { AccountInfo } from '@axium/mobile/account';
 import { downloadFile, readJSON, writeJSON } from '@axium/mobile/files';
 import { ApplicationSettings, File, Folder, knownFolders, path, Utils } from '@nativescript/core';
@@ -121,7 +122,10 @@ async function keep(emails: Email[]): Promise<void> {
 
 	for (const email of emails) {
 		try {
-			if (!savedContent(email)) await fetchContent(email);
+			if (!savedContent(email)) {
+				await fetchContent(email);
+				if (hasInvitation(email)) await getInvitation(email.id);
+			}
 			for (const attachment of email.attachments) {
 				if (attachment.inline || (saveLarge && attachment.size <= maxAttachmentSize)) await loadAttachment(attachment);
 			}

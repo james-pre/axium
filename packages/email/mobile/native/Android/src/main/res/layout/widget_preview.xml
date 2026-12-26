@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+	android:layout_width="match_parent"
+	android:layout_height="match_parent"
+	android:background="@drawable/widget_outline"
+	android:clipToOutline="true"
+	android:theme="@android:style/Theme.DeviceDefault">
+
+	<ImageView
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:contentDescription="@null"
+		android:scaleType="fitXY"
+		android:src="@drawable/widget_background" />
+
+	<LinearLayout
+		android:layout_width="match_parent"
+		android:layout_height="match_parent"
+		android:orientation="vertical">
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:gravity="center_vertical"
+			android:orientation="horizontal"
+			android:paddingStart="20dp"
+			android:paddingEnd="8dp">
+
+			<TextView
+				style="@style/WidgetTitle"
+				android:layout_width="0dp"
+				android:layout_height="56dp"
+				android:layout_weight="1"
+				android:gravity="center_vertical"
+				android:text="Inbox  2" />
+
+			<FrameLayout
+				android:layout_width="48dp"
+				android:layout_height="56dp"
+				android:background="?android:attr/selectableItemBackgroundBorderless">
+
+				<ImageView
+					android:layout_width="40dp"
+					android:layout_height="40dp"
+					android:layout_gravity="center"
+					android:contentDescription="@null"
+					android:src="@drawable/widget_button" />
+
+				<ImageView
+					android:layout_width="18dp"
+					android:layout_height="18dp"
+					android:layout_gravity="center"
+					android:contentDescription="@null"
+					android:src="@drawable/widget_pen" />
+			</FrameLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="20dp"
+			android:paddingEnd="20dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<LinearLayout
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:orientation="horizontal">
+
+					<TextView
+						style="@style/WidgetText"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:textStyle="bold"
+						android:text="Alex Morgan" />
+
+					<TextView
+						style="@style/WidgetDetail"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="5:12 PM" />
+				</LinearLayout>
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Dinner on Friday?" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="20dp"
+			android:paddingEnd="20dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<LinearLayout
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:orientation="horizontal">
+
+					<TextView
+						style="@style/WidgetText"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:textStyle="bold"
+						android:text="Book Club" />
+
+					<TextView
+						style="@style/WidgetDetail"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="2:40 PM" />
+				</LinearLayout>
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Next month&#x27;s pick" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="20dp"
+			android:paddingEnd="20dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<LinearLayout
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:orientation="horizontal">
+
+					<TextView
+						style="@style/WidgetText"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:text="City Library" />
+
+					<TextView
+						style="@style/WidgetDetail"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="Dec 3" />
+				</LinearLayout>
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Your hold is ready" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="20dp"
+			android:paddingEnd="20dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<LinearLayout
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:orientation="horizontal">
+
+					<TextView
+						style="@style/WidgetText"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:text="Sam" />
+
+					<TextView
+						style="@style/WidgetDetail"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="Dec 2" />
+				</LinearLayout>
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Photos from the hike" />
+			</LinearLayout>
+		</LinearLayout>
+
+		<LinearLayout
+			android:layout_width="match_parent"
+			android:layout_height="wrap_content"
+			android:minHeight="48dp"
+			android:orientation="horizontal"
+			android:paddingStart="20dp"
+			android:paddingEnd="20dp">
+
+			<LinearLayout
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_gravity="center_vertical"
+				android:layout_weight="1"
+				android:orientation="vertical"
+				android:paddingTop="6dp"
+				android:paddingBottom="6dp">
+
+				<LinearLayout
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:orientation="horizontal">
+
+					<TextView
+						style="@style/WidgetText"
+						android:layout_width="0dp"
+						android:layout_height="wrap_content"
+						android:layout_weight="1"
+						android:text="Garden Shop" />
+
+					<TextView
+						style="@style/WidgetDetail"
+						android:layout_width="wrap_content"
+						android:layout_height="wrap_content"
+						android:text="Dec 1" />
+				</LinearLayout>
+
+				<TextView
+					style="@style/WidgetDetail"
+					android:layout_width="match_parent"
+					android:layout_height="wrap_content"
+					android:text="Bulbs to plant now" />
+			</LinearLayout>
+		</LinearLayout>
+	</LinearLayout>
+</FrameLayout>

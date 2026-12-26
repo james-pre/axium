@@ -7,6 +7,7 @@
 	import { attempt } from '@axium/mobile/ui';
 	import { Utils } from '@nativescript/core';
 	import { onDestroy } from 'svelte';
+	import AccountEditor from './AccountEditor.svelte';
 	import Attachment from './Attachment.svelte';
 	import Composer from './Composer.svelte';
 	import FilterEditor from './FilterEditor.svelte';
@@ -30,7 +31,7 @@
 		if (!requested || (loader.loading && !store.mailbox.ready)) return;
 		const { fields, files } = $state.snapshot(requested) as typeof requested;
 		navigation.requested = null;
-		const message = newMessage(store.user, store.settings.signature);
+		const message = newMessage(store.user, store.settings.signature, navigation.account);
 		const content = [...(fields.content?.content ?? []), ...message.content.content];
 		openScreen({
 			kind: 'composer',
@@ -70,6 +71,8 @@
 			<Settings {visibility} onclose={closeScreen} />
 		{:else if screen.kind == 'signature'}
 			<Signature {visibility} onclose={closeScreen} />
+		{:else if screen.kind == 'account'}
+			<AccountEditor {visibility} id={screen.id} onclose={closeScreen} />
 		{:else}
 			<FilterEditor {visibility} id={screen.id} onclose={closeScreen} />
 		{/if}

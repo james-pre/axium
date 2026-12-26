@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { attachFiles, isEmpty, ownAddress, type Composition } from '@axium/email/client';
+	import { attachFiles, isEmpty, sendingAddresses, type Composition } from '@axium/email/client';
 	import { detachFile, saveMessage, sendMessage } from '@axium/email/client/sync';
 	import type { Attachment, Mailbox } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
+	import Select from '@axium/mobile/components/Select';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import { pickFiles, pickPhotos, takePhoto, type PickedFile } from '@axium/mobile/files';
 	import camera from '@axium/mobile/icons/camera';
@@ -55,13 +56,16 @@
 
 	const { user, settings } = store;
 
+	const addresses = sendingAddresses(user);
+
 	let composition = $state.raw($state.snapshot(initial) as Composition),
 		editor = $state<ReturnType<typeof RichEditor>>(),
 		fields = $state<Record<Field, ReturnType<typeof AddressField> | undefined>>({ to: undefined, cc: undefined, bcc: undefined }),
 		suggestions = $state<Record<Field, Mailbox[]>>({ to: [], cc: [], bcc: [] }),
 		showCc = $state(!!initial.cc.length),
 		showBcc = $state(!!initial.bcc.length),
-		showFrom = $state(initial.from != ownAddress(user)),
+		choosesFrom = $state(addresses.length > 1),
+		showFrom = $state(addresses.length > 1 || initial.from != addresses[0]),
 		sending = $state(false),
 		status = $state<'saving' | 'saved' | 'error'>();
 
@@ -276,15 +280,28 @@
 			{#if showFrom}
 				<gridLayout columns="auto, *" class="field">
 					<label col="0" class="subtle field-label" text={text('Composer.from')} verticalAlignment="middle" />
-					<textField
-						col="1"
-						class="plain input"
-						text={composition.from}
-						keyboardType="email"
-						autocapitalizationType="none"
-						autocorrect={false}
-						ontextChange={event => event.value != composition.from && change({ from: event.value })}
-					/>
+					{#if choosesFrom}
+						<Select
+							col="1"
+							title={text('Composer.from')}
+							options={[...new Set([...addresses, composition.from]), ...(user.isAdmin ? [''] : [])].map(address => ({
+								value: address,
+								label: address || text('Composer.other_address'),
+							}))}
+							value={composition.from}
+							onchange={address => (address ? change({ from: address }) : (choosesFrom = false))}
+						/>
+					{:else}
+						<textField
+							col="1"
+							class="plain input"
+							text={composition.from}
+							keyboardType="email"
+							autocapitalizationType="none"
+							autocorrect={false}
+							ontextChange={event => event.value != composition.from && change({ from: event.value })}
+						/>
+					{/if}
 				</gridLayout>
 			{/if}
 			{@render addressField('to', text('Composer.to'), !initial.to.length && !initial.quote)}

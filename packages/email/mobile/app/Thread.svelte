@@ -1,5 +1,16 @@
 <script lang="ts">
-	import { forward, fromDraft, moveActions, replyTo, threadOf } from '@axium/email/client';
+	import {
+		findAccount,
+		forward,
+		fromDraft,
+		inMailbox,
+		mailboxOf,
+		moveActions,
+		replyTo,
+		shownAccount,
+		threadOf,
+		withOlder,
+	} from '@axium/email/client';
 	import type { Email } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
@@ -17,6 +28,7 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import { messageActions, removeWithConfirmation } from './actions';
 	import { loadContent } from './contents';
+	import { older } from './older.svelte';
 	import { openScreen } from './screens.svelte';
 	import { changeMessages, findEmail, store } from './store.svelte';
 	import ThreadMessage from './ThreadMessage.svelte';
@@ -24,7 +36,27 @@
 	const { id, loader, onclose, ...rest }: { id: string; loader: Loader; onclose(): void; [key: string]: unknown } = $props();
 
 	const opened = $derived(findEmail(id));
-	const thread = $derived(opened ? threadOf(store.mailbox.emails, opened) : []);
+	const thread = $derived.by(() => {
+		if (!opened) return [];
+		const known = withOlder(store.mailbox.emails, older.emails);
+		return threadOf(inMailbox(known, store.user, mailboxOf(store.user, opened)), opened);
+	});
+
+	let isLoading = $state(true);
+
+	/** Conversations can have older messages that aren't kept on the device, or can be from before all that are. */
+	$effect(() => {
+		if (!store.mailbox.ready) return;
+		const isKept = untrack(() => opened && !findAccount(store.user, opened.accountId)?.devicesSince);
+		if (isKept) {
+			isLoading = false;
+			return;
+		}
+		older
+			.loadThread(id)
+			.catch(error => console.warn('Could not load older messages of a conversation:', error))
+			.finally(() => (isLoading = false));
+	});
 	/** The messages that actions apply to, which are the ones in the same folder */
 	const affected = $derived(thread.filter(email => email.folder == opened?.folder));
 
@@ -91,7 +123,7 @@
 	$effect(() => {
 		if (opened) wasOpened = true;
 		else if (wasOpened) onclose();
-		else if (!loader.loading && !loader.error) {
+		else if (!loader.loading && !loader.error && !isLoading) {
 			toast(text('email.mobile.unavailable'));
 			onclose();
 		}
@@ -113,6 +145,8 @@
 		<scrollView>
 			<stackLayout class="thread">
 				<label class="title subject" text={opened.subject || text('email.no_subject')} textWrap />
+				{const account = $derived(shownAccount(store.user, opened))}
+				{#if account}<label class="subtle account" text={account.name} />{/if}
 				{#each thread as email (email.id)}
 					{#if email.folder == 'drafts'}
 						<gridLayout columns="auto, auto, *" class="draft" ontap={() => attempt(() => editDraft(email))}>
@@ -144,6 +178,10 @@
 
 	.subject {
 		margin: 4 20 12 20;
+	}
+
+	.account {
+		margin: -8 20 12 20;
 	}
 
 	.draft {

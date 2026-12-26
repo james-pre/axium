@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { correspondents, isUnread, shortDate } from '@axium/email/client';
+	import { correspondents, isUnread, shortDate, shownAccount } from '@axium/email/client';
 	import type { Email } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import check from '@axium/mobile/icons/check';
@@ -36,6 +36,7 @@
 	const unread = $derived(isUnread(email));
 	const weight = $derived(unread ? 'bold' : 'normal');
 	const count = $derived(email.conversation?.count ?? 1);
+	const account = $derived(shownAccount(store.user, email));
 	const hasAttachments = $derived(email.attachments.some(attachment => !attachment.inline));
 </script>
 
@@ -90,9 +91,10 @@
 			fontWeight={weight}
 			maxLines={1}
 		/>
-		<gridLayout row="2" colSpan="2" columns="auto, *">
+		<gridLayout row="2" colSpan="2" columns="auto, *, auto">
 			<LabelChips col="0" ids={email.labels} />
 			<label col="1" class="subtle" text={email.snippet ?? ''} maxLines={1} />
+			{#if account}<label col="2" class="subtle account" text={account.name} maxLines={1} />{/if}
 		</gridLayout>
 	</gridLayout>
 </gridLayout>
@@ -116,6 +118,11 @@
 
 	.subject {
 		font-size: 15;
+	}
+
+	.account {
+		margin-left: 12;
+		font-size: 12;
 	}
 
 	.strong {

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { mailboxText, verificationSummary } from '@axium/email/client';
-	import type { Email } from '@axium/email/common';
+	import { hasInvitation, type Email } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import caretDown from '@axium/mobile/icons/caret-down';
 	import circleInfo from '@axium/mobile/icons/circle-info';
@@ -17,6 +17,7 @@
 	import { showModal } from '@nativescript-community/svelte-native';
 	import { AccessibilityRole } from '@nativescript/core';
 	import AttachmentList from './AttachmentList.svelte';
+	import Invitation from './Invitation.svelte';
 	import LabelChips from './LabelChips.svelte';
 	import MessageBody from './MessageBody.svelte';
 	import MessageDetails from './MessageDetails.svelte';
@@ -128,6 +129,8 @@
 				<label col="1" class="subtle note-text" text={verification.text} textWrap />
 			</gridLayout>
 		{/if}
+
+		{#if hasInvitation(email)}<Invitation {email} />{/if}
 
 		<MessageBody {email} />
 
