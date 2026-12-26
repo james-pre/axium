@@ -18,6 +18,7 @@
 		replyTo,
 		saveDraft,
 		send as sendMessage,
+		sendingAddresses,
 		uploadAttachment,
 		type Author,
 		type Composition,
@@ -35,11 +36,14 @@
 	const {
 		user,
 		signature,
+		accountId,
 		onSent,
 		onDraftChanged,
 	}: {
 		user: Author;
 		signature?: RichTextDocument | null;
+		/** The external account that new messages are sent from */
+		accountId?: string;
 		onSent?(email: Email): unknown;
 		/** Called after a draft is saved or discarded */
 		onDraftChanged?(): unknown;
@@ -61,6 +65,8 @@
 	/** How long after the last change a draft is saved */
 	const saveDelay = Temporal.Duration.from({ milliseconds: 1500 });
 
+	const addresses = $derived(sendingAddresses(user));
+
 	let dialog = $state<HTMLDialogElement>(),
 		editor = $state<ReturnType<typeof RichText>>(),
 		addressFields = $state<Record<'to' | 'cc' | 'bcc', ReturnType<typeof AddressChips> | undefined>>({
@@ -76,6 +82,7 @@
 		showCc = $state(false),
 		showBcc = $state(false),
 		showFrom = $state(false),
+		choosesFrom = $state(false),
 		picking = $state(false),
 		sending = $state(false),
 		status = $state<'saving' | 'saved' | 'error'>(),
@@ -160,7 +167,8 @@
 		status = undefined;
 		showCc = !!next.cc.length;
 		showBcc = !!next.bcc.length;
-		showFrom = next.from != newMessage(user).from;
+		showFrom = addresses.length > 1 || next.from != addresses[0];
+		choosesFrom = addresses.length > 1;
 		openCount++;
 		if (!dialog?.open) show();
 		if (next.attachmentsFrom) void save().catch(error => toast('error', error));
@@ -170,7 +178,7 @@
 	}
 
 	export function compose() {
-		void open(newMessage(user, signature));
+		void open(newMessage(user, signature, accountId));
 	}
 
 	export function editDraft(draft: Email) {
@@ -426,7 +434,28 @@
 	{#if showFrom}
 		<div class="field">
 			<label for="{id}-from">{text('Composer.from')}</label>
-			<input id="{id}-from" type="email" value={composition.from} onchange={event => change({ from: event.currentTarget.value })} />
+			{#if choosesFrom}
+				<select
+					id="{id}-from"
+					value={composition.from}
+					onchange={({ currentTarget }) => {
+						if (currentTarget.value) change({ from: currentTarget.value });
+						else choosesFrom = false;
+					}}
+				>
+					{#each new Set([...addresses, composition.from]) as address (address)}
+						<option value={address}>{address}</option>
+					{/each}
+					{#if user.isAdmin}<option value="">{text('Composer.other_address')}</option>{/if}
+				</select>
+			{:else}
+				<input
+					id="{id}-from"
+					type="email"
+					value={composition.from}
+					onchange={event => change({ from: event.currentTarget.value })}
+				/>
+			{/if}
 		</div>
 	{/if}
 	{#key openCount}
@@ -588,7 +617,8 @@
 			flex-shrink: 0;
 		}
 
-		> input {
+		> input,
+		> select {
 			border: none;
 			border-radius: 0;
 			background: none;

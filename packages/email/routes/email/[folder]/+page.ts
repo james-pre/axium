@@ -10,7 +10,7 @@ export async function load({ parent, params, url }) {
 	if (!isView(folder)) redirect(307, '/email/inbox');
 
 	const search = url.searchParams.get('search')?.trim() || undefined;
-	const query = viewQuery(folder, search);
+	const query = viewQuery(folder, search, url.searchParams.get('account') ?? undefined);
 
 	const { session } = await parent();
 	const emails = await fetchAPI('GET', 'users/:id/email', { ...query, limit: pageSize }, session.userId);

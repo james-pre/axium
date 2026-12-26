@@ -12,6 +12,7 @@
 		{ "path": "../server" },
 		{ "path": "../client" },
 		{ "path": "../rich-text" },
-		{ "path": "../storage" }
+		{ "path": "../storage" },
+		{ "path": "../calendar" }
 	]
 }

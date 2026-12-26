@@ -4,6 +4,7 @@ import { hostname } from '@axium/server/config';
 import { database, type Schema } from '@axium/server/database';
 import { notify } from '@axium/server/notifications';
 import { io as socketServer } from '@axium/server/socket';
+import * as io from 'ioium/node';
 import { sql, type Kysely } from 'kysely';
 import type { Attachment, Email, EmailFolder, Mailbox, Verification } from '../common.js';
 import { makeSnippet } from '../common.js';
@@ -57,26 +58,34 @@ export async function recipientsOf(address: string): Promise<string[]> {
 	return catch_all.enabled ? await adminIds(catch_all.username) : [];
 }
 
-/** Find the conversation a message belongs to in a user's mailbox */
-export async function threadFor(db: Kysely<Schema>, userId: string, message: MessageData): Promise<string> {
+/**
+ * Find the conversation a message belongs to in a user's mailbox.
+ * @param merge Combine conversations that turn out to be the same one, which happens when messages are not stored in order
+ */
+export async function threadFor(db: Kysely<Schema>, userId: string, message: MessageData, merge: boolean = false): Promise<string> {
 	const related = [...new Set([message.inReplyTo, ...(message.references ?? [])])].filter(id => id != null);
+	const mentioned = [message.messageId, ...related];
 
-	const match = await db
+	const threads = await db
 		.selectFrom('emails')
 		.select('threadId')
 		.where('userId', '=', userId)
 		.where(eb =>
 			eb.or([
 				...(related.length ? [eb('messageId', 'in', related)] : []),
-				eb('inReplyTo', '=', message.messageId),
-				sql<boolean>`${eb.ref('references')} @> ARRAY[${message.messageId}]::text[]`,
+				eb('inReplyTo', 'in', mentioned),
+				sql<boolean>`${eb.ref('references')} && ${mentioned}::text[]`,
 			])
 		)
-		.orderBy('received', 'desc')
-		.limit(1)
-		.executeTakeFirst();
+		.groupBy('threadId')
+		.orderBy(eb => eb.fn.max('received'), 'desc')
+		.execute();
 
-	return match?.threadId ?? crypto.randomUUID();
+	const [latest, ...others] = threads.map(({ threadId }) => threadId);
+	if (merge && others.length)
+		await db.updateTable('emails').set({ threadId: latest }).where('userId', '=', userId).where('threadId', 'in', others).execute();
+
+	return latest ?? crypto.randomUUID();
 }
 
 export interface MessageData {
@@ -99,6 +108,9 @@ export interface MessageData {
 	/** Identifies the exact message, so receiving it again doesn't store it twice */
 	digest?: Uint8Array<ArrayBuffer> | null;
 	deliveredTo?: string | null;
+	/** Defaults to now */
+	received?: Date;
+	accountId?: string | null;
 }
 
 export interface IncomingAttachment {
@@ -115,6 +127,8 @@ export interface DeliverOptions {
 	read?: boolean;
 	starred?: boolean;
 	labels?: string[];
+	/** Whether the message may be older than others that are already stored */
+	isHistory?: boolean;
 }
 
 /**
@@ -125,7 +139,7 @@ export async function deliver(
 	db: Kysely<Schema>,
 	userId: string,
 	data: MessageData,
-	{ folder, read = false, starred = false, labels = [] }: DeliverOptions
+	{ folder, read = false, starred = false, labels = [], isHistory }: DeliverOptions
 ): Promise<string | null> {
 	const row = await db
 		.insertInto('emails')
@@ -142,7 +156,7 @@ export async function deliver(
 			bcc: JSON.stringify(data.bcc),
 			replyTo: JSON.stringify(data.replyTo ?? []),
 			verification: data.verification ? JSON.stringify(data.verification) : null,
-			threadId: await threadFor(db, userId, data),
+			threadId: await threadFor(db, userId, data, isHistory),
 			snippet: makeSnippet(data.text),
 		})
 		.onConflict(conflict => conflict.columns(['userId', 'digest']).doNothing())
@@ -184,8 +198,36 @@ export async function getEmail(id: string, db: Kysely<Schema> = database): Promi
 	return await db.selectFrom('emails').select(contentColumns).select(withAttachments).where('id', '=', id).executeTakeFirstOrThrow();
 }
 
+export interface StoredContext {
+	/** Whether the message just arrived, instead of being older than the connection to the mailbox it is from */
+	isNew: boolean;
+}
+
+export type StoredListener = (id: string, context: StoredContext) => void | Promise<void>;
+
+const storedListeners = new Set<StoredListener>();
+
+/** Runs a function after a received message is stored in a user's mailbox for the first time, wherever it came from. */
+export function onStored(listener: StoredListener): void {
+	storedListeners.add(listener);
+}
+
+/** Tell the owner and the listeners about a received message, once its transaction is committed */
+export async function messageStored(id: string, context: StoredContext = { isNew: true }): Promise<void> {
+	const listeners: StoredListener[] = [...storedListeners];
+	if (context.isNew) listeners.unshift(notifyReceived);
+
+	for (const listener of listeners) {
+		try {
+			await listener(id, context);
+		} catch (error) {
+			io.warn('email: could not process a received message:', io.errorText(error));
+		}
+	}
+}
+
 /** Tell the owner of a mailbox about a message they received */
-export async function notifyReceived(id: string): Promise<void> {
+async function notifyReceived(id: string): Promise<void> {
 	const email = await database
 		.selectFrom('emails')
 		.select(summaryColumns)
@@ -194,6 +236,12 @@ export async function notifyReceived(id: string): Promise<void> {
 		.executeTakeFirst();
 	if (!email) return;
 
+	const account = await database
+		.selectFrom('email_external_accounts')
+		.select('separate')
+		.where('id', '=', email.accountId ?? null)
+		.executeTakeFirst();
+
 	socketServer?.to(`user:${email.userId}`).emit('email.received', email);
 
 	if (email.folder != 'inbox' || email.read) return;
@@ -201,7 +249,7 @@ export async function notifyReceived(id: string): Promise<void> {
 	await notify(email.userId, {
 		title: email.from.name || email.from.address,
 		body: email.subject || email.snippet || undefined,
-		url: `/email/inbox/${email.id}`,
+		url: `/email/inbox/${email.id}${account?.separate ? '?account=' + email.accountId : ''}`,
 		tag: 'email:' + email.id,
 	});
 }

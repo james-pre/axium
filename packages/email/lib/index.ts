@@ -2,6 +2,7 @@ export { default as AddressChips } from './AddressChips.svelte';
 export { default as AttachmentList } from './AttachmentList.svelte';
 export { default as AttachmentPreview } from './AttachmentPreview.svelte';
 export { default as Composer } from './Composer.svelte';
+export { default as Invitation } from './Invitation.svelte';
 export { default as LabelChip } from './LabelChip.svelte';
 export { default as LabelMenu } from './LabelMenu.svelte';
 export { default as MessageBody } from './MessageBody.svelte';

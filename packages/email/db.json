@@ -128,7 +128,116 @@
 		{
 			"delta": true,
 			"scripts": [{ "when": "after", "path": "db-scripts/sync_events.sql" }]
+		},
+		{
+			"delta": true,
+			"add_tables": {
+				"email_external_accounts": {
+					"columns": {
+						"id": { "type": "uuid", "required": true, "primary": true, "default": "gen_random_uuid()" },
+						"userId": { "type": "uuid", "required": true, "references": "users.id", "onDelete": "cascade" },
+						"name": { "type": "text", "required": true },
+						"address": { "type": "text", "required": true },
+						"aliases": { "type": "text[]", "required": true, "default": "'{}'::text[]" },
+						"incoming": { "type": "jsonb", "required": true },
+						"outgoing": { "type": "jsonb" },
+						"credentials": { "type": "bytea", "required": true },
+						"separate": { "type": "boolean", "required": true, "default": false },
+						"keep": { "type": "boolean", "required": true, "default": false },
+						"since": { "type": "timestamptz" },
+						"devicesSince": { "type": "timestamptz" },
+						"created": { "type": "timestamptz", "required": true, "default": "now()" },
+						"synced": { "type": "timestamptz" },
+						"problem": { "type": "text" },
+						"failures": { "type": "integer", "required": true, "default": 0 },
+						"imported": { "type": "integer", "required": true, "default": 0 },
+						"total": { "type": "integer" },
+						"isImported": { "type": "boolean", "required": true, "default": false }
+					},
+					"constraints": {
+						"unique_email_account": { "type": "unique", "on": ["userId", "address"] }
+					}
+				},
+				"email_mailboxes": {
+					"columns": {
+						"id": { "type": "uuid", "required": true, "primary": true, "default": "gen_random_uuid()" },
+						"accountId": {
+							"type": "uuid",
+							"required": true,
+							"references": "email_external_accounts.id",
+							"onDelete": "cascade"
+						},
+						"path": { "type": "text", "required": true },
+						"role": {
+							"type": "text",
+							"check": "role IN ('inbox', 'sent', 'drafts', 'spam', 'trash', 'archive', 'all')"
+						},
+						"label": { "type": "text" },
+						"uidValidity": { "type": "bigint" },
+						"uidNext": { "type": "bigint" },
+						"firstNew": { "type": "bigint" },
+						"highestModseq": { "type": "bigint" },
+						"messages": { "type": "integer" },
+						"unseen": { "type": "integer" },
+						"checked": { "type": "timestamptz" }
+					},
+					"constraints": {
+						"unique_email_mailbox": { "type": "unique", "on": ["accountId", "path"] }
+					}
+				},
+				"email_remotes": {
+					"columns": {
+						"id": { "type": "uuid", "required": true, "primary": true, "default": "gen_random_uuid()" },
+						"accountId": {
+							"type": "uuid",
+							"required": true,
+							"references": "email_external_accounts.id",
+							"onDelete": "cascade"
+						},
+						"emailId": { "type": "uuid", "references": "emails.id", "onDelete": "set null" },
+						"digest": { "type": "bytea", "required": true },
+						"messageId": { "type": "text" },
+						"folder": { "type": "text", "required": true },
+						"read": { "type": "boolean", "required": true },
+						"starred": { "type": "boolean", "required": true },
+						"labels": { "type": "text[]", "required": true, "default": "'{}'::text[]" },
+						"draft": { "type": "text" },
+						"isDeleted": { "type": "boolean", "required": true, "default": false },
+						"missingSince": { "type": "timestamptz" }
+					},
+					"constraints": {
+						"unique_email_remote": { "type": "unique", "on": ["accountId", "digest"] }
+					}
+				},
+				"email_locations": {
+					"columns": {
+						"mailboxId": { "type": "uuid", "required": true, "references": "email_mailboxes.id", "onDelete": "cascade" },
+						"uid": { "type": "bigint", "required": true },
+						"remoteId": { "type": "uuid", "required": true, "references": "email_remotes.id", "onDelete": "cascade" },
+						"read": { "type": "boolean", "required": true },
+						"starred": { "type": "boolean", "required": true }
+					},
+					"constraints": {
+						"email_locations_key": { "type": "primary_key", "on": ["mailboxId", "uid"] }
+					}
+				}
+			},
+			"alter_tables": {
+				"emails": {
+					"add_columns": {
+						"accountId": { "type": "uuid", "references": "email_external_accounts.id", "onDelete": "cascade" }
+					}
+				}
+			},
+			"add_indexes": {
+				"emails_accountId_received": { "on": "emails", "columns": ["accountId", "received"] },
+				"emails_userId_inReplyTo": { "on": "emails", "columns": ["userId", "inReplyTo"] },
+				"email_remotes_emailId": { "on": "email_remotes", "columns": ["emailId"] },
+				"email_remotes_messageId": { "on": "email_remotes", "columns": ["accountId", "messageId"] },
+				"email_locations_remoteId": { "on": "email_locations", "columns": ["remoteId"] }
+			},
+			"scripts": [{ "when": "after", "path": "db-scripts/references_index.sql" }]
 		}
 	],
-	"wipe": ["emails", "email_attachments", "email_settings"]
+	"wipe": ["emails", "email_attachments", "email_settings", "email_external_accounts"]
 }

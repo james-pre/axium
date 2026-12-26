@@ -1,6 +1,6 @@
 import { serverConfigs } from '@axium/core';
 import { $API } from '@axium/core/api';
-import { Color } from '@axium/core/color';
+import { builtinColors, Color, encodeColor } from '@axium/core/color';
 import type {} from '@axium/core/plugins';
 import { addServerToClient } from '@axium/core/socket';
 import { UploadConfig } from '@axium/core/uploads';
@@ -128,7 +128,10 @@ export const EmailInit = z.object({
 	cc: composed.cc.default([]),
 	bcc: composed.bcc.default([]),
 	subject: composed.subject.default(''),
-	/** The sender's address, which only admins can choose freely */
+	/**
+	 * The sender's address, which can be of an external account. Only admins can choose freely.
+	 * Defaults to the address that received the message being replied to.
+	 */
 	from: z.email().max(255).nullish(),
 	inReplyTo: z.string().max(998).nullish(),
 	/** Save as a draft instead of sending */
@@ -165,6 +168,8 @@ export interface Verification extends z.infer<typeof Verification> {}
 export const Email = z.object({
 	id: z.uuid(),
 	userId: z.uuid(),
+	/** The external account a message is in, if it isn't in the user's mailbox on this server */
+	accountId: z.uuid().nullish(),
 	messageId: z.string().max(998),
 	inReplyTo: z.string().max(998).nullish(),
 	references: z.string().array(),
@@ -238,6 +243,8 @@ export const EmailListQuery = z.object({
 	folder: EmailFolder.optional(),
 	starred: z.boolean().optional(),
 	label: z.uuid().optional(),
+	/** Only list messages in this external account. Otherwise accounts that are separate mailboxes are left out. */
+	account: z.uuid().optional(),
 	/** List the latest message of each conversation */
 	conversations: z.boolean().default(false),
 	/** Words that must all appear, or filters like `from:name`, `to:name`, `subject:word`, `has:attachment`, `is:unread` */
@@ -251,6 +258,8 @@ export const EmailBulkDelete = z.object({
 	ids: z.uuid().array().max(500).default([]),
 	/** Permanently delete everything in this folder instead */
 	folder: z.literal(['trash', 'spam']).optional(),
+	/** The external account the folder is in, with the same meaning as when listing */
+	account: z.uuid().optional(),
 	/** Permanently delete the messages wherever they are, instead of moving the ones outside of trash there */
 	forever: z.boolean().default(false),
 });
@@ -296,23 +305,33 @@ export const Label = z.object({
 });
 export interface Label extends z.infer<typeof Label> {}
 
+/** The most labels a user can have */
+export const maxLabels = 200;
+
+export function newLabel(name: string, labels: Label[]): Label {
+	return { id: crypto.randomUUID(), name, color: encodeColor(builtinColors[labels.length % builtinColors.length], true) };
+}
+
 /** Changes received messages that match every condition that is set */
 export const Filter = z.object({
 	id: z.uuid(),
-	from: z.string().trim().max(255).optional(),
+	from: z.string().trim().max(255).optional().register(locales.zod, { key: 'email.settings.filter_from' }),
 	/** Matches any recipient, or the address the message was delivered to */
-	to: z.string().trim().max(255).optional(),
-	subject: z.string().trim().max(255).optional(),
+	to: z.string().trim().max(255).optional().register(locales.zod, { key: 'email.settings.filter_to' }),
+	subject: z.string().trim().max(255).optional().register(locales.zod, { key: 'email.settings.filter_subject' }),
 	/** Words the message has to include */
-	words: z.string().trim().max(255).optional(),
-	hasAttachment: z.boolean().optional(),
-	folder: z.literal(['archive', 'spam', 'trash']).optional(),
+	words: z.string().trim().max(255).optional().register(locales.zod, { key: 'email.settings.filter_words' }),
+	hasAttachment: z.boolean().optional().register(locales.zod, { key: 'email.settings.filter_attachment' }),
+	folder: z
+		.literal(['archive', 'spam', 'trash'])
+		.optional()
+		.register(locales.zod, { key: 'email.settings.filter_folder', prefix: 'email', placeholder: 'email.inbox' }),
 	/** IDs of labels to add */
 	labels: z.uuid().array().max(200).default([]),
-	read: z.boolean().default(false),
-	starred: z.boolean().default(false),
+	read: z.boolean().default(false).register(locales.zod, { key: 'email.settings.filter_read' }),
+	starred: z.boolean().default(false).register(locales.zod, { key: 'email.settings.filter_starred' }),
 	/** Never treat the message as spam */
-	trusted: z.boolean().default(false),
+	trusted: z.boolean().default(false).register(locales.zod, { key: 'email.settings.filter_trusted' }),
 });
 export interface Filter extends z.infer<typeof Filter> {}
 
@@ -321,10 +340,132 @@ export const EmailSettings = z.object({
 	signature: RichTextDocument.nullable(),
 	/** Addresses whose messages can always load remote images */
 	trustedSenders: z.string().max(255).array().max(10_000),
-	labels: Label.array().max(200),
+	labels: Label.array().max(maxLabels),
 	filters: Filter.array().max(500),
 });
 export interface EmailSettings extends z.infer<typeof EmailSettings> {}
+
+/** The feature that lets users connect external accounts */
+export const accountsFeature = 'email-external-accounts';
+
+export const MailServer = z.object({
+	host: z.string().trim().nonempty().max(253),
+	port: z.int().min(1).max(65535),
+	encryption: z.literal(['tls', 'starttls']).register(locales.zod, { prefix: 'email.encryption' }),
+	username: z.string().nonempty().max(255),
+	/** A certificate in PEM format that is trusted without being issued by a known authority */
+	certificate: z.string().max(20_000).nullish(),
+});
+export interface MailServer extends z.infer<typeof MailServer> {}
+
+export const MailServerInit = MailServer.extend({
+	/** Only optional when changing a server */
+	password: z.string().nonempty().max(1000).optional(),
+});
+export interface MailServerInit extends z.infer<typeof MailServerInit> {}
+
+/**
+ * Why something with an external account doesn't work.
+ * - `refused`: this server isn't allowed to connect to the address
+ * - `unreachable`: there is no connection
+ * - `certificate`: the certificate isn't trusted
+ * - `login`: the username or password is wrong
+ * - `unsupported`: it isn't the expected kind of server
+ * - `full`: this server doesn't allow more messages
+ * - `changes`: the other server didn't accept some changes
+ */
+export const accountProblems = ['refused', 'unreachable', 'certificate', 'login', 'unsupported', 'full', 'changes', 'unknown'] as const;
+
+export const AccountProblem = z.literal(accountProblems);
+export type AccountProblem = z.infer<typeof AccountProblem>;
+
+/** What the user can change about an external account */
+const accountOptions = {
+	/** Shown for the account and as the sender of its messages */
+	name: z.string().trim().nonempty().max(100),
+	/** Other addresses that belong to the account */
+	aliases: z.email().max(255).array().max(50),
+	/** Show the messages in their own mailbox instead of with all others */
+	separate: z.boolean(),
+	/** Keep messages on the other server when they are deleted forever here */
+	keep: z.boolean(),
+	/** Older messages aren't imported */
+	since: z.coerce.date().nullable(),
+};
+
+/** An account on another mail server, whose messages are kept in sync */
+export const EmailAccount = z.object({
+	id: z.uuid(),
+	userId: z.uuid(),
+	address: z.email().max(255),
+	...accountOptions,
+	incoming: MailServer,
+	/** Not set if messages can't be sent from this account */
+	outgoing: MailServer.nullable(),
+	created: z.coerce.date(),
+	/** When everything was last up to date */
+	synced: z.coerce.date().nullable(),
+	problem: AccountProblem.nullable(),
+	/** Whether everything that was already on the other server is here */
+	isImported: z.boolean(),
+	/** How many of the messages on the other server are here */
+	imported: z.int().nonnegative(),
+	total: z.int().nonnegative().nullable(),
+	/** Messages received before this aren't sent to devices that keep messages for offline use */
+	devicesSince: z.coerce.date().nullable(),
+});
+export interface EmailAccount extends z.infer<typeof EmailAccount> {}
+
+export const EmailAccountInit = z.object({
+	address: z.email().max(255),
+	name: accountOptions.name,
+	aliases: accountOptions.aliases.default([]),
+	separate: accountOptions.separate.default(false),
+	keep: accountOptions.keep.default(false),
+	since: accountOptions.since.default(null),
+	incoming: MailServerInit,
+	/** The password defaults to the one of the incoming server */
+	outgoing: MailServerInit.nullable(),
+});
+export interface EmailAccountInit extends z.input<typeof EmailAccountInit> {}
+
+export const EmailAccountChanges = z.object({ ...accountOptions, incoming: MailServerInit, outgoing: MailServerInit.nullable() }).partial();
+export interface EmailAccountChanges extends z.infer<typeof EmailAccountChanges> {}
+
+export const ServerCertificate = z.object({
+	pem: z.string(),
+	/** SHA-256 */
+	fingerprint: z.string(),
+	subject: z.string(),
+	issuer: z.string(),
+	validFrom: z.coerce.date(),
+	validTo: z.coerce.date(),
+});
+export interface ServerCertificate extends z.infer<typeof ServerCertificate> {}
+
+export const ServerCheck = z.object({
+	problem: AccountProblem.nullable(),
+	/** The certificate that isn't trusted, which the user can accept */
+	certificate: ServerCertificate.nullish(),
+});
+export interface ServerCheck extends z.infer<typeof ServerCheck> {}
+
+export const ServerChecks = z.object({ incoming: ServerCheck, outgoing: ServerCheck.nullable() });
+export interface ServerChecks extends z.infer<typeof ServerChecks> {}
+
+/** The servers of an account, along with its ID to check it using the saved passwords */
+export const ServerChecksInit = EmailAccountInit.pick({ incoming: true, outgoing: true }).extend({ accountId: z.uuid().optional() });
+
+/** Servers that an address likely uses */
+export const SuggestedServers = z.object({
+	incoming: MailServer.omit({ certificate: true }),
+	outgoing: MailServer.omit({ certificate: true }),
+});
+export interface SuggestedServers extends z.infer<typeof SuggestedServers> {}
+
+/** An IP address or a range of them, which can be followed by a port */
+export const allowedAddressPattern =
+	/^(?:\[[\da-f:.]+(?:\/\d{1,3})?\]|[\d.]+(?:\/\d{1,2})?)(?::\d{1,5})?$|^[\da-f:.]*:[\da-f:.]*:[\da-f:.]*(?:\/\d{1,3})?$/i;
 
 export const EmailConfig = z
 	.object({
@@ -356,6 +497,21 @@ export const EmailConfig = z
 			attachments_size: z.number().min(1),
 		}),
 		uploads: UploadConfig,
+		/** Accounts on other mail servers that users connect */
+		accounts: z
+			.object({
+				/** How many a user can connect */
+				user_max: z.int().min(0),
+				/** Maximum size of the messages imported for a user in MB. Set to zero for no limit */
+				user_size: z.number().min(0),
+				/** Maximum number of accounts that are connected at once */
+				max_connections: z.int().min(1),
+				/** How often everything other than the inbox is checked */
+				interval: zt.duration().min({ minutes: 1 }),
+				/** Loopback, private and other reserved addresses that can be connected to, such as `127.0.0.1:1143` or `10.0.0.0/8` */
+				allowed_addresses: z.string().regex(allowedAddressPattern).array(),
+			})
+			.register(locales.zod, { feature: accountsFeature }),
 	})
 	.register(locales.zod, { prefix: 'email.config' });
 export interface EmailConfig extends z.infer<typeof EmailConfig> {}
@@ -412,6 +568,40 @@ declare module '@axium/core/socket' {
 
 addServerToClient({ 'email.received': [Email] });
 
+export const invitationAnswers = ['accepted', 'tentative', 'declined'] as const;
+
+/** An event that a message is about */
+export const Invitation = z.object({
+	/** What the message is for: inviting, canceling, answering or only sharing an event */
+	kind: z.literal(['request', 'cancel', 'reply', 'publish']),
+	summary: z.string(),
+	location: z.string().nullable(),
+	start: z.coerce.date(),
+	end: z.coerce.date(),
+	isAllDay: z.boolean(),
+	/** Describes how the event repeats */
+	recurrence: z.string().nullable(),
+	organizer: Mailbox.nullable(),
+	attendees: Mailbox.extend({ status: z.literal(['needs-action', ...invitationAnswers]) }).array(),
+	/** The user's answer, or `null` if the event isn't in their calendar */
+	status: z.literal(['needs-action', ...invitationAnswers]).nullable(),
+	/** The user's version of the event */
+	eventId: z.uuid().nullable(),
+	/** Whether the user already has a later version */
+	isOutdated: z.boolean(),
+	canAnswer: z.boolean(),
+});
+export interface Invitation extends z.infer<typeof Invitation> {}
+
+/** Whether a message may be about an event */
+export function hasInvitation({ attachments }: Pick<Email, 'attachments'>): boolean {
+	return attachments.some(isCalendarFile);
+}
+
+export function isCalendarFile({ contentType, filename }: Pick<Attachment, 'contentType' | 'filename'>): boolean {
+	return /^(text\/calendar|application\/ics)\b/i.test(contentType) || filename.toLowerCase().endsWith('.ics');
+}
+
 const EmailAPI = {
 	'users/:id/email': {
 		GET: [EmailListQuery, Email.array()],
@@ -420,7 +610,24 @@ const EmailAPI = {
 		DELETE: [EmailBulkDelete, z.object({})],
 	},
 	'users/:id/email/counts': {
-		GET: EmailCounts,
+		GET: [z.object({ account: z.uuid().optional() }), EmailCounts],
+	},
+	'users/:id/email/accounts': {
+		GET: EmailAccount.array(),
+		PUT: [EmailAccountInit, EmailAccount],
+	},
+	'users/:id/email/accounts/check': {
+		POST: [ServerChecksInit, ServerChecks],
+	},
+	'users/:id/email/accounts/servers': {
+		GET: [z.object({ address: z.email().max(255) }), SuggestedServers],
+	},
+	'email/accounts/:id': {
+		PATCH: [EmailAccountChanges, EmailAccount],
+		DELETE: EmailAccount,
+	},
+	'email/accounts/:id/sync': {
+		POST: z.object({}),
 	},
 	'users/:id/email/addresses': {
 		GET: [z.object({ query: z.string().min(1).max(255) }), Mailbox.array()],
@@ -446,6 +653,11 @@ const EmailAPI = {
 	},
 	'email/:id/attachments/:attachmentId/file': {
 		PUT: [SaveToFiles, z.object({ itemId: z.uuid() })],
+	},
+	// This is only available on servers with @axium/calendar
+	'email/:id/invitation': {
+		GET: z.object({ invitation: Invitation.nullable() }),
+		PUT: [z.object({ status: z.literal(invitationAnswers) }), z.object({ invitation: Invitation.nullable() })],
 	},
 	'email/:id/headers': {
 		GET: z.object({ headers: z.string().nullable() }),

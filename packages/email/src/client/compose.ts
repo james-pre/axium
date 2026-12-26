@@ -2,6 +2,7 @@ import { fetchAPI, text } from '@axium/client';
 import { origin } from '@axium/client/requests';
 import type { User } from '@axium/core';
 import { emptyDocument, type RichTextDocument } from '@axium/rich-text';
+import { addressesOf, findAccount, type Owner } from './accounts.js';
 import { Mailbox, type Attachment, type Email, type EmailInit, type Quote } from '../common.js';
 
 /** A message being written */
@@ -21,7 +22,7 @@ export interface Composition {
 	attachmentsFrom: string | null;
 }
 
-export type Author = Pick<User, 'id' | 'username' | 'isAdmin'>;
+export type Author = Pick<User, 'id' | 'username' | 'isAdmin'> & Owner;
 
 export function mailDomain(): string {
 	return new URL(origin).hostname;
@@ -32,8 +33,15 @@ export function ownAddress(user: Pick<User, 'username'>): string {
 }
 
 /** Whether an address belongs to a user, including with a `+tag` */
-export function isOwnAddress(user: Pick<User, 'username'>, address: string): boolean {
-	return address.toLowerCase().replace(/\+[^@]*(?=@)/, '') == ownAddress(user).toLowerCase();
+export function isOwnAddress(user: Owner, address: string): boolean {
+	const plain = address.toLowerCase().replace(/\+[^@]*(?=@)/, '');
+	return plain == ownAddress(user).toLowerCase() || !!user.accounts?.some(account => addressesOf(account).includes(plain));
+}
+
+/** Addresses that a user can choose to send messages from */
+export function sendingAddresses(user: Owner): string[] {
+	const accounts = user.accounts?.filter(({ outgoing }) => outgoing) ?? [];
+	return [ownAddress(user), ...accounts.flatMap(addressesOf)];
 }
 
 export function mailboxText({ name, address }: Mailbox): string {
@@ -73,10 +81,12 @@ function withSignature(signature?: RichTextDocument | null): RichTextDocument {
 	return signature ? { type: 'doc', content: [{ type: 'paragraph' }, ...signature.content] } : emptyDocument();
 }
 
-export function newMessage(user: Author, signature?: RichTextDocument | null): Composition {
+/** @param accountId The external account that the message is sent from if possible */
+export function newMessage(user: Author, signature?: RichTextDocument | null, accountId?: string | null): Composition {
+	const account = findAccount(user, accountId);
 	return {
 		draftId: null,
-		from: ownAddress(user),
+		from: account?.outgoing ? account.address : ownAddress(user),
 		to: [],
 		cc: [],
 		bcc: [],
@@ -89,8 +99,15 @@ export function newMessage(user: Author, signature?: RichTextDocument | null): C
 	};
 }
 
-/** The address a reply is sent from, which for admins can be another one that the message was sent to */
+/** The address a reply is sent from, which is the one that received the message if the user can send as it */
 function replyFrom(user: Author, email: Email): string {
+	const account = findAccount(user, email.accountId);
+	if (account?.outgoing) {
+		const own = [email.deliveredTo, email.from.address].map(address => address?.toLowerCase());
+		return addressesOf(account).find(address => own.includes(address)) ?? account.address;
+	}
+	if (account) return ownAddress(user);
+
 	const address = isOwnAddress(user, email.from.address) || !email.deliveredTo ? null : email.deliveredTo;
 	return address && (user.isAdmin || isOwnAddress(user, address)) ? address : ownAddress(user);
 }

@@ -7,7 +7,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
 import PostalMime, { type Address as ParsedAddress, type Attachment as ParsedAttachment, type Email as ParsedEmail } from 'postal-mime';
-import { encodeUTF8 } from 'utilium';
+import { decodeUTF8, encodeUTF8 } from 'utilium';
 import { Mailbox, type Verification } from '../common.js';
 import { deliveryOptions } from './filters.js';
 import { textFromHTML } from './html.js';
@@ -15,7 +15,7 @@ import {
 	addAttachment,
 	copyAttachments,
 	deliver,
-	notifyReceived,
+	messageStored,
 	recipientsOf,
 	type DeliverOptions,
 	type IncomingAttachment,
@@ -112,18 +112,29 @@ function toAttachment({ filename, mimeType, content, contentId, disposition, rel
 	};
 }
 
+/** Leaves out the unnamed copy of a calendar file that invitations have for mail apps. */
+function withoutCalendarCopies(attachments: ParsedAttachment[]): ParsedAttachment[] {
+	const textOf = ({ content }: ParsedAttachment) => (typeof content == 'string' ? content : decodeUTF8(new Uint8Array(content))).trim();
+	return attachments.filter(
+		attachment =>
+			attachment.filename ||
+			attachment.mimeType != 'text/calendar' ||
+			!attachments.some(other => other.filename?.endsWith('.ics') && textOf(other) == textOf(attachment))
+	);
+}
+
 export interface ReceivedMessage {
 	data: MessageData;
 	attachments: IncomingAttachment[];
 }
 
-function parsedMessage(parsed: ParsedEmail, envelope: Envelope): ReceivedMessage {
-	const sender = Mailbox.safeParse({ address: envelope.sender });
+function parsedMessage(parsed: ParsedEmail, senderAddress?: string): ReceivedMessage {
+	const sender = Mailbox.safeParse({ address: senderAddress });
 
 	const html = parsed.html ? cleanText(parsed.html) : null;
 	const text = parsed.text?.trim() ? cleanText(parsed.text).trimEnd() : html && textFromHTML(html);
 
-	const attachments = parsed.attachments.map(toAttachment);
+	const attachments = withoutCalendarCopies(parsed.attachments).map(toAttachment);
 	for (const attachment of attachments) attachment.inline &&= !!html?.includes('cid:' + attachment.contentId);
 
 	return {
@@ -134,7 +145,7 @@ function parsedMessage(parsed: ParsedEmail, envelope: Envelope): ReceivedMessage
 			from: toMailbox(parsed.from) ?? sender.data ?? { name: 'Unknown sender', address: 'unknown@invalid.invalid' },
 			to: toMailboxes(parsed.to),
 			cc: toMailboxes(parsed.cc),
-			bcc: [],
+			bcc: toMailboxes(parsed.bcc),
 			replyTo: toMailboxes(parsed.replyTo),
 			subject: cleanLine(parsed.subject ?? '', 998),
 			text,
@@ -148,11 +159,11 @@ function parsedMessage(parsed: ParsedEmail, envelope: Envelope): ReceivedMessage
 }
 
 /** Stands in for a message that can't be parsed, with the whole message attached */
-async function unreadableMessage(path: string, envelope: Envelope, reason: string): Promise<ReceivedMessage> {
+function unreadableMessage(content: Uint8Array<ArrayBuffer>, senderAddress: string | undefined, reason: string): ReceivedMessage {
 	return {
 		data: {
 			messageId: `<${randomUUID()}@${hostname()}>`,
-			from: Mailbox.safeParse({ address: envelope.sender }).data ?? { name: 'Unknown sender', address: 'unknown@invalid.invalid' },
+			from: Mailbox.safeParse({ address: senderAddress }).data ?? { name: 'Unknown sender', address: 'unknown@invalid.invalid' },
 			to: [],
 			cc: [],
 			bcc: [],
@@ -161,19 +172,17 @@ async function unreadableMessage(path: string, envelope: Envelope, reason: strin
 			date: new Date(),
 			size: 0,
 		},
-		attachments: [
-			{ filename: 'message.eml', contentType: 'message/rfc822', inline: false, content: new Uint8Array(await readFile(path)) },
-		],
+		attachments: [{ filename: 'message.eml', contentType: 'message/rfc822', inline: false, content }],
 	};
 }
 
-export async function parseMessage(path: string, envelope: Envelope): Promise<ReceivedMessage> {
+/** @param senderAddress Who sent the message, if it doesn't say so itself */
+export async function parseMessage(content: Uint8Array<ArrayBuffer>, senderAddress?: string): Promise<ReceivedMessage> {
 	try {
-		const parsed = await PostalMime.parse(new Uint8Array(await readFile(path)));
-		return parsedMessage(parsed, envelope);
+		return parsedMessage(await PostalMime.parse(content), senderAddress);
 	} catch (error) {
 		io.warn('email: received a message that could not be parsed:', io.errorText(error));
-		return await unreadableMessage(path, envelope, cleanText(io.errorText(error)));
+		return unreadableMessage(content, senderAddress, cleanText(io.errorText(error)));
 	}
 }
 
@@ -190,7 +199,7 @@ let active = 0;
 const waiting: (() => void)[] = [];
 
 /** Run a task once fewer than {@link maxConcurrent} others are running */
-async function limited<T>(run: () => Promise<T>): Promise<T> {
+export async function limited<T>(run: () => Promise<T>): Promise<T> {
 	if (active >= maxConcurrent) {
 		const { promise, resolve } = Promise.withResolvers<void>();
 		waiting.push(resolve);
@@ -214,14 +223,13 @@ export async function receive(path: string, envelope: Envelope, resolver?: DNSRe
 	const verification = await verify(path, envelope, resolver);
 	const stored = await limited(() => store(path, envelope, verification));
 
-	for (const id of stored) {
-		void notifyReceived(id).catch(error => io.warn('email: could not notify about a message:', io.errorText(error)));
-	}
+	for (const id of stored) void messageStored(id);
 }
 
 /** Store a checked message, returning the IDs of the stored copies */
 async function store(path: string, envelope: Envelope, verification: Verification): Promise<string[]> {
-	const { data, attachments } = await parseMessage(path, envelope);
+	const { data, attachments } = await parseMessage(new Uint8Array(await readFile(path)), envelope.sender);
+	data.bcc = [];
 
 	if ((data.headers?.match(/^received:/gim)?.length ?? 0) > maxHops) throw new SMTPError(554, 'Too many hops, this message is looping');
 

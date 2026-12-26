@@ -12,7 +12,7 @@ import {
 	makeSnippet,
 	type Attachment as EmailAttachment,
 } from '../common.js';
-import { changeEmails, deleteEmails, type BulkChanges } from './actions.js';
+import { changeEmails, deleteEmails, withChanges, type BulkChanges } from './actions.js';
 import { removeAttachment } from './attachments.js';
 import { toInit, type Composition } from './compose.js';
 
@@ -117,17 +117,13 @@ const change = defineChange('email.change', {
 		for (const id of ids) {
 			const email = objects.find('emails', id);
 			if (!email) continue;
-			const { folder = email.folder, ...flags } = changes;
-			objects.put('emails', {
-				...email,
-				...flags,
-				folder: email.folder == 'drafts' ? email.folder : folder,
-				labels: [...new Set([...email.labels, ...addLabels])].filter(label => !removeLabels.includes(label)),
-			});
+			objects.put('emails', withChanges(email, { ...changes, addLabels, removeLabels }));
 		}
 	},
-	async send({ userId, ids, changes, addLabels, removeLabels }) {
-		return saved('emails', ...(await changeEmails(userId, ids, { ...changes, addLabels, removeLabels })));
+	async send({ userId, ids, changes, addLabels, removeLabels }, objects) {
+		const changed = await changeEmails(userId, ids, { ...changes, addLabels, removeLabels });
+		// Older messages of external accounts aren't kept on devices
+		return saved('emails', ...changed.filter(({ id }) => objects.find('emails', id)));
 	},
 });
 

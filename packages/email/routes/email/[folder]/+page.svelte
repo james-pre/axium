@@ -65,7 +65,7 @@
 	);
 
 	async function open(email: Email) {
-		if (email.folder != 'drafts') return await goto(`/email/${data.folder}/${email.id}`);
+		if (email.folder != 'drafts') return await goto(app.link(`${data.folder}/${email.id}`));
 		try {
 			app.composer()?.editDraft(await fetchAPI('GET', 'email/:id', {}, email.id));
 		} catch (error) {
@@ -104,7 +104,7 @@
 		const message = text('email.empty_confirm', { folder: title });
 		if (!(await confirm(message, { danger: true, confirmText: text('email.delete_forever') }))) return;
 		await toastStatus(
-			fetchAPI('DELETE', 'users/:id/email', { folder, ids: [] }, app.user.id).then(() => refreshAll()),
+			fetchAPI('DELETE', 'users/:id/email', { folder, account: data.query.account, ids: [] }, app.user.id).then(() => refreshAll()),
 			text('email.toast_deleted')
 		);
 	}

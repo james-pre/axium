@@ -4,7 +4,15 @@
 	import { Icon } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import { toast, toastStatus } from '@axium/client/toast';
-	import { changeEmails, deleteEmails, isDeletedForever, isTrusted, moveActions, type BulkChanges } from '@axium/email/client';
+	import {
+		changeEmails,
+		deleteEmails,
+		isDeletedForever,
+		isTrusted,
+		moveActions,
+		shownAccount,
+		type BulkChanges,
+	} from '@axium/email/client';
 	import type { Email } from '@axium/email/common';
 	import { LabelMenu, ThreadMessage } from '@axium/email/components';
 	import { getContext, untrack } from 'svelte';
@@ -31,7 +39,8 @@
 
 	const focused = $derived(thread.find(email => email.id == data.id) ?? thread.at(-1)!);
 	const last = $derived(thread.findLast(email => email.folder != 'drafts') ?? focused);
-	const back = $derived(`/email/${data.folder}`);
+	const account = $derived(shownAccount(app.user, focused));
+	const back = $derived(app.link(data.folder));
 
 	/** The messages that actions apply to, which are the ones in the same folder */
 	const affected = $derived(thread.filter(email => email.folder == focused.folder));
@@ -137,6 +146,9 @@
 	</div>
 
 	<h2 class="subject">{focused.subject || text('email.no_subject')}</h2>
+	{#if account}
+		<span class="subtle icon-text"><Icon i="at" --size="14px" /> {account.name}</span>
+	{/if}
 
 	<div class="thread">
 		{#each thread as email, i (email.id)}

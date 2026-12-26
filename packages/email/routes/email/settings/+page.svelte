@@ -1,14 +1,18 @@
 <script lang="ts">
+	import { refreshAll } from '$app/navigation';
 	import { text } from '@axium/client';
 	import { ColorPicker, Icon } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import { toast } from '@axium/client/toast';
 	import { describeActions, describeConditions, newLabel, toSignature, withFilter, withoutLabel } from '@axium/email/client';
+	import feature from '@axium/core/features';
+	import { accountsFeature } from '@axium/email/common';
 	import type { EmailSettings, Filter, Label } from '@axium/email/common';
 	import { emptyDocument } from '@axium/rich-text';
 	import { RichText } from '@axium/rich-text/components';
 	import { getContext } from 'svelte';
 	import { emailApp, type EmailApp } from '../context.js';
+	import Accounts from './Accounts.svelte';
 	import FilterDialog from './FilterDialog.svelte';
 
 	const app = getContext<EmailApp>(emailApp);
@@ -129,6 +133,10 @@
 			{/each}
 			<button type="button" onclick={() => (editedFilter = 'new')}>{text('email.settings.filter_add')}</button>
 		</section>
+
+		{#if feature(accountsFeature)}
+			<Accounts userId={app.user.id} accounts={app.user.accounts ?? []} onchange={() => refreshAll()} />
+		{/if}
 
 		{#if settings.trustedSenders.length}
 			<section>

@@ -8,6 +8,8 @@ export interface EmailApp {
 	readonly settings: EmailSettings;
 	/** The layout's Composer instance */
 	composer(): ReturnType<typeof Composer> | undefined;
+	/** The address of a page with the opened mailbox, such as a folder */
+	link(path: string, search?: string): string;
 	/** Search the opened folder, or stop searching it if `value` is empty */
 	search(value: string): void;
 	focusSearch(): void;

@@ -3,8 +3,9 @@
 	import { Icon, Popover } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import { mailboxText, verificationSummary } from '@axium/email/client';
-	import type { Email, Label } from '@axium/email/common';
+	import { hasInvitation, type Email, type Label } from '@axium/email/common';
 	import AttachmentList from './AttachmentList.svelte';
+	import Invitation from './Invitation.svelte';
 	import LabelChip from './LabelChip.svelte';
 	import MessageBody from './MessageBody.svelte';
 
@@ -136,6 +137,8 @@
 				<span>{verification.text}</span>
 			</span>
 		{/if}
+
+		{#if hasInvitation(email)}<Invitation {email} />{/if}
 
 		<MessageBody {email} {trusted} {ontrust} />
 

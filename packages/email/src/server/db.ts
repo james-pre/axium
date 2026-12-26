@@ -5,7 +5,7 @@ import type { ColumnType, ExpressionBuilder, Generated } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { pick } from 'utilium';
 import type schema from '../../db.json';
-import type { Attachment, EmailFolder, Filter, Label, Mailbox, Quote, Verification } from '../common.js';
+import type { AccountProblem, Attachment, EmailFolder, Filter, Label, Mailbox, MailServer, Quote, Verification } from '../common.js';
 import type { Schema } from '@axium/server/database';
 
 type _DB = FromSchemaFile<typeof schema>;
@@ -15,7 +15,10 @@ type JSONColumn<T> = ColumnType<T, string | T, string | T>;
 type OptionalJSONColumn<T> = ColumnType<T | null, string | null | undefined, string | null>;
 
 declare module '@axium/server/database' {
-	export interface Schema extends Omit<_DB, 'emails' | 'email_settings'> {
+	export interface Schema extends Omit<
+		_DB,
+		'emails' | 'email_settings' | 'email_external_accounts' | 'email_mailboxes' | 'email_remotes'
+	> {
 		emails: Omit<_DB['emails'], 'from' | 'to' | 'cc' | 'bcc' | 'replyTo' | 'content' | 'quote' | 'verification' | 'folder'> & {
 			from: JSONColumn<Mailbox>;
 			to: JSONColumn<Mailbox[]>;
@@ -32,13 +35,24 @@ declare module '@axium/server/database' {
 			labels: ColumnType<Label[], string | undefined, string>;
 			filters: ColumnType<Filter[], string | undefined, string>;
 		};
+		email_external_accounts: Omit<_DB['email_external_accounts'], 'incoming' | 'outgoing' | 'problem'> & {
+			incoming: ColumnType<MailServer, string, string>;
+			outgoing: OptionalJSONColumn<MailServer>;
+			problem: AccountProblem | null | undefined;
+		};
+		email_mailboxes: Omit<_DB['email_mailboxes'], 'role'> & { role: MailboxRole | null | undefined };
+		email_remotes: Omit<_DB['email_remotes'], 'folder'> & { folder: EmailFolder };
 	}
 }
+
+/** What a mailbox on another server is for, where `all` has every message whether or not it is also in others */
+export type MailboxRole = EmailFolder | 'all';
 
 /** The columns needed to list messages, which leave out their content */
 export const summaryColumns = [
 	'id',
 	'userId',
+	'accountId',
 	'messageId',
 	'inReplyTo',
 	'references',
@@ -76,6 +90,21 @@ export function withAttachments(eb: ExpressionBuilder<Schema, 'emails'>) {
 }
 
 addSyncObjectType('emails', {
+	columns: [...summaryColumns, 'text'],
 	queryAdditions: qb => qb.select(withAttachments),
 	parse: email => pick(email, ...summaryColumns, 'text', 'attachments'),
+	// Only the newest messages of external accounts are kept on devices
+	access: user => eb =>
+		eb.and([
+			eb('emails.userId', '=', user.id),
+			eb.not(
+				eb.exists(
+					eb
+						.selectFrom('email_external_accounts')
+						.select('email_external_accounts.id')
+						.whereRef('email_external_accounts.id', '=', 'emails.accountId')
+						.whereRef('emails.received', '<', 'email_external_accounts.devicesSince')
+				)
+			),
+		]),
 });

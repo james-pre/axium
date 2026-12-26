@@ -28,14 +28,17 @@ export function viewCount(view: View, counts: EmailCounts): number {
 	return view == 'inbox' || view == 'spam' || view == 'drafts' ? counts[view] : 0;
 }
 
-/** What to list for a view */
-export function viewQuery(view: View, search?: string): Partial<EmailListQuery> {
-	if (view.startsWith(labelPrefix)) return { label: view.slice(labelPrefix.length), search, conversations: true };
-	if (view == 'starred') return { starred: true, search, conversations: true };
+/**
+ * What to list for a view
+ * @param account The separate account that is shown
+ */
+export function viewQuery(view: View, search?: string, account?: string): Partial<EmailListQuery> {
+	if (view.startsWith(labelPrefix)) return { account, label: view.slice(labelPrefix.length), search, conversations: true };
+	if (view == 'starred') return { account, starred: true, search, conversations: true };
 
 	// Searching covers every folder, except for ones that aren't searched otherwise
 	const separate = view == 'trash' || view == 'spam' || view == 'drafts';
-	return { folder: search && !separate ? undefined : (view as EmailFolder), search, conversations: view != 'drafts' };
+	return { account, folder: search && !separate ? undefined : (view as EmailFolder), search, conversations: view != 'drafts' };
 }
 
 function matcher(search: string): (email: Email) => boolean {

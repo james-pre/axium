@@ -2,7 +2,16 @@
 	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
 	import { Icon } from '@axium/client/components';
-	import { correspondents, isDeletedForever, isUnread, moveActions, shortDate, type Author, type BulkChanges } from '@axium/email/client';
+	import {
+		correspondents,
+		isDeletedForever,
+		isUnread,
+		moveActions,
+		shortDate,
+		shownAccount,
+		type Author,
+		type BulkChanges,
+	} from '@axium/email/client';
 	import type { Email, Label } from '@axium/email/common';
 	import LabelChip from './LabelChip.svelte';
 
@@ -32,6 +41,7 @@
 	const id = $props.id();
 
 	const unread = $derived(isUnread(email));
+	const account = $derived(shownAccount(user, email));
 	const listed = $derived(email.attachments.filter(attachment => !attachment.inline));
 
 	function onkeydown(event: KeyboardEvent) {
@@ -100,6 +110,9 @@
 			<span class="snippet subtle">{email.snippet}</span>
 		{/if}
 	</span>
+	{#if account}
+		<span class="account subtle" title={account.address}>{account.name}</span>
+	{/if}
 	{#if email.verification?.result == 'fail'}
 		<Icon i="triangle-exclamation" --size="14px" --fill="var(--fg-warning)" title={text('email.unverified')} />
 	{/if}
@@ -199,9 +212,18 @@
 		font-weight: normal;
 	}
 
-	.date {
+	.date,
+	.account {
 		flex-shrink: 0;
 		font-size: 0.85em;
+	}
+
+	.account {
+		max-width: 10em;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-weight: normal;
 	}
 
 	@media (width < 700px) {

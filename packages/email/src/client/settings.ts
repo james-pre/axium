@@ -1,7 +1,10 @@
 import { text } from '@axium/client';
-import { builtinColors, encodeColor } from '@axium/core/color';
 import { toPlainText, type RichTextDocument } from '@axium/rich-text';
+import * as locales from '@james-pre/locales';
+import * as z from 'zod';
 import { Filter, type Email, type EmailSettings, type Label } from '../common.js';
+
+export { newLabel } from '../common.js';
 
 export const defaultSettings: EmailSettings = { signature: null, trustedSenders: [], labels: [], filters: [] };
 
@@ -13,10 +16,6 @@ export function isTrusted(email: Email, { trustedSenders }: Pick<EmailSettings, 
 /** The signature to save, which is nothing when it is blank */
 export function toSignature(content: RichTextDocument): RichTextDocument | null {
 	return toPlainText(content).trim() ? content : null;
-}
-
-export function newLabel(name: string, labels: Label[]): Label {
-	return { id: crypto.randomUUID(), name, color: encodeColor(builtinColors[labels.length % builtinColors.length], true) };
 }
 
 /** The settings to change to delete a label */
@@ -35,10 +34,30 @@ export function newFilter(): Filter {
 	return { id: crypto.randomUUID(), labels: [], read: false, starred: false, trusted: false };
 }
 
+/** The form for a filter, where labels are chosen from the user's */
+export function filterForm(labels: Label[]) {
+	const actions = Filter.pick({ folder: true, read: true, starred: true, trusted: true });
+	const options: Record<string, string> = {};
+	for (const { id, name } of labels) options[Object.hasOwn(options, name) ? `${name} (${id})` : name] = id;
+
+	return z.object({
+		conditions: Filter.pick({ from: true, to: true, subject: true, words: true, hasAttachment: true }).register(locales.zod, {
+			key: 'email.settings.filter_conditions',
+		}),
+		actions: (labels.length
+			? actions.extend({
+					labels: z.enum(options).array().register(locales.zod, { key: 'email.settings.filter_labels' }),
+				})
+			: actions
+		).register(locales.zod, { key: 'email.settings.filter_actions' }),
+	});
+}
+
 /** Checks a filter that the user filled in, throwing if it would not do anything. */
 export function parseFilter(draft: Filter): Filter {
 	const filter = { ...draft };
 	for (const condition of filterConditions) filter[condition] = filter[condition]?.trim() || undefined;
+	filter.hasAttachment ||= undefined;
 
 	if (filterConditions.every(condition => !filter[condition]) && !filter.hasAttachment)
 		throw new Error(text('email.settings.filter_needs_condition'));

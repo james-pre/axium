@@ -1,6 +1,6 @@
 import { fetchAPI, text } from '@axium/client';
-import type { User } from '@axium/core';
 import type { Email, EmailFolder } from '../common.js';
+import type { Owner } from './accounts.js';
 import { isOwnAddress } from './compose.js';
 
 export interface MoveAction {
@@ -11,12 +11,12 @@ export interface MoveAction {
 }
 
 /** Where a message goes when it is taken out of trash, spam or the archive */
-function originalFolder(user: Pick<User, 'username'>, email: Email): 'sent' | 'inbox' {
+function originalFolder(user: Owner, email: Email): 'sent' | 'inbox' {
 	return !email.deliveredTo && isOwnAddress(user, email.from.address) ? 'sent' : 'inbox';
 }
 
 /** The folders that messages can be moved to, given the folder they are in */
-export function moveActions(user: Pick<User, 'username'>, email: Email): MoveAction[] {
+export function moveActions(user: Owner, email: Email): MoveAction[] {
 	const actions: MoveAction[] = [];
 
 	if (email.folder == 'spam') actions.push({ folder: 'inbox', icon: 'inbox', text: text('email.not_spam') });
@@ -39,7 +39,7 @@ export function moveActions(user: Pick<User, 'username'>, email: Email): MoveAct
 }
 
 /** Moves that are possible for every one of some messages */
-export function commonMoves(user: Pick<User, 'username'>, emails: Email[]): MoveAction[] {
+export function commonMoves(user: Owner, emails: Email[]): MoveAction[] {
 	const [first, ...rest] = emails.map(email => moveActions(user, email));
 	return first?.filter(({ folder }) => rest.every(actions => actions.some(action => action.folder == folder))) ?? [];
 }
@@ -65,6 +65,16 @@ export interface BulkChanges {
 	starred?: boolean;
 	addLabels?: string[];
 	removeLabels?: string[];
+}
+
+/** A message with some changes, where drafts stay drafts */
+export function withChanges(email: Email, { folder, addLabels = [], removeLabels = [], ...flags }: BulkChanges): Email {
+	return {
+		...email,
+		...flags,
+		folder: email.folder == 'drafts' ? email.folder : (folder ?? email.folder),
+		labels: [...new Set([...email.labels, ...addLabels])].filter(label => !removeLabels.includes(label)),
+	};
 }
 
 /** Changes messages, resulting in them without their content. */

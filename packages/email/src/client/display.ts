@@ -1,12 +1,12 @@
 import { text } from '@axium/client';
 import { origin } from '@axium/client/requests';
-import type { User } from '@axium/core';
 import type { Email } from '../common.js';
 import { attachmentURL } from './attachments.js';
+import type { Owner } from './accounts.js';
 import { isOwnAddress } from './compose.js';
 
 /** Who a listed message is shown as being from, or to if the user wrote it */
-export function correspondents(user: Pick<User, 'username'>, { folder, to, from, conversation }: Email): string {
+export function correspondents(user: Owner, { folder, to, from, conversation }: Email): string {
 	if (folder == 'drafts' || (folder == 'sent' && !conversation?.unread && conversation?.count == 1))
 		return to.map(mailbox => mailbox.name || mailbox.address).join(', ') || text('email.no_recipients');
 	if (conversation && conversation.senders.length > 1) return conversation.senders.join(', ');

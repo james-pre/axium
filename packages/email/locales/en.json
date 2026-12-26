@@ -3,6 +3,75 @@
 		"email": "Email"
 	},
 	"email": {
+		"accounts": {
+			"$title": "External accounts",
+			"add": "Add account",
+			"address": "Email address",
+			"aliases": "Other addresses",
+			"aliases_help": "Other addresses that belong to this account. You can also send from them.",
+			"can_send": "Send messages from this account",
+			"certificate_accept": "Trust this certificate",
+			"certificate_expires": "Expires {date}",
+			"certificate_fingerprint": "SHA-256 fingerprint: {fingerprint}",
+			"certificate_help": "The certificate of {host} isn't from a known authority. Only trust it if this is your own server and the fingerprint matches.",
+			"certificate_saved": "Only the certificate you accepted is trusted for {host}.",
+			"check": {
+				"certificate": "The certificate of {host} isn't trusted.",
+				"changes": "{host} refused a change.",
+				"full": "There is no space for more messages.",
+				"login": "{host} doesn't accept this username and password.",
+				"refused": "This server isn't allowed to connect to {host} on port {port}. An administrator can allow private addresses.",
+				"unknown": "Something went wrong while connecting to {host}.",
+				"unreachable": "Could not connect to {host} on port {port}.",
+				"unsupported": "{host} on port {port} isn't the right kind of server, or doesn't support this kind of encryption."
+			},
+			"checking": "Checking...",
+			"connected": "Account connected",
+			"connecting": "Connecting",
+			"edit": "Edit account",
+			"encryption": "Encryption",
+			"help": "Messages in other accounts can be shown and answered here. They stay in sync with the server of the account.",
+			"host": "Server",
+			"importing": "Importing messages ({imported} of {total})",
+			"incoming": "Incoming messages (IMAP)",
+			"incomplete": "Fill in the address, password and servers first",
+			"keep": "Keep messages on the other server when I delete them forever here",
+			"name": "Name",
+			"name_help": "Shown for this account and as the sender of your messages. The address is used if this is empty.",
+			"next": "Continue",
+			"outgoing": "Outgoing messages (SMTP)",
+			"password": "Password",
+			"password_help": "Some providers need a separate password for other apps.",
+			"password_kept": "Leave empty to keep the password",
+			"port": "Port",
+			"problem": {
+				"certificate": "The certificate of the server isn't trusted. Edit the account to check it.",
+				"changes": "The other server refused some changes, which are only here",
+				"full": "There is no space for more messages",
+				"login": "The username or password isn't accepted. Edit the account to change it.",
+				"refused": "This server isn't allowed to connect to that address",
+				"unknown": "Something went wrong. It will be tried again.",
+				"unreachable": "Could not connect. It will be tried again.",
+				"unsupported": "This isn't the right kind of server"
+			},
+			"remove": "Remove account",
+			"remove_confirm": "Remove {name}? Its messages are deleted here, including drafts and labels you added. Nothing is deleted on the other server.",
+			"removed": "Account removed",
+			"separate": "Show in its own mailbox instead of with other messages",
+			"server_mailbox": "Mail",
+			"server_password": "Password, if it is different",
+			"since": "Import messages from",
+			"sync": "Check for messages now",
+			"synced": "Up to date as of {date}",
+			"username": "Username",
+			"years": {
+				"0": "All years",
+				"1": "The last year",
+				"2": "The last 2 years",
+				"5": "The last 5 years",
+				"10": "The last 10 years"
+			}
+		},
 		"archive": "Archive",
 		"attach": "Attach files",
 		"attach_from_files": "Attach from Files",
@@ -12,6 +81,14 @@
 		"close": "Close",
 		"compose": "Compose",
 		"config": {
+			"accounts": {
+				"$title": "External accounts",
+				"allowed_addresses": "Private addresses that can be connected to",
+				"interval": "How often everything is checked",
+				"max_connections": "Accounts connected at once",
+				"user_max": "Accounts per user",
+				"user_size": "Imported messages per user (MB)"
+			},
 			"inbound": {
 				"$title": "Receiving",
 				"catch_all": {
@@ -51,6 +128,10 @@
 		"empty_folder": "Nothing here",
 		"empty_inbox": "Your inbox is empty",
 		"empty_search": "No messages match your search",
+		"encryption": {
+			"starttls": "STARTTLS",
+			"tls": "TLS"
+		},
 		"folders": "Folders",
 		"forward": "Forward",
 		"from_you": "Me",
@@ -60,10 +141,14 @@
 		"mark_read": "Mark as read",
 		"mark_spam": "Mark as spam",
 		"mark_unread": "Mark as unread",
+		"missing_attachments": "Some attachments could not be added, so the message is still a draft",
 		"mobile": {
+			"aliases_help": "Other addresses that belong to this account, separated by commas. You can also send from them.",
 			"formatted_unavailable": "The formatting and images of this message aren't on this phone yet",
 			"insert_link": "Link address",
+			"loading_older": "Loading older messages",
 			"menu": "Folders and labels",
+			"older_unavailable": "Older messages could not be loaded. Tap to try again.",
 			"send_later": "This message will be sent once there is a connection",
 			"sending": "Sending",
 			"share": "Share",
@@ -73,7 +158,6 @@
 			"unsent": "Not sent yet",
 			"write": "Write your message"
 		},
-		"missing_attachments": "Some attachments could not be added, so the message is still a draft",
 		"move_to_inbox": "Move to inbox",
 		"move_to_sent": "Move to sent",
 		"no_labels": "No labels",
@@ -113,6 +197,7 @@
 			"filter_folder": "Put it in",
 			"filter_from": "From",
 			"filter_label": "Label as {name}",
+			"filter_labels": "Add labels",
 			"filter_moved": "Move to {folder}",
 			"filter_needs_action": "Choose at least one thing to do",
 			"filter_needs_condition": "Fill in at least one condition",
@@ -168,6 +253,7 @@
 		"no_recipients": "Add at least one recipient",
 		"no_subject_confirm": "Send this message without a subject?",
 		"ordered_list": "Numbered list",
+		"other_address": "Other address",
 		"quote": "Quote",
 		"quote_forward": "Forwarded message",
 		"quote_reply": "Quoted message",
@@ -180,6 +266,28 @@
 		"title": "New message",
 		"to": "To",
 		"uploads_running": "Wait until all attachments are uploaded"
+	},
+	"Invitation": {
+		"request": "Invitation",
+		"cancel": "Canceled event",
+		"reply": "Answer to an invitation",
+		"publish": "Event",
+		"outdated": "This is an earlier version of the event",
+		"going": "Going?",
+		"open": "Open in Calendar",
+		"organizer": "{name} (organizer)",
+		"answer": {
+			"accepted": "Yes",
+			"tentative": "Maybe",
+			"declined": "No"
+		},
+		"status": {
+			"needs-action": "No reply yet",
+			"accepted": "Going",
+			"declined": "Not going",
+			"tentative": "Maybe"
+		},
+		"all_day": "All day"
 	},
 	"ThreadMessage": {
 		"delivered_to": "Delivered to",

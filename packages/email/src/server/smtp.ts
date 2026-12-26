@@ -26,6 +26,7 @@ export async function isMailboxFull(userId: string, size: number = 0): Promise<b
 		.selectFrom('emails')
 		.select(eb => eb.fn.sum('size').as('used'))
 		.where('userId', '=', userId)
+		.where('accountId', 'is', null)
 		.executeTakeFirstOrThrow();
 
 	return Number(used ?? 0) + size > user_size * 1_000_000;

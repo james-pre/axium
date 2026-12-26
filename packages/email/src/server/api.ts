@@ -20,6 +20,8 @@ import {
 	type EmailFolder,
 	type Mailbox,
 } from '../common.js';
+import { messagesChanged } from './accounts/session.js';
+import { deleteRemotes, forgetLabels } from './accounts/state.js';
 import { serveAttachment, startUpload } from './attachments.js';
 import { contentColumns, summaryColumns, withAttachments } from './db.js';
 import { sanitizeHTML } from './html.js';
@@ -30,7 +32,7 @@ import { requireDelivered, save } from './send.js';
 async function authEmail(request: Request, id: string) {
 	const email = await database
 		.selectFrom('emails')
-		.select(['id', 'userId', 'folder', 'threadId'])
+		.select(['id', 'userId', 'folder', 'threadId', 'accountId'])
 		.where('id', '=', id)
 		.executeTakeFirstOrThrow()
 		.catch(withError('Email does not exist', 404));
@@ -84,7 +86,7 @@ function matchesSearch(search: string) {
 }
 
 /** Add the rest of each message's conversation to the latest messages of conversations */
-async function withConversations(userId: string, emails: Email[], folder?: EmailFolder): Promise<Email[]> {
+async function withConversations(userId: string, emails: Email[], folder?: EmailFolder, account?: string): Promise<Email[]> {
 	if (!emails.length) return emails;
 
 	const messages = await database
@@ -96,6 +98,7 @@ async function withConversations(userId: string, emails: Email[], folder?: Email
 			'in',
 			emails.map(email => email.threadId)
 		)
+		.where(isShownFor(account))
 		.where(eb => eb.or([eb('folder', 'not in', ['trash', 'spam', 'drafts']), ...(folder ? [eb('folder', '=', folder)] : [])]))
 		.orderBy('received', 'asc')
 		.execute();
@@ -116,6 +119,33 @@ async function withConversations(userId: string, emails: Email[], folder?: Email
 	});
 }
 
+/** Matches messages by ID, however many there are */
+function isAnyOf(ids: string[]) {
+	return sql<boolean>`emails.id = ANY(${ids}::uuid[])`;
+}
+
+/** Matches messages that are shown together: the ones in an account, or all that aren't in a separate one */
+function isShownFor(account?: string | null) {
+	return (eb: ExpressionBuilder<Schema, 'emails'>) =>
+		account
+			? eb('accountId', '=', account)
+			: eb.or([
+					eb('accountId', 'is', null),
+					eb(
+						'accountId',
+						'not in',
+						eb.selectFrom('email_external_accounts').select('email_external_accounts.id').where('separate', '=', true)
+					),
+				]);
+}
+
+/** The account to show messages of together with a message */
+async function separateAccount(accountId: string | null): Promise<string | null> {
+	if (!accountId) return null;
+	const account = await database.selectFrom('email_external_accounts').select('separate').where('id', '=', accountId).executeTakeFirst();
+	return account?.separate ? accountId : null;
+}
+
 addRoute({
 	path: '/api/users/:id/email',
 	params: { id: z.uuid() },
@@ -129,6 +159,7 @@ addRoute({
 		const matching = database
 			.selectFrom('emails')
 			.where('userId', '=', userId)
+			.where(isShownFor(query.account))
 			.$if(!!folder, qb => qb.where('folder', '=', folder!))
 			.$if(!folder, qb => qb.where('folder', 'not in', ['trash', 'spam']))
 			.$if(!!query.starred, qb => qb.where('starred', '=', true))
@@ -154,7 +185,7 @@ addRoute({
 			.catch(withError('Could not get emails'));
 
 		if (!query.conversations) return emails;
-		return await withConversations(userId, emails, folder).catch(withError('Could not get conversations'));
+		return await withConversations(userId, emails, folder, query.account).catch(withError('Could not get conversations'));
 	},
 	async PUT(request, { id: userId }): AsyncResult<'PUT', 'users/:id/email'> {
 		const init = await parseBody(request, EmailInit);
@@ -184,7 +215,7 @@ addRoute({
 			.execute()
 			.catch(withError('Could not update emails'));
 
-		return await database
+		const emails = await database
 			.selectFrom('emails')
 			.select(summaryColumns)
 			.select(withAttachments)
@@ -192,17 +223,20 @@ addRoute({
 			.where('userId', '=', userId)
 			.execute()
 			.catch(withError('Could not get emails'));
+
+		await messagesChanged(emails.map(({ accountId }) => accountId));
+		return emails;
 	},
 	async DELETE(request, { id: userId }): AsyncResult<'DELETE', 'users/:id/email'> {
-		const { ids, folder, forever } = await parseBody(request, EmailBulkDelete);
+		const { ids, folder, account, forever } = await parseBody(request, EmailBulkDelete);
 
 		await checkAuthForUser(request, userId);
 
 		const emails = await database
 			.selectFrom('emails')
-			.select(['id', 'folder'])
+			.select(['id', 'folder', 'accountId'])
 			.where('userId', '=', userId)
-			.$if(!!folder, qb => qb.where('folder', '=', folder!))
+			.$if(!!folder, qb => qb.where('folder', '=', folder!).where(isShownFor(account)))
 			.$if(!folder, qb => qb.where('id', 'in', ids.length ? ids : [null!]))
 			.execute()
 			.catch(withError('Could not get emails'));
@@ -216,15 +250,18 @@ addRoute({
 		await database
 			.transaction()
 			.execute(async tx => {
-				if (permanent.length) await tx.deleteFrom('emails').where('id', 'in', permanent).execute();
+				await deleteRemotes(tx, permanent);
+				if (permanent.length) await tx.deleteFrom('emails').where(isAnyOf(permanent)).execute();
 				if (!trashed.length) return;
 				await tx
 					.updateTable('emails')
 					.set({ folder: 'trash', moved: sql<Date>`now()` })
-					.where('id', 'in', trashed)
+					.where(isAnyOf(trashed))
 					.execute();
 			})
 			.catch(withError('Could not delete emails'));
+
+		await messagesChanged(emails.map(({ accountId }) => accountId));
 
 		return {};
 	},
@@ -236,10 +273,13 @@ addRoute({
 	async GET(request, { id: userId }): AsyncResult<'GET', 'users/:id/email/counts'> {
 		await checkAuthForUser(request, userId);
 
+		const { account } = parseSearch(request, z.object({ account: z.uuid().optional() }));
+
 		const rows = await database
 			.selectFrom('emails')
 			.select(eb => ['folder', eb.fn.countAll().as('count')])
 			.where('userId', '=', userId)
+			.where(isShownFor(account))
 			.where(eb => eb.or([eb('read', '=', false), eb('folder', '=', 'drafts')]))
 			.groupBy('folder')
 			.execute()
@@ -333,6 +373,7 @@ addRoute({
 					.where('userId', '=', userId)
 					.where(sql<boolean>`NOT labels <@ ${kept}::text[]`)
 					.execute();
+				await forgetLabels(tx, userId, kept);
 			})
 			.catch(withError('Could not save email settings'));
 
@@ -376,11 +417,12 @@ addRoute({
 			.execute()
 			.catch(withError('Could not update email'));
 
+		await messagesChanged([email.accountId]);
 		return await getSafeEmail(id);
 	},
 	async DELETE(request, { id }): AsyncResult<'DELETE', 'email/:id'> {
 		const {
-			email: { folder },
+			email: { folder, accountId },
 		} = await authEmail(request, id);
 		const email = await getSafeEmail(id);
 
@@ -392,11 +434,19 @@ addRoute({
 				.where('id', '=', id)
 				.execute()
 				.catch(withError('Could not delete email'));
+			await messagesChanged([accountId]);
 			return { ...email, folder: 'trash' };
 		}
 
 		await requireDelivered([id]);
-		await database.deleteFrom('emails').where('id', '=', id).execute().catch(withError('Could not delete email'));
+		await database
+			.transaction()
+			.execute(async tx => {
+				await deleteRemotes(tx, [id]);
+				await tx.deleteFrom('emails').where('id', '=', id).execute();
+			})
+			.catch(withError('Could not delete email'));
+		await messagesChanged([accountId]);
 		return email;
 	},
 });
@@ -420,6 +470,7 @@ addRoute({
 	params: { id: z.uuid() },
 	async GET(request, { id }): AsyncResult<'GET', 'email/:id/thread'> {
 		const { email } = await authEmail(request, id);
+		const account = await separateAccount(email.accountId).catch(withError('Could not get account'));
 
 		const thread = await database
 			.selectFrom('emails')
@@ -427,6 +478,7 @@ addRoute({
 			.select(withAttachments)
 			.where('userId', '=', email.userId)
 			.where('threadId', '=', email.threadId)
+			.where(isShownFor(account))
 			.where(eb => eb.or([eb('folder', 'not in', ['trash', 'spam']), eb('folder', '=', email.folder)]))
 			.orderBy('received', 'asc')
 			.execute()

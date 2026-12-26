@@ -1,3 +1,4 @@
+export * from './accounts.js';
 export * from '../common.js';
 export * from './actions.js';
 export * from './attachments.js';
