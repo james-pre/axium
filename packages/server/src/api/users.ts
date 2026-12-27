@@ -208,7 +208,7 @@ addRoute({
 			case 'client_login':
 				return await createSessionData(userId, request, { noCookie: true, clientUA: client });
 			case 'action':
-				if ((Date.now() - passkey.createdAt.getTime()) / 60_000 < config.auth.passkey_probation)
+				if (Date.now() - passkey.createdAt.getTime() < config.auth.passkey_probation.total('milliseconds'))
 					error(403, 'You can not authorize sensitive actions with a newly created passkey');
 
 				return await createSessionData(

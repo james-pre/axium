@@ -59,8 +59,7 @@ export const ServerConfig = z
 		auth: z.looseObject({
 			/** Android apps trusted to sign in with passkeys, in addition to the official ones */
 			android_apps: AndroidApp.array().default([]),
-			/** In minutes */
-			passkey_probation: z.coerce.number().default(60),
+			passkey_probation: zt.duration().prefault({ minutes: 60 }),
 			/** Account recovery */
 			recovery: z.looseObject({
 				/** Whether account recovery is enabled */
