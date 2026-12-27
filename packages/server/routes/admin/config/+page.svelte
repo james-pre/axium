@@ -4,8 +4,10 @@
 	import type { FieldChange } from '@axium/client/forms';
 	import { fetchAPI } from '@axium/client/requests';
 	import { elevate } from '@axium/client/user';
+	import { setGlobalFeatures } from '@axium/client/web';
 	import { ServerConfig } from '@axium/server/config_schema';
 	import * as locales from '@james-pre/locales';
+	import * as z from 'zod';
 
 	const { data } = $props();
 
@@ -19,6 +21,17 @@
 		info = await fetchAPI('PATCH', 'admin/config', {
 			changes: Object.fromEntries(changes.map(({ path, value }) => [path, value ?? null])),
 		});
+	}
+
+	let features = $derived(Object.fromEntries(data.features.map(({ id, value }) => [id, value])));
+
+	const featuresSchema = $derived(
+		z.object(Object.fromEntries(data.features.map(({ id, experimental }) => [id, z.boolean().register(locales.zod, { experimental })])))
+	);
+
+	async function saveFeatures(_: unknown, changes: FieldChange[]) {
+		await elevate(data.session!.userId);
+		features = await setGlobalFeatures(Object.fromEntries(changes.map(({ path, value }) => [path, value as boolean])));
 	}
 </script>
 
@@ -38,6 +51,17 @@
 	localeInfo={locales.zod.get(ServerConfig)}
 	secrets={info.secrets}
 	updateValue={save}
+/>
+
+<h2 id="features">{text('page.admin.config.features')}</h2>
+
+<ZodForm
+	manual
+	rootValue={features}
+	idPrefix="features"
+	schema={featuresSchema}
+	localeInfo={{ prefix: 'feature' }}
+	updateValue={saveFeatures}
 />
 
 <h2 id="files">{text('page.admin.config.loaded_files')}</h2>

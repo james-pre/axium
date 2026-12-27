@@ -1,5 +1,6 @@
 import { fetchAPI } from '@axium/client/requests';
 
 export async function load() {
-	return { info: await fetchAPI('GET', 'admin/config') };
+	const [info, features] = await Promise.all([fetchAPI('GET', 'admin/config'), fetchAPI('GET', 'features')]);
+	return { info, features };
 }
