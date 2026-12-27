@@ -1,5 +1,5 @@
 import client from '@axium/client/package.json' with { type: 'json' };
-import type { AsyncResult, PluginInternal, ServerConfigInfo, UserInternal } from '@axium/core';
+import type { AsyncResult, PluginInternal, PluginInAPI, ServerConfigInfo, UserInternal } from '@axium/core';
 import { AuditFilter, schemaFields, ServerConfigUpdate, Severity, UserAdminChange, UserRegistrationInit } from '@axium/core';
 import core from '@axium/core/package.json' with { type: 'json' };
 import { _findPlugin, plugins, PluginUpdate, serverConfigs } from '@axium/core/plugins';
@@ -61,21 +61,20 @@ addRoute({
 	},
 });
 
+function publicPlugin(plugin: PluginInternal): PluginInAPI {
+	const info = omit(plugin, '_hooks', '_client');
+	const schema = serverConfigs.get(plugin.name);
+	if (!schema || !plugin.config) return info;
+	const config = deepClone(plugin.config);
+	secrets.strip(schema, config);
+	return { ...info, config };
+}
+
 addRoute({
 	path: '/api/admin/plugins',
 	async GET(req): AsyncResult<'GET', 'admin/plugins'> {
 		await assertAdmin(this, req);
-		return plugins
-			.values()
-			.map(plugin => {
-				const info = omit(plugin, '_hooks', '_client');
-				const schema = serverConfigs.get(plugin.name);
-				if (!schema || !plugin.config) return info;
-				const config = deepClone(plugin.config);
-				secrets.strip(schema, config);
-				return { ...info, config };
-			})
-			.toArray();
+		return plugins.values().map(publicPlugin).toArray();
 	},
 	async POST(req): AsyncResult<'POST', 'admin/plugins'> {
 		await assertAdmin(this, req);
@@ -111,6 +110,12 @@ addRoute({
 
 			const parsed = await schema.parseAsync(config).catch(e => error(400, errorText(e)));
 
+			const current = plugin.config;
+			const changedFields = schemaFields(schema).filter(
+				({ path }) => JSON.stringify(getByString(parsed, path)) !== JSON.stringify(getByString(current, path))
+			);
+			if (changedFields.some(field => field.danger)) await assertAdmin(this, req, true);
+
 			for (const [path, value] of changed) {
 				const id = secrets.idFor(path, name);
 				if (secrets.get(id)?.value !== value) secrets.set(id, value);
@@ -118,6 +123,9 @@ addRoute({
 			plugin.secrets = secrets.describe(schema, name);
 
 			deepAssign(plugin.config, parsed, { replaceArrays: true });
+			for (const { path } of changedFields) {
+				if (getByString(parsed, path) === undefined) setByString(plugin.config, path, undefined);
+			}
 			const file = deepClone(plugin.config);
 			secrets.strip(schema, file);
 			mkdirSync(dirname(plugin._configPath), { recursive: true });
@@ -128,7 +136,7 @@ addRoute({
 			);
 		}
 
-		return {};
+		return publicPlugin(plugin);
 	},
 });
 

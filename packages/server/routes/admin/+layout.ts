@@ -21,7 +21,7 @@ export async function load({
 			name: text('page.admin.tab.plugins'),
 			href: '/admin/plugins',
 			icon: 'puzzle-piece-simple',
-			active: route.id.endsWith('/admin/plugins'),
+			active: route.id.endsWith('/admin/plugins') || route.id.endsWith('/admin/plugins/[...name]'),
 		},
 		{ name: text('page.admin.tab.audit'), href: '/admin/audit', icon: 'file-shield', active: route.id.endsWith('/admin/audit') },
 	] satisfies { name: string; href: LayoutRouteId; icon: string; active: boolean }[];

@@ -15,7 +15,7 @@ import {
 	PasskeyLogin,
 	PasskeyRegistration,
 } from './passkeys.js';
-import { PluginInternal, PluginUpdate } from './plugins.js';
+import { PluginInAPI, PluginUpdate } from './plugins.js';
 import type { RequestMethod } from './requests.js';
 import { SecretInfo } from './schemas.js';
 import {
@@ -220,8 +220,8 @@ const _API = {
 		PATCH: [ServerConfigUpdate, ServerConfigInfo],
 	},
 	'admin/plugins': {
-		GET: PluginInternal.omit({ _hooks: true, _client: true }).array(),
-		POST: [PluginUpdate, z.object({})],
+		GET: PluginInAPI.array(),
+		POST: [PluginUpdate, PluginInAPI],
 	},
 	'admin/audit/events': {
 		OPTIONS: z.object({ name: z.string().array(), source: z.string().array(), tags: z.string().array() }).or(z.literal(false)),

@@ -233,12 +233,16 @@
 				"users_link": "Users"
 			},
 			"plugins": {
-				"author": "Author:",
+				"author": "Author",
+				"back": "Back to all plugins",
 				"configuration": "Configuration",
 				"heading": "Plugins",
+				"loaded_by": "Loaded by",
 				"loaded_from": "Loaded from",
 				"none": "No plugins loaded.",
-				"provided_apps": "Provided apps:",
+				"not_found": "Plugin not found",
+				"plugin_title": "Admin — {name}",
+				"provided_apps": "Provided apps",
 				"title": "Admin — Plugins"
 			},
 			"users": {

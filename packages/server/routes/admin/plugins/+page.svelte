@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { Version, ZodForm } from '@axium/client/components';
-	import { fetchAPI } from '@axium/client/requests';
-	import { serverConfigs } from '@axium/core';
+	import { Icon, Version } from '@axium/client/components';
 	import { fetchPackageMetadata } from '@axium/core/packages';
 	import { _throw } from 'utilium';
 
@@ -16,74 +14,47 @@
 <h2 class="sidebar-theme-alt">{text('page.admin.plugins.heading')}</h2>
 
 {#each data.plugins as plugin}
-	{const schema = $derived(serverConfigs.get(plugin.name))}
-	<div class="plugin">
-		<h3>
-			{plugin.name}<Version
-				v={plugin.version}
-				latest={plugin.update_checks ? fetchPackageMetadata(plugin.name).then(p => p?._latest || _throw(null)) : null}
-			/>
-		</h3>
-		<p>
-			<strong>{text('page.admin.plugins.loaded_from')}</strong>
-			{#if plugin.path.endsWith('/package.json')}
-				<span class="path plugin-path">{plugin.path.slice(0, -13)}</span>
-			{:else}
-				<span class="path">{plugin.path}</span>
-			{/if}
-			{#if plugin.loadedBy}
-				by
-				<a class="path" href="/admin/config#{plugin.loadedBy}">{plugin.loadedBy}</a>
-			{/if}
-		</p>
-		<p><strong>{text('page.admin.plugins.author')}</strong> {plugin.author}</p>
-		<p class="apps">
-			<strong>{text('page.admin.plugins.provided_apps')}</strong>
-			{#if plugin.apps?.length}
-				{#each plugin.apps as app, i}
-					<a href="/{app.id}">{app.name}</a>{i != plugin.apps.length - 1 ? ', ' : ''}
-				{/each}
-			{:else}<i>{text('generic.none')}</i>{/if}
-		</p>
-		<p>{plugin.description}</p>
-		{#if schema && plugin.config}
-			<h4>{text('page.admin.plugins.configuration')}</h4>
-			<ZodForm
-				rootValue={plugin.config}
-				idPrefix={plugin.name}
-				{schema}
-				secrets={plugin.secrets}
-				sort
-				updateValue={config => fetchAPI('POST', 'admin/plugins', { plugin: plugin.name, config })}
-			/>
-		{/if}
-	</div>
+	<a class="plugin" href="/admin/plugins/{plugin.name}">
+		<div>
+			<h3>
+				{plugin.name}<Version
+					v={plugin.version}
+					latest={plugin.update_checks ? fetchPackageMetadata(plugin.name).then(p => p?._latest || _throw(null)) : null}
+				/>
+			</h3>
+			{#if plugin.description}<p>{plugin.description}</p>{/if}
+			{#if plugin.author}<p class="subtle">{plugin.author}</p>{/if}
+		</div>
+		<Icon i="chevron-right" />
+	</a>
 {:else}
 	<i>{text('page.admin.plugins.none')}</i>
 {/each}
 
 <style>
 	.plugin {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		align-items: center;
+		gap: 1em;
 		border-radius: 1em;
 		padding: 1em;
 		background-color: var(--bg-menu);
 		margin-bottom: 1em;
-	}
+		color: inherit;
+		text-decoration: none;
 
-	.path {
-		font-family: monospace;
-	}
+		&:hover {
+			background-color: var(--bg-accent);
+		}
 
-	.plugin-path::after {
-		content: '/package.json';
-		color: #888;
-	}
+		h3,
+		p {
+			margin: 0;
+		}
 
-	.apps a {
-		text-decoration: underline;
-	}
-
-	.plugin :global(label:not(.checkbox)) {
-		font-family: monospace;
+		p {
+			margin-top: 0.5em;
+		}
 	}
 </style>

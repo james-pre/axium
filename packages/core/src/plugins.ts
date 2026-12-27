@@ -95,6 +95,11 @@ export const PluginInternal = z.looseObject({ ...Plugin.shape, ...PluginInfo.sha
 
 export interface PluginInternal extends Plugin, PluginInfo {}
 
+/** A plugin without its code or the values of its secrets */
+export const PluginInAPI = PluginInternal.omit({ _hooks: true, _client: true });
+
+export interface PluginInAPI extends z.infer<typeof PluginInAPI> {}
+
 export const plugins = new Map<string, PluginInternal>();
 
 /**
