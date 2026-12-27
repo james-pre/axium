@@ -28,7 +28,8 @@
 <button onclick={() => location.reload()}>{text('error.Page.reload')}</button>
 
 <style>
-	.error {
+	.error,
+	button {
 		margin: 1em;
 	}
 </style>
