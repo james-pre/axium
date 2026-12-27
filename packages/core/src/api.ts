@@ -44,6 +44,21 @@ export const AdminSummary = z.object({
 	}),
 });
 
+export const ServerConfigInfo = z.object({
+	/** The content of each loaded config file, keyed by path */
+	files: z.record(z.string(), z.any()),
+	/** The active config */
+	config: z.record(z.string(), z.unknown()),
+	secrets: z.record(z.string(), SecretInfo),
+});
+export interface ServerConfigInfo extends z.infer<typeof ServerConfigInfo> {}
+
+export const ServerConfigUpdate = z.object({
+	/** New values keyed by dot-separated path, where null removes an optional value */
+	changes: z.record(z.string(), z.unknown()),
+});
+export interface ServerConfigUpdate extends z.infer<typeof ServerConfigUpdate> {}
+
 const SyncIndex = z.coerce.bigint().nonnegative();
 
 /** Only sync objects of these types */
@@ -201,11 +216,8 @@ const _API = {
 		PUT: [UserRegistrationInit, z.object({ user: User, verification: VerificationInternal })],
 	},
 	'admin/config': {
-		GET: z.object({
-			files: z.record(z.string(), z.any()),
-			config: z.record(z.string(), z.unknown()),
-			secrets: z.record(z.string(), SecretInfo),
-		}),
+		GET: ServerConfigInfo,
+		PATCH: [ServerConfigUpdate, ServerConfigInfo],
 	},
 	'admin/plugins': {
 		GET: PluginInternal.omit({ _hooks: true, _client: true }).array(),

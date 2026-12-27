@@ -218,9 +218,9 @@
 				"uuid": "UUID"
 			},
 			"config": {
-				"active": "Active Configuration",
+				"danger_notice": "Settings in red may impact your ability to access the server and require an elevated session.",
+				"heading": "Configuration",
 				"loaded_files": "Loaded Files",
-				"secrets": "Secrets",
 				"title": "Admin — Configuration"
 			},
 			"dashboard": {
@@ -309,5 +309,116 @@
 		"beach": "Beach",
 		"cherry": "Cherry",
 		"volcano": "Volcano"
+	},
+	"android_app": {
+		"fingerprints": "Certificate fingerprints (SHA-256)",
+		"package": "Package name"
+	},
+	"server_config": {
+		"admin_api": "Admin API",
+		"allow_new_users": "Allow new users",
+		"applied_after_restart": "Applied after the server restarts.",
+		"audit": {
+			"$title": "Audit log",
+			"allow_raw": "Allow raw access",
+			"auto_suspend": "Suspend users at severity",
+			"min_severity": "Minimum severity",
+			"notify": "Notify admins at severity",
+			"retention": "Retention (days)"
+		},
+		"auth": {
+			"$title": "Authentication",
+			"android_apps": "Trusted Android apps",
+			"header_only": "Only accept the Authorization header",
+			"passkey_probation": "New passkey probation",
+			"rp_id": "Passkey domain (RP ID)",
+			"secure_cookies": "Secure cookies",
+			"recovery": {
+				"$title": "Account recovery",
+				"email": "By email"
+			},
+			"sessions": {
+				"$title": "Sessions",
+				"max_age": "Maximum age",
+				"autoextend": {
+					"$title": "Extend sessions while they are used",
+					"interval": "Minimum extension",
+					"max_idle": "Expire when unused for"
+				}
+			}
+		},
+		"db": {
+			"$title": "Database",
+			"database": "Database name",
+			"help": "Applied after the server restarts, except for the password.",
+			"host": "Host",
+			"password": "Password",
+			"port": "Port",
+			"user": "User"
+		},
+		"debug": "Debug mode",
+		"debug_home": "Debug home page",
+		"email": {
+			"$title": "Email",
+			"dkim": {
+				"$title": "DKIM",
+				"key_file": "Private key file",
+				"selector": "Selector"
+			},
+			"relay": {
+				"$title": "Relay",
+				"host": "Host",
+				"port": "Port",
+				"secure": "Use TLS",
+				"auth": {
+					"$title": "Relay login",
+					"pass": "Password",
+					"user": "Username"
+				}
+			}
+		},
+		"log": {
+			"$title": "Logging",
+			"console": "Log to the console",
+			"level": "Level"
+		},
+		"name": "Server name",
+		"origin": "Origin",
+		"push": {
+			"$title": "Push notifications",
+			"keepalive": "Keepalive interval",
+			"key_file": "Private key file",
+			"max_ttl": "Keep undelivered messages for",
+			"subject": "Contact URL"
+		},
+		"request_size_limit": "Request size limit (bytes)",
+		"secret_store": "Secret store",
+		"user_discovery": "User discovery",
+		"user_discovery_options": {
+			"admin": "Admins",
+			"disabled": "Disabled",
+			"public": "Everyone",
+			"user": "Users"
+		},
+		"user_pfp": {
+			"$title": "Profile pictures",
+			"max_length": "Maximum width and height (pixels)",
+			"max_size": "Maximum size (KB)"
+		},
+		"verifications": {
+			"$title": "Verification links",
+			"timeout": "Expire after"
+		},
+		"web": {
+			"$title": "Web server",
+			"build": "Build path",
+			"disable_cache": "Disable caching",
+			"port": "Port",
+			"prefix": "Prefix",
+			"routes": "Routes directory",
+			"secure": "Use HTTPS",
+			"ssl_cert": "SSL certificate file",
+			"ssl_key": "SSL key file"
+		}
 	}
 }

@@ -1,11 +1,11 @@
 import client from '@axium/client/package.json' with { type: 'json' };
-import type { AsyncResult, PluginInternal, UserInternal } from '@axium/core';
-import { AuditFilter, Severity, UserAdminChange, UserRegistrationInit } from '@axium/core';
+import type { AsyncResult, PluginInternal, ServerConfigInfo, UserInternal } from '@axium/core';
+import { AuditFilter, schemaFields, ServerConfigUpdate, Severity, UserAdminChange, UserRegistrationInit } from '@axium/core';
 import core from '@axium/core/package.json' with { type: 'json' };
 import { _findPlugin, plugins, PluginUpdate, serverConfigs } from '@axium/core/plugins';
-import { debug, errorText, warn, writeJSON } from 'ioium/node';
+import { debug, errorText, readJSON, warn, writeJSON } from 'ioium/node';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
-import { mkdirSync } from 'node:fs';
+import { accessSync, constants, existsSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path/posix';
 import { deepAssign, deepClone, getByString, omit, setByString, type Add, type Tuple } from 'utilium';
 import * as z from 'zod';
@@ -22,6 +22,8 @@ export async function assertAdmin(route: RouteCommon, req: Request, sensitive: b
 	const admin = await requireSession(req, sensitive);
 
 	if (!admin.user.isAdmin) error(403, 'Not an administrator');
+
+	if (sensitive && !admin.elevated) error(403, 'This action needs an elevated session');
 
 	if (!config.admin_api) error(503, 'Admin API is disabled');
 
@@ -171,24 +173,89 @@ addRoute({
 	},
 });
 
+function configInfo(): ServerConfigInfo {
+	const active = deepClone(configManager.data);
+	secrets.strip(configManager.schema, active);
+
+	return {
+		config: active,
+		files: Object.fromEntries(
+			configManager.files.map(file => {
+				secrets.strip(configManager.schema, file.data);
+				return [file.path, file.data];
+			})
+		),
+		secrets: secrets.describe(configManager.schema),
+	};
+}
+
 addRoute({
 	path: '/api/admin/config',
 	async GET(req): AsyncResult<'GET', 'admin/config'> {
 		await assertAdmin(this, req);
+		return configInfo();
+	},
+	async PATCH(req): AsyncResult<'PATCH', 'admin/config'> {
+		await assertAdmin(this, req);
 
-		const active = deepClone(configManager.data);
-		secrets.strip(configManager.schema, active);
+		const { changes } = await parseBody(req, ServerConfigUpdate);
 
-		return {
-			config: active,
-			files: Object.fromEntries(
-				configManager.files.map(file => {
-					secrets.strip(configManager.schema, file.data);
-					return [file.path, file.data];
-				})
-			),
-			secrets: secrets.describe(configManager.schema),
-		};
+		const fields = schemaFields(configManager.schema).filter(field => field.path in changes);
+		const unknown = Object.keys(changes).filter(path => !fields.some(field => field.path == path));
+		if (unknown.length) error(400, `Unknown configuration: ${unknown.join(', ')}`);
+
+		if (fields.some(field => field.danger)) await assertAdmin(this, req, true);
+
+		const filePath = configManager.findPath();
+		const files = configManager.files.toArray();
+		const target = files.findIndex(file => file.path == filePath);
+
+		const updated = deepClone(configManager.data);
+		// Loaded files don't have the keys missing from the schema, which have to be kept
+		const file = existsSync(filePath) ? readJSON(filePath, z.record(z.string(), z.any())) : {};
+		const changedSecrets = new Map<string, string>();
+
+		for (const { path, secret } of fields) {
+			const value = changes[path] ?? undefined;
+			setByString(updated, path, value);
+
+			if (secret) {
+				if (typeof value != 'string' || !value) error(400, `The secret ${path} can not be empty`);
+				if (!secrets.info(path).editable) error(409, `The secret ${path} can not be changed here`);
+				changedSecrets.set(path, value);
+				continue;
+			}
+
+			setByString(file, path, value);
+
+			const overriding = files.find(
+				(other, i) => i != target && (i > target || value === undefined) && getByString(other.data, path) !== undefined
+			);
+			if (overriding) error(409, `${path} is set in ${overriding.path}, so it has to be changed there`);
+		}
+
+		const parsed = configManager.schema.safeParse(updated);
+		if (!parsed.success) error(400, z.prettifyError(parsed.error));
+
+		if (changedSecrets.size < fields.length) {
+			try {
+				accessSync(existsSync(filePath) ? filePath : dirname(filePath), constants.W_OK);
+			} catch {
+				error(503, `The server is not allowed to write to ${filePath}`);
+			}
+		}
+
+		for (const [id, value] of changedSecrets) secrets.set(id, value);
+
+		if (changedSecrets.size < fields.length) {
+			const { debug } = config;
+			configManager.replaceFile(filePath, file as Parameters<typeof configManager.replaceFile>[1]);
+			writeJSON(filePath, file);
+			// `--debug` is not in any file
+			if (!('debug' in changes)) configManager.merge({ debug });
+		} else configManager.merge({});
+
+		return configInfo();
 	},
 });
 
