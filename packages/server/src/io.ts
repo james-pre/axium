@@ -7,9 +7,10 @@ import * as fs from 'node:fs';
 import type { Socket } from 'node:net';
 import { dirname, join, resolve } from 'node:path/posix';
 import { _throw, decodeUTF8, pick } from 'utilium';
+import { systemDir } from './config_schema.js';
 import './state.js';
 
-export const systemDir = '/etc/axium';
+export { systemDir };
 
 export const dirs: string[] = [];
 for (let dir = resolve(process.cwd()); dir !== '/'; dir = dirname(dir)) {
