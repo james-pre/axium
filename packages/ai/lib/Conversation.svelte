@@ -3,7 +3,7 @@
 	import { Chat, chatState, isCompactable, isGenerating, toolResults, type ChatState } from '@axium/ai/client/chat';
 	import * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
-	import { Icon, InlineEdit } from '@axium/client/components';
+	import { Icon, InlineEdit, Switch } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
 	import type { SyncStore } from '@axium/client/sync';
 	import { toast } from '@axium/client/toast';
@@ -200,10 +200,7 @@
 					<h2>{text('ai.temporary.title')}</h2>
 					<p class="subtle">{text('ai.temporary.description')}</p>
 					<div class="anonymous">
-						<input type="checkbox" id="ai-temporary-anonymous" bind:checked={view.anonymous} />
-						<label for="ai-temporary-anonymous" class="checkbox">
-							{#if view.anonymous}<Icon i="check" --size="1.3em" />{/if}
-						</label>
+						<Switch id="ai-temporary-anonymous" bind:checked={view.anonymous} />
 						<label for="ai-temporary-anonymous">{text('ai.temporary.anonymous')}</label>
 					</div>
 				</div>

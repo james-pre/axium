@@ -10,6 +10,7 @@
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import { getByString, pick, setByString } from 'utilium';
 	import Icon from './Icon.svelte';
+	import Switch from './Switch.svelte';
 	import Secret from './Secret.svelte';
 	import TemporalInput from './TemporalInput.svelte';
 	import ZodInput from './ZodInput.svelte';
@@ -245,10 +246,7 @@
 {:else if schema.type == 'boolean'}
 	<span class={['ZodInput', noLabel && 'no-label']}>
 		{@render labelFor(`${id}:checkbox`)}
-		<input bind:checked={value} id="{id}:checkbox" type="checkbox" {onchange} {placeholder} />
-		<label for="{id}:checkbox" {id} class="checkbox">
-			{#if value}<Icon i="check" --size="1.3em" />{/if}
-		</label>
+		<Switch bind:checked={value} id="{id}:checkbox" {onchange} />
 	</span>
 {:else if schema.type == 'date'}
 	{@render _in({ type: 'date', min: dateAttr(schema.minDate), max: dateAttr(schema.maxDate) })}
@@ -324,16 +322,12 @@
 			{#each Object.entries(schema.element.enum) as [name, enumValue] (enumValue)}
 				{const isChosen = $derived(!!value?.includes(enumValue))}
 				<span class="ZodInput-choice">
-					<input
+					<Switch
 						id="{id}:{enumValue}"
-						type="checkbox"
 						checked={isChosen}
 						disabled={readonly}
 						onchange={event => choose(enumValue, event.currentTarget.checked, event)}
 					/>
-					<label for="{id}:{enumValue}" class="checkbox">
-						{#if isChosen}<Icon i="check" --size="1.3em" />{/if}
-					</label>
 					<label for="{id}:{enumValue}">{subText(name, { $default: name })}</label>
 				</span>
 			{/each}
@@ -612,12 +606,12 @@
 			grid-column: 1 / -1;
 		}
 
-		> label.checkbox {
+		> :global(label.checkbox) {
 			justify-self: start;
 		}
 
 		@media (width < 700px) {
-			&:not(:has(> label.checkbox)) {
+			&:not(:has(> :global(label.checkbox))) {
 				grid-template-columns: minmax(0, 1fr);
 				row-gap: 0.25em;
 			}

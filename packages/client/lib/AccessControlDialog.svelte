@@ -7,6 +7,7 @@
 	import Discovery, * as discovery from './Discovery.svelte';
 	import FormDialog from './FormDialog.svelte';
 	import Icon from './Icon.svelte';
+	import Switch from './Switch.svelte';
 	import UserCard from './UserCard.svelte';
 	import { closeOnBackGesture } from './attachments/gestures.js';
 	import { confirm } from './dialogs.js';
@@ -231,9 +232,8 @@
 			{const id = `${item.id}.custom.${name}`}
 			{const implied = $derived(!!config && isImplied(config, draft, name))}
 			<span class="icon-text">
-				<input
+				<Switch
 					{id}
-					type="checkbox"
 					checked={draft[name]}
 					disabled={implied}
 					onchange={event => {
@@ -242,9 +242,6 @@
 						else draft[name] = checked;
 					}}
 				/>
-				<label for={id} class={['checkbox', implied && 'disabled']}>
-					{#if draft[name]}<Icon i="check" --size="1.3em" />{/if}
-				</label>
 				<label for={id}>{permissionText(name)}</label>
 			</span>
 		{/each}

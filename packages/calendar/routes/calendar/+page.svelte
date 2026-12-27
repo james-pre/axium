@@ -41,6 +41,7 @@
 		FormDialog,
 		Icon,
 		Popover,
+		Switch,
 	} from '@axium/client/components';
 	import { fetchAPI } from '@axium/client/requests';
 	import { connect } from '@axium/client/socket';
@@ -656,15 +657,7 @@
 				/>
 			{/if}
 			<div class="event-time-options">
-				<input
-					checked={eventInit.isAllDay}
-					onchange={e => setAllDay(e.currentTarget.checked)}
-					id="eventInit.isAllDay:checkbox"
-					type="checkbox"
-				/>
-				<label for="eventInit.isAllDay:checkbox" class="checkbox">
-					{#if eventInit.isAllDay}<Icon i="check" --size="1.3em" />{/if}
-				</label>
+				<Switch checked={eventInit.isAllDay} onchange={e => setAllDay(e.currentTarget.checked)} id="eventInit.isAllDay:checkbox" />
 				<label for="eventInit.isAllDay:checkbox">{text('event_init.all_day')}</label>
 				<div class="spacing"></div>
 				{#if !editing?.occurrence}<RecurrenceSelect bind:eventInit />{/if}
@@ -720,15 +713,11 @@
 			{#if needsEmail(eventInit.attendees)}
 				{#if emailAddress}
 					<div class="attendee">
-						<input
+						<Switch
 							checked={eventInit.sendEmails ?? true}
 							onchange={e => (eventInit.sendEmails = e.currentTarget.checked)}
 							id="eventInit.sendEmails:checkbox"
-							type="checkbox"
 						/>
-						<label for="eventInit.sendEmails:checkbox" class="checkbox">
-							{#if eventInit.sendEmails ?? true}<Icon i="check" --size="1.3em" />{/if}
-						</label>
 						<label for="eventInit.sendEmails:checkbox">{text('calendar.email.send', { address: emailAddress })}</label>
 					</div>
 				{:else if emailAddress === null}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { FormDialog, Icon, Popover } from '@axium/client/components';
+	import { FormDialog, Icon, Popover, Switch } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import type { User } from '@axium/core';
 	import { decodeSubtitles, getAddOptions, guessLanguage, subtitlesLanguages } from '@axium/kino/client';
@@ -107,10 +107,7 @@
 		</div>
 		<div>
 			<label for="kino-subtitles-sounds">{text('kino.subtitles.describes_sounds')}</label>
-			<input id="kino-subtitles-sounds" type="checkbox" bind:checked={hearingImpaired} />
-			<label class="checkbox" for="kino-subtitles-sounds">
-				{#if hearingImpaired}<Icon i="check" --size="1.3em" />{/if}
-			</label>
+			<Switch id="kino-subtitles-sounds" bind:checked={hearingImpaired} />
 		</div>
 	</FormDialog>
 {/if}

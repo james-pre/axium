@@ -3,7 +3,7 @@
 	import * as ai from '@axium/ai/common';
 	import { withUpdates } from '@axium/ai/live';
 	import { text } from '@axium/client';
-	import { Icon } from '@axium/client/components';
+	import { Icon, Switch } from '@axium/client/components';
 
 	let {
 		models,
@@ -46,15 +46,11 @@
 	</select>
 {:else}
 	<span class="reasoning toggle subtle" title={text('ai.reasoning')}>
-		<input
+		<Switch
 			id="{id}:reasoning"
-			type="checkbox"
 			checked={choices.enabled}
 			onchange={e => change(() => (reasoning = toggledReasoning(selected, e.currentTarget.checked)))}
 		/>
-		<label for="{id}:reasoning" class="checkbox">
-			{#if choices.enabled}<Icon i="check" --size="1.3em" />{/if}
-		</label>
 		<label for="{id}:reasoning" class="name">
 			<Icon i="lightbulb" class="compact" />
 			<span>{text('ai.reasoning')}</span>

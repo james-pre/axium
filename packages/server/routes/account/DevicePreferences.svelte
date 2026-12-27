@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fetchAPI, text } from '@axium/client';
-	import { Icon } from '@axium/client/components';
+	import { Switch } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
 	import { push } from '@axium/client/web';
 
@@ -25,16 +25,7 @@
 	<h4>{text('page.account.device_preferences')}</h4>
 	<div class="preference">
 		<label for="notifications:checkbox">{text('page.account.notifications.label')}</label>
-		<input
-			id="notifications:checkbox"
-			type="checkbox"
-			checked={subscribed}
-			disabled={Notification.permission == 'denied'}
-			onchange={toggle}
-		/>
-		<label for="notifications:checkbox" class="checkbox">
-			{#if subscribed}<Icon i="check" --size="1.3em" />{/if}
-		</label>
+		<Switch id="notifications:checkbox" checked={subscribed} disabled={Notification.permission == 'denied'} onchange={toggle} />
 	</div>
 	{#if Notification.permission == 'denied'}
 		<p class="subtle">{text('page.account.notifications.blocked')}</p>
