@@ -1,14 +1,19 @@
+import * as locales from '@james-pre/locales';
 import type { ConstMap } from 'utilium';
 import * as z from 'zod';
 
-export const AndroidApp = z.object({
-	package: z.string(),
-	/** SHA-256 signing certificate fingerprints, as colon-separated hex */
-	fingerprints: z
-		.string()
-		.regex(/^([\dA-Fa-f]{2}:){31}[\dA-Fa-f]{2}$/)
-		.array(),
-});
+export const AndroidApp = z
+	.strictObject({
+		package: z.string().nonempty(),
+		/** SHA-256 signing certificate fingerprints, as colon-separated hex */
+		fingerprints: z
+			.string()
+			.regex(/^([\dA-F]{2}:){31}[\dA-F]{2}$/i)
+			.toUpperCase()
+			.array()
+			.nonempty(),
+	})
+	.register(locales.zod, { prefix: 'android_app' });
 
 export interface AndroidApp extends z.infer<typeof AndroidApp> {}
 
