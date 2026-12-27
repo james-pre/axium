@@ -219,6 +219,7 @@
 			},
 			"config": {
 				"danger_notice": "Settings in red may impact your ability to access the server and require an elevated session.",
+				"features": "Features",
 				"heading": "Configuration",
 				"loaded_files": "Loaded Files",
 				"title": "Admin — Configuration"
@@ -285,6 +286,13 @@
 			},
 			"failed": "Login Failed"
 		}
+	},
+	"feature": {
+		"app-list-is-grid": "Show the app menu as a grid",
+		"input-checkbox-as-switch": "Show checkboxes as switches",
+		"pwa": "Installable app, offline use and push notifications",
+		"themes": "Themes",
+		"zod-default-handling": "New handling of default values in forms"
 	},
 	"location": {
 		"country": "Country",

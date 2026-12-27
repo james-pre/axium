@@ -2,6 +2,14 @@
 	"app_name": {
 		"ai": "AI"
 	},
+	"feature": {
+		"ai-account-access": "AI access to account data",
+		"ai-gateway": "AI gateway",
+		"ai-memory": "AI memory",
+		"ai-memory-updates": "Periodic AI memory updates",
+		"ai-network": "AI network access",
+		"ai-voice": "AI voice mode"
+	},
 	"ai": {
 		"action": {
 			"load": "Load",
