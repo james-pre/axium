@@ -37,14 +37,14 @@ export async function loadFeatures(userId?: string): Promise<void> {
 
 export async function setUserFeatures(userId: string, update: Record<string, boolean>): Promise<Record<string, boolean>> {
 	const values = await fetchAPI('POST', 'users/:id/features', update, userId);
-	for (const [id, value] of Object.entries(values)) set(id, value);
+	for (const [id, value] of Object.entries(values)) set(id, value, true);
 	_setFeatureAttributes();
 	return values;
 }
 
 export async function setGlobalFeatures(update: Record<string, boolean>): Promise<Record<string, boolean>> {
 	const values = await fetchAPI('POST', 'features', update);
-	for (const [id, value] of Object.entries(values)) set(id, value);
+	for (const [id, value] of Object.entries(values)) set(id, value, true);
 	_setFeatureAttributes();
 	return values;
 }
