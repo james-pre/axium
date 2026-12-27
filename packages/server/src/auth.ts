@@ -179,22 +179,13 @@ export async function useVerification(role: VerificationRole, userId: string, to
 	return await query.returningAll().executeTakeFirst();
 }
 
-/** The WebAuthn origin of an Android app signed by the certificate with a colon-separated hex SHA-256 fingerprint. */
-function apkKeyHashOrigin(fingerprint: string): string {
-	return (
-		'android:apk-key-hash:' + Uint8Array.fromHex(fingerprint.replaceAll(':', '')).toBase64({ alphabet: 'base64url', omitPadding: true })
-	);
-}
-
-/** Android apps trusted to sign in with passkeys: the Axium app, plugins' official apps, and those in the config */
-export function androidApps(): AndroidApp[] {
+export function androidApps(): Readonly<AndroidApp>[] {
 	const trusted = new Map<string, Set<string>>();
 
 	for (const app of [$pkg.axium.android, ...apps.values().map(app => app.android), ...config.auth.android_apps]) {
 		if (!app) continue;
-		const fingerprints = trusted.get(app.package) ?? new Set();
-		for (const fingerprint of app.fingerprints) fingerprints.add(fingerprint.toUpperCase());
-		trusted.set(app.package, fingerprints);
+		const fingerprints = trusted.getOrInsertComputed(app.package, () => new Set());
+		for (const fingerprint of app.fingerprints) fingerprints.add(fingerprint);
 	}
 
 	return trusted
@@ -206,7 +197,16 @@ export function androidApps(): AndroidApp[] {
 /** Origins that WebAuthn responses are accepted from */
 export function webAuthnOrigins(): string[] {
 	const fingerprints = new Set(androidApps().flatMap(app => app.fingerprints));
-	return [config.origin, ...fingerprints.values().map(apkKeyHashOrigin)];
+	return [
+		config.origin,
+		...fingerprints
+			.values()
+			.map(
+				fingerprint =>
+					'android:apk-key-hash:' +
+					Uint8Array.fromHex(fingerprint.replaceAll(':', '')).toBase64({ alphabet: 'base64url', omitPadding: true })
+			),
+	];
 }
 
 export interface PasskeyInternal extends Passkey {
