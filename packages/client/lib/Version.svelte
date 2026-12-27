@@ -36,7 +36,7 @@
 		border: var(--border-error);
 	}
 
-	:global(h1 h2, h3, h4, h5, h6) {
+	:global(h1, h2, h3, h4, h5, h6) {
 		.latest {
 			margin-left: 1em;
 
