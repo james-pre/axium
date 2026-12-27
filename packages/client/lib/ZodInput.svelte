@@ -4,62 +4,69 @@
 	import feature from '@axium/core/features';
 	import * as locales from '@james-pre/locales';
 	import * as forms from '@axium/client/forms';
-	import { isSchemaPart, partText, secretsContext, splitTemplate, type Field, type SecretsGetter } from '@axium/client/forms';
-	import { getContext } from 'svelte';
+	import { formContext, isSchemaPart, partText, splitTemplate, type Field, type FormContext, type FormSchema } from '@axium/client/forms';
+	import { getContext, setContext } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 	import type { HTMLInputAttributes } from 'svelte/elements';
-	import { getByString, pick } from 'utilium';
+	import { getByString, pick, setByString } from 'utilium';
 	import Icon from './Icon.svelte';
 	import Secret from './Secret.svelte';
 	import TemporalInput from './TemporalInput.svelte';
-	import ZodForm from './ZodForm.svelte';
 	import ZodInput from './ZodInput.svelte';
+	import ZodSection from './ZodSection.svelte';
 
 	interface Props {
-		idPrefix?: string;
 		localeInfo?: locales.ZodInfo;
-		rootValue: any;
 		path: string;
 		label?: string;
 		schema: ZodPref;
-		_parseSchema?: ZodPref;
 		defaultValue?: any;
 		optional?: boolean;
 		/** What an emptied optional field is set to; `undefined` removes it */
 		empty?: null;
 		readonly?: boolean;
 		noLabel?: boolean | 'placeholder';
-		updateValue(value: any): unknown;
+		/** Only for inputs that aren't in a form, with `updateValue` */
+		rootValue?: any;
+		/** Only for inputs that aren't in a form */
+		updateValue?(value: any): unknown;
+		/** Only for inputs that aren't in a form */
+		idPrefix?: string;
 	}
 
-	let { rootValue = $bindable(), ...props }: Props = $props();
+	let { rootValue = $bindable(), updateValue, idPrefix, ...props }: Props = $props();
 
-	let {
-		label,
-		path,
-		schema,
-		_parseSchema = schema,
-		optional,
-		empty,
-		readonly,
-		defaultValue,
-		idPrefix,
-		updateValue,
-		noLabel,
-		localeInfo = locales.zod.get(schema),
-	} = props;
+	let { label, path, schema, optional, empty, readonly, defaultValue, noLabel, localeInfo = locales.zod.get(schema) } = props;
 
-	const id = (idPrefix ? idPrefix + ':' : '') + path.replaceAll(' ', '_');
+	let revision = $state(0);
 
-	const secrets = getContext<SecretsGetter | undefined>(secretsContext);
+	const form = updateValue
+		? setContext<FormContext>(formContext, {
+				get rootValue() {
+					return rootValue;
+				},
+				get revision() {
+					return revision;
+				},
+				get idPrefix() {
+					return idPrefix;
+				},
+				update() {
+					revision++;
+					return updateValue(rootValue);
+				},
+			})
+		: getContext<FormContext>(formContext);
 
-	let value = $state<any>(getByString(rootValue, path));
+	const id = (form.idPrefix ? form.idPrefix + ':' : '') + path.replaceAll(' ', '_');
 
-	let lastRoot = rootValue;
+	let value = $state<any>(getByString(form.rootValue, path));
+
+	let lastRoot = form.rootValue;
 	$effect(() => {
-		if (rootValue === lastRoot) return;
-		lastRoot = rootValue;
-		value = getByString(rootValue, path);
+		if (form.rootValue === lastRoot) return;
+		lastRoot = form.rootValue;
+		value = getByString(form.rootValue, path);
 		error = null;
 	});
 
@@ -80,14 +87,36 @@
 	const field: Field = { schema, path, optional, empty, defaultValue };
 
 	function onchange(e: Event) {
-		const result = forms.updateField(rootValue, field, value, !(e instanceof KeyboardEvent && e.key !== 'Enter'));
+		const result = forms.updateField(form.rootValue, field, value, !(e instanceof KeyboardEvent && e.key !== 'Enter'));
 		error = result.error;
-		if (result.changed) updateValue(rootValue);
+		if (result.changed) form.update();
 	}
 
-	const saveSecret = (secret: string) => forms.saveSecret(rootValue, field, secret, updateValue);
+	async function saveSecret(secret: string) {
+		await forms.saveSecret(form, field, secret);
+		if (form.manual) value = secret;
+	}
 
 	const oninput = onchange;
+
+	/** Elements are edited in the root value, so the ones in `value` can be outdated */
+	const currentElements = (): unknown[] =>
+		value.map((element: unknown, i: number) => getByString(form.rootValue, `${path}.${i}`) ?? element);
+
+	function addElement(element: ZodPref) {
+		const elements = [...currentElements(), forms.emptyElement(element)];
+		value = elements;
+		// The inputs inside an object need it to exist in the root value
+		if (forms.isSection(element)) setByString(form.rootValue, path, elements);
+	}
+
+	function removeElement(index: number) {
+		const elements = currentElements().toSpliced(index, 1);
+		value = elements;
+		removals++;
+		setByString(form.rootValue, path, elements);
+		if (schema.safeParse(elements).success) form.update();
+	}
 
 	function choose(option: unknown, isChosen: boolean, event: Event) {
 		const others = (value ?? []).filter((other: unknown) => other !== option);
@@ -146,7 +175,7 @@
 			bind:value
 			{onchange}
 			{oninput}
-			required={!optional}
+			required={!optional && defaultValue !== ''}
 			{defaultValue}
 			{placeholder}
 			{readonly}
@@ -180,9 +209,10 @@
 	<div class={['ZodInput', noLabel && 'no-label']}>
 		{@render labelFor(id)}
 		<Secret
-			info={secrets?.()?.[path] ?? { id: path, source: null, store: 'file', editable: true }}
+			info={form.secrets?.[path] ?? { id: path, source: null, store: 'file', editable: true }}
 			label={labelText}
 			save={readonly ? undefined : saveSecret}
+			pending={form.manual ? !!value : undefined}
 			minLength={schema.minLength}
 			maxLength={schema.maxLength}
 		/>
@@ -272,20 +302,12 @@
 		</div>
 	</div>
 {:else if schema.type == 'readonly'}
-	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.innerType} readonly />
+	<ZodInput {...props} {localeInfo} label={labelText} schema={schema.def.innerType} readonly />
 {:else if schema.type == 'default' || schema.type == 'prefault'}
-	<ZodInput
-		bind:rootValue
-		{...props}
-		{localeInfo}
-		label={labelText}
-		schema={schema.def.innerType}
-		defaultValue={schema.parse(undefined)}
-	/>
+	<ZodInput {...props} {localeInfo} label={labelText} schema={schema.def.innerType} defaultValue={schema.parse(undefined)} />
 {:else if schema.type == 'nullable' || schema.type == 'optional'}
 	<!-- defaults are handled differently -->
 	<ZodInput
-		bind:rootValue
 		{...props}
 		{localeInfo}
 		label={labelText}
@@ -294,7 +316,7 @@
 		empty={schema.type == 'nullable' ? null : undefined}
 	/>
 {:else if schema.type == 'nonoptional'}
-	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.innerType} optional={false} />
+	<ZodInput {...props} {localeInfo} label={labelText} schema={schema.def.innerType} optional={false} />
 {:else if schema.type == 'array' && schema.element.type == 'enum'}
 	<div class={['ZodInput', noLabel && 'no-label']} role="group" aria-label={labelText}>
 		{@render labelFor()}
@@ -317,6 +339,31 @@
 			{/each}
 		</div>
 	</div>
+{:else if schema.type == 'array' && forms.isSection(schema.element) && !noLabel}
+	<div class="ZodInput-list" role="group" aria-label={labelText}>
+		{@render labelFor()}
+		{#key removals}
+			{#each value, i}
+				<div class="ZodInput-card">
+					<ZodSection
+						path="{path}.{i}"
+						schema={forms.unwrap(schema.element) as FormSchema}
+						localeInfo={forms.infoOf(schema.element)}
+					/>
+					{#if value.length > forms.minElements(schema)}
+						<button type="button" class="reset" title={text('generic.delete')} onclick={() => removeElement(i)}>
+							<Icon i="trash" --size="16px" />
+						</button>
+					{/if}
+				</div>
+			{/each}
+		{/key}
+		{#if value.length < forms.maxElements(schema)}
+			<button type="button" class="icon-text" title={text('ZodInput.add')} onclick={() => addElement(schema.element)}>
+				<Icon i="plus" --size="16px" />
+			</button>
+		{/if}
+	</div>
 {:else if schema.type == 'array'}
 	<div class={['ZodInput', noLabel && 'no-label']}>
 		{@render labelFor(id)}
@@ -324,29 +371,17 @@
 			{#key removals}
 				{#each value, i}
 					<div class="ZodInput-element">
-						<ZodInput
-							bind:rootValue
-							{updateValue}
-							{idPrefix}
-							path="{path}.{i}"
-							schema={schema.element}
-							noLabel={noLabel || true}
-						/>
-						<button
-							type="button"
-							onclick={e => {
-								value.splice(i, 1);
-								removals++;
-								onchange(e);
-							}}
-						>
-							<Icon i="trash" --size="16px" />
-						</button>
+						<ZodInput path="{path}.{i}" schema={schema.element} noLabel={noLabel || true} />
+						{#if value.length > forms.minElements(schema)}
+							<button type="button" class="reset" onclick={() => removeElement(i)}>
+								<Icon i="trash" --size="16px" />
+							</button>
+						{/if}
 					</div>
 				{/each}
 			{/key}
 			{#if value.length < forms.maxElements(schema)}
-				<button type="button" class="icon-text" onclick={() => value.push('')}>
+				<button type="button" class="icon-text" onclick={() => addElement(schema.element)}>
 					<Icon i="plus" --size="16px" />
 					{#if noLabel == 'placeholder'}
 						<span>{labelText}</span>
@@ -356,21 +391,21 @@
 		</div>
 	</div>
 {:else if (schema.type == 'record' || schema.type == 'object') && !noLabel}
-	<ZodForm bind:rootValue {updateValue} {idPrefix} {path} {schema} {localeInfo} label={labelText} />
+	<ZodSection {path} {schema} {localeInfo} label={labelText} />
 {:else if schema.type == 'record'}
 	<div class="ZodInput-record">
 		{#each Object.keys(value) as key}
-			<ZodInput bind:rootValue {updateValue} {idPrefix} {noLabel} path="{path}.{key}" schema={schema.valueType} />
+			<ZodInput {noLabel} path="{path}.{key}" schema={schema.valueType} />
 		{/each}
 	</div>
 {:else if schema.type == 'object'}
 	{#each Object.entries(schema.shape) as [key, value]}
-		<ZodInput bind:rootValue {updateValue} {idPrefix} {noLabel} path="{path}.{key}" schema={value} label={subText(key)} />
+		<ZodInput {noLabel} path="{path}.{key}" schema={value} label={subText(key)} />
 	{/each}
 {:else if schema.type == 'tuple'}
 	<div class="ZodInput-tuple" data-rest={schema.def.rest}>
 		{#each schema.def.items as item, i}
-			<ZodInput bind:rootValue {updateValue} {idPrefix} defaultValue={defaultValue?.[i]} path="{path}.{i}" schema={item} />
+			<ZodInput defaultValue={defaultValue?.[i]} path="{path}.{i}" schema={item} />
 		{/each}
 	</div>
 {:else if schema.type == 'enum'}
@@ -385,13 +420,13 @@
 		</select>
 	</div>
 {:else if schema.type == 'success'}
-	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.innerType} {_parseSchema} />
+	<ZodInput {...props} {localeInfo} label={labelText} schema={schema.def.innerType} />
 {:else if schema.type == 'pipe'}
-	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.in} {_parseSchema} />
+	<ZodInput {...props} {localeInfo} label={labelText} schema={schema.def.in} />
 {:else if schema.type == 'union'}
-	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.options[0]} {_parseSchema} />
+	<ZodInput {...props} {localeInfo} label={labelText} schema={schema.def.options[0]} />
 {:else if schema.type == 'intersection'}
-	<ZodInput bind:rootValue {...props} {localeInfo} label={labelText} schema={schema.def.left} {_parseSchema} />
+	<ZodInput {...props} {localeInfo} label={labelText} schema={schema.def.left} />
 {:else}
 	<!-- No idea how to render this -->
 	<i class="error">{text('ZodInput.invalid_type', { type: JSON.stringify((schema as ZodPref)?.def?.type) })}</i>
@@ -522,6 +557,42 @@
 		}
 	}
 
+	.ZodInput-list {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 0.75em;
+		margin-top: 0.75em;
+
+		> .ZodInput-label {
+			font-weight: bold;
+
+			> .subtle {
+				font-weight: normal;
+			}
+		}
+
+		> button {
+			align-self: flex-start;
+		}
+	}
+
+	.ZodInput-card {
+		display: flex;
+		align-items: flex-start;
+		gap: 1em;
+		padding: 1em;
+		border: var(--border-accent);
+		border-radius: 1em;
+		background-color: var(--bg-menu);
+
+		> :global(.ZodForm) {
+			flex: 1;
+			min-width: 0;
+		}
+	}
+
 	.ZodInput-record,
 	.ZodInput-tuple {
 		display: flex;
@@ -531,7 +602,7 @@
 	}
 
 	:global(.ZodForm) > .ZodInput,
-	:global(.ZodForm-requires) > .ZodInput {
+	:global(.ZodForm-field) > .ZodInput {
 		grid-column: 1 / -1;
 		grid-template-columns: subgrid;
 		column-gap: normal;

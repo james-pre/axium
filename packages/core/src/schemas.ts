@@ -1,3 +1,4 @@
+import * as locales from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
 
@@ -132,6 +133,48 @@ export interface SchemaMetadata {
 	password?: boolean;
 	/** If set changing this control, or anything in this section, can break or expose the server or account */
 	danger?: boolean;
+}
+
+/** The schema a modifier wraps */
+export function innerSchema(schema: z.ZodType): z.ZodType | undefined {
+	const specific = schema as ZodSpecificType;
+	switch (specific.type) {
+		case 'optional':
+		case 'nullable':
+		case 'nonoptional':
+		case 'default':
+		case 'prefault':
+		case 'readonly':
+		case 'catch':
+		case 'success':
+			return specific.def.innerType;
+		case 'pipe':
+			return specific.def.in;
+	}
+}
+
+export interface SchemaField {
+	/** The dot-separated path of the field */
+	path: string;
+	schema: z.ZodType;
+	danger: boolean;
+	secret: boolean;
+}
+
+/** Every field in values of `schema`, with the fields of nested objects in place of the objects */
+export function schemaFields(schema: z.ZodType, path: string = '', danger: boolean = false): SchemaField[] {
+	let secret = false;
+	let unwrapped = schema as ZodSpecificType;
+	for (let next: z.ZodType | undefined = schema; next; next = innerSchema(next)) {
+		const info = locales.zod.get(next);
+		danger ||= !!info?.danger;
+		secret ||= !!info?.secret;
+		unwrapped = next as ZodSpecificType;
+	}
+
+	if (unwrapped.type != 'object') return [{ path, schema, danger, secret }];
+
+	return Object.entries<z.ZodType>(unwrapped.shape).flatMap(([key, child]) => schemaFields(child, path ? `${path}.${key}` : key, danger));
 }
 
 export const SecretStore = z.literal(['systemd', 'file']);

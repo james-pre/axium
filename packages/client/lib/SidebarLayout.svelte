@@ -127,7 +127,8 @@
 		overflow-y: auto;
 
 		@media (width < 700px) {
-			padding: 1em 1em 5em;
+			--bottom-bar-height: 5em;
+			padding: 1em 1em var(--bottom-bar-height);
 			grid-column: 1;
 			overflow-y: visible;
 		}

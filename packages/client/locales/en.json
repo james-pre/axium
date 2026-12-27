@@ -74,7 +74,13 @@
 		"systemd": "Stored as a systemd credential. Change it with `axium secret set {id}`.",
 		"unset": "Not set. Store it with `axium secret set {id}`."
 	},
+	"ZodForm": {
+		"reset": "Reset",
+		"save": "Save",
+		"saved": "Changes saved"
+	},
 	"ZodInput": {
+		"add": "Add",
 		"experimental": "Experimental",
 		"invalid_type": "Invalid input type: {type}"
 	},

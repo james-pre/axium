@@ -11,20 +11,22 @@
 		label?: string;
 		/** Stores a new value, which allows editing when the secret is editable */
 		save?(value: string): unknown;
+		/** Whether a new value is waiting to be saved. When this is set, `save` only keeps the value for later */
+		pending?: boolean;
 		minLength?: number | null;
 		maxLength?: number | null;
 	}
 
-	const { info, label, save, minLength, maxLength }: Props = $props();
+	const { info, label, save, pending, minLength, maxLength }: Props = $props();
 
 	let dialog = $state<HTMLDialogElement>(),
 		saved = $state(false);
 
-	const source = $derived<SecretStore | null>(saved ? info.store : info.source);
+	const source = $derived<SecretStore | null>(saved || pending ? info.store : info.source);
 
 	async function submit(data: Record<string, FormDataEntryValue>) {
 		await save!(String(data.value));
-		saved = true;
+		if (pending === undefined) saved = true;
 		dialog?.querySelector('form')?.reset();
 	}
 </script>
@@ -40,7 +42,7 @@
 		<button type="button" title={text(source ? 'Secret.replace' : 'Secret.add')} onclick={() => dialog?.showModal()}>
 			<Icon i="pencil" />
 		</button>
-		<FormDialog bind:dialog clearOnCancel submitText={text('Secret.save')} {submit}>
+		<FormDialog bind:dialog clearOnCancel submitText={text(pending === undefined ? 'Secret.save' : 'generic.done')} {submit}>
 			<div class="Secret-heading">
 				{#if label}<strong>{label}</strong>{/if}
 				{#if source}<span>{text('Secret.replace_notice')}</span>{/if}

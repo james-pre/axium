@@ -1,5 +1,4 @@
-import { SecretStore, toBaseName, type SecretInfo, type ZodSpecificType } from '@axium/core';
-import * as locales from '@james-pre/locales';
+import { schemaFields, SecretStore, toBaseName, type SecretInfo } from '@axium/core';
 import * as io from 'ioium/node';
 import { spawnSync } from 'node:child_process';
 import { chownSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,35 +24,15 @@ interface Secret {
 
 const pathCache = new WeakMap<z.ZodType, string[]>();
 
-function collectPaths(schema: z.ZodType, prefix: string): string[] {
-	if (locales.zod.get(schema)?.secret) return [prefix];
-
-	const specific = schema as ZodSpecificType;
-	switch (specific.type) {
-		case 'object':
-			return Object.entries<z.ZodType>(specific.shape).flatMap(([key, child]) =>
-				collectPaths(child, prefix ? `${prefix}.${key}` : key)
-			);
-		case 'optional':
-		case 'nullable':
-		case 'nonoptional':
-		case 'default':
-		case 'prefault':
-		case 'readonly':
-		case 'catch':
-		case 'success':
-			return collectPaths(specific.def.innerType, prefix);
-		case 'pipe':
-			return collectPaths(specific.def.in, prefix);
-		default:
-			return [];
-	}
-}
-
 /** The dot-separated paths of secret fields in values of `schema` */
 export function paths(schema: z.ZodType): string[] {
 	let paths = pathCache.get(schema);
-	if (!paths) pathCache.set(schema, (paths = collectPaths(schema, '')));
+	if (!paths) {
+		paths = schemaFields(schema)
+			.filter(field => field.secret)
+			.map(field => field.path);
+		pathCache.set(schema, paths);
+	}
 	return paths;
 }
 

@@ -1,4 +1,4 @@
-import { timeZones, zIsTemporal, type SecretInfo, type ZodPref, type ZodTemporalSchema } from '@axium/core';
+import { innerSchema, schemaFields, timeZones, zIsTemporal, type SecretInfo, type ZodPref, type ZodTemporalSchema } from '@axium/core';
 import feature from '@axium/core/features';
 import * as locales from '@james-pre/locales';
 import { text, type ReplacementOptions } from '@james-pre/locales';
@@ -10,20 +10,12 @@ import { prettifyError, type z } from 'zod';
 /** The schema a modifier or composite is rendered as */
 function inner(schema: ZodPref): ZodPref | undefined {
 	switch (schema.type) {
-		case 'readonly':
-		case 'default':
-		case 'prefault':
-		case 'nullable':
-		case 'optional':
-		case 'nonoptional':
-		case 'success':
-			return schema.def.innerType;
-		case 'pipe':
-			return schema.def.in;
 		case 'union':
 			return schema.def.options[0];
 		case 'intersection':
 			return schema.def.left;
+		default:
+			return innerSchema(schema as z.ZodType) as ZodPref | undefined;
 	}
 }
 
@@ -50,9 +42,28 @@ export function isSection(schema: ZodPref): boolean {
 	return type == 'object' || type == 'record';
 }
 
-/** Context holding a getter for information about secret fields, keyed by path */
-export const secretsContext = Symbol('ZodForm:secrets');
-export type SecretsGetter = () => Record<string, SecretInfo> | undefined;
+/** Whether a schema takes up its own part of a form, instead of a line */
+function isBlock(schema: ZodPref): boolean {
+	const base = unwrap(schema);
+	return isSection(base) || (base.type == 'array' && isSection(base.element));
+}
+
+/** What the sections and inputs in a form share */
+export interface FormContext {
+	/** What fields are edited in, which is replaced when the form is reset */
+	readonly rootValue: any;
+	/** Changes when a field does, since `rootValue` may not be deeply reactive */
+	readonly revision: number;
+	readonly idPrefix?: string;
+	/** Information about secret fields, keyed by path */
+	readonly secrets?: Record<string, SecretInfo>;
+	/** Whether changes, including to secrets, are kept until the form is saved */
+	readonly manual?: boolean;
+	/** Has to be called after changing `rootValue` */
+	update(this: void): unknown;
+}
+
+export const formContext = Symbol('ZodForm');
 
 /* Forms */
 
@@ -78,13 +89,13 @@ export function meetsRequirements(
 	});
 }
 
-/** The fields a form shows, with sections after the other fields */
+/** The fields a form shows, with sections and lists of sections after the other fields */
 export function formEntries(schema: FormSchema, value: Record<string, unknown>, hasToggle: boolean, sort?: boolean): [string, ZodPref][] {
 	if (schema.type == 'record') return Object.keys(value).map(key => [key, schema.valueType as ZodPref]);
 
 	const visible = Object.entries<ZodPref>(schema.shape).filter(([key, child]) => !(hasToggle && key == 'enabled') && isAvailable(child));
 	if (sort) visible.sort(([a], [b]) => a.localeCompare(b));
-	return [...visible.filter(([, child]) => !isSection(child)), ...visible.filter(([, child]) => isSection(child))];
+	return [...visible.filter(([, child]) => !isBlock(child)), ...visible.filter(([, child]) => isBlock(child))];
 }
 
 /** A field's translation metadata, where sections without their own prefix nest under the form's prefix */
@@ -111,6 +122,31 @@ export function childLabel(
 	if (info?.key) return;
 	if (info?.prefix && isSection(child)) return text(`${info.prefix}.$title`, { $default: key });
 	return formInfo?.prefix ? text(`${formInfo.prefix}.${key}`, { $default: key }) : key;
+}
+
+export interface FieldChange {
+	/** Where the value is in the form's value */
+	path: string;
+	/** The new value, or undefined when it was removed */
+	value: unknown;
+	/** Whether the field or a section it is in is marked as dangerous */
+	danger: boolean;
+}
+
+/** The fields that differ between two values of a schema, where missing values are the same as the default */
+export function changedFields(schema: FormSchema, before: any, after: any): FieldChange[] {
+	return schemaFields(schema).flatMap(({ path, schema, danger }) => {
+		const [previous, value] = [before, after].map(root => getByString(root, path) ?? schema.safeParse(undefined).data);
+		return JSON.stringify(previous) === JSON.stringify(value) ? [] : [{ path, value, danger }];
+	});
+}
+
+/** An incomplete value for a new array element to be edited from */
+export function emptyElement(schema: ZodPref): unknown {
+	const base = unwrap(schema);
+	if (base.type == 'array') return Array.from({ length: minElements(base) }, () => emptyElement(base.element));
+	if (base.type != 'object') return '';
+	return Object.fromEntries(Object.entries<ZodPref>(base.shape).map(([key, child]) => [key, emptyElement(child)]));
 }
 
 /* Fields */
@@ -170,21 +206,40 @@ export function updateField(root: any, field: Field, value: unknown, commit: boo
 	return { error: null, changed: true };
 }
 
-/** How many elements an array can have */
-export function maxElements(schema: z.core.$ZodArray): number {
-	return (schema._zod.bag as { maximum?: number }).maximum ?? Infinity;
+/** The definitions of the checks that limit how many elements an array has */
+function lengthChecks(schema: z.core.$ZodArray) {
+	const checks = (schema._zod.def.checks ?? []) as z.core.$ZodChecks[];
+	return checks.map(check => check._zod.def);
 }
 
-/** Sends a new secret, then drops it from the root value so later updates don't send it again */
-export async function saveSecret(root: any, field: Field, secret: string, updateValue: (root: any) => unknown): Promise<void> {
+/** How many elements an array needs to have */
+export function minElements(schema: z.core.$ZodArray): number {
+	const limits = lengthChecks(schema).map(def =>
+		def.check == 'min_length' ? def.minimum : def.check == 'length_equals' ? def.length : 0
+	);
+	return Math.max(0, ...limits);
+}
+
+/** How many elements an array can have */
+export function maxElements(schema: z.core.$ZodArray): number {
+	const limits = lengthChecks(schema).map(def =>
+		def.check == 'max_length' ? def.maximum : def.check == 'length_equals' ? def.length : Infinity
+	);
+	return Math.min(Infinity, ...limits);
+}
+
+/** Sends a new secret, then drops it from the root value so later updates don't send it again. Manual forms keep it until they are saved. */
+export async function saveSecret(form: FormContext, field: Field, secret: string): Promise<void> {
 	const result = field.schema.safeParse(secret);
 	if (!result.success) throw prettifyError(result.error);
 
-	setByString(root, field.path, result.data);
+	setByString(form.rootValue, field.path, result.data);
+	if (form.manual) return void form.update();
+
 	try {
-		await updateValue(root);
+		await form.update();
 	} finally {
-		removeField(root, field.path);
+		removeField(form.rootValue, field.path);
 	}
 }
 

@@ -1,23 +1,27 @@
 <script lang="ts">
-	import type { SecretInfo, ZodPref } from '@axium/core';
 	import { text } from '@axium/client';
 	import * as forms from '@axium/client/forms';
-	import { infoOf, secretsContext, type FormSchema, type SecretsGetter } from '@axium/client/forms';
+	import { formContext, type FieldChange, type FormContext, type FormSchema } from '@axium/client/forms';
+	import type { SecretInfo } from '@axium/core';
 	import * as locales from '@james-pre/locales';
-	import { getContext, setContext } from 'svelte';
-	import { getByString } from 'utilium';
-	import Icon from './Icon.svelte';
-	import ZodInput from './ZodInput.svelte';
+	import { setContext } from 'svelte';
+	import { deepClone } from 'utilium';
+	import { toast } from './toast.js';
+	import ZodSection from './ZodSection.svelte';
 
 	interface Props {
 		rootValue: any;
 		schema: FormSchema;
-		/** May return a promise, which secret fields wait on to report errors */
-		updateValue(value: any): unknown;
+		/**
+		 * May return a promise, which secret fields wait on to report errors.
+		 * With `manual`, this is called when the form is saved and has to replace `rootValue`.
+		 */
+		updateValue(value: any, changes: FieldChange[]): unknown;
+		/** Whether changes are kept until they are saved or reset with buttons, instead of being saved right away */
+		manual?: boolean;
+		/** For manual forms in dialogs, called after the form is reset by a cancel button that replaces the reset button */
+		cancel?(): unknown;
 		idPrefix?: string;
-		/** Where the value is in `rootValue`, which renders the form as a section when set */
-		path?: string;
-		label?: string;
 		localeInfo?: locales.ZodInfo;
 		/** Whether fields are ordered by key instead of by the schema */
 		sort?: boolean;
@@ -29,119 +33,120 @@
 		rootValue = $bindable(),
 		schema,
 		updateValue,
+		manual,
+		cancel,
 		idPrefix,
-		path = '',
-		label,
 		localeInfo = locales.zod.get(schema),
 		sort,
 		secrets,
 	}: Props = $props();
 
-	const parentSecrets = getContext<SecretsGetter | undefined>(secretsContext);
-	setContext<SecretsGetter>(secretsContext, () => secrets ?? parentSecrets?.());
+	/** What the fields edit, which is separate from `rootValue` until the form is saved when `manual` is set */
+	let draft = $derived(manual ? deepClone(rootValue) : rootValue);
 
-	const toggle = $derived(forms.sectionToggle(schema, path));
+	let changes = $derived<FieldChange[]>(manual ? forms.changedFields(schema, rootValue, draft) : []);
 
-	function valueAt(root: any): Record<string, unknown> {
-		return { ...(path ? getByString(root, path) : root) };
+	let revision = $state(0),
+		saving = $state(false);
+
+	setContext<FormContext>(formContext, {
+		get rootValue() {
+			return draft;
+		},
+		get revision() {
+			return revision;
+		},
+		get idPrefix() {
+			return idPrefix;
+		},
+		get secrets() {
+			return secrets;
+		},
+		get manual() {
+			return manual;
+		},
+		update() {
+			revision++;
+			if (!manual) return updateValue(draft, []);
+			changes = forms.changedFields(schema, rootValue, draft);
+		},
+	});
+
+	function reset() {
+		draft = deepClone(rootValue);
+		cancel?.();
 	}
 
-	/** A copy of this object's value, replaced when a field changes since `rootValue` may not be deeply reactive */
-	let value = $derived(valueAt(rootValue));
+	async function onsubmit(event: SubmitEvent) {
+		// Submitting a dialog inside the form also gets here
+		if (event.target !== event.currentTarget) return;
+		event.preventDefault();
+		if (!changes.length || saving) return;
 
-	function update(root: any): unknown {
-		value = valueAt(root);
-		return updateValue(root);
+		saving = true;
+		try {
+			await updateValue(draft, changes);
+			void toast('success', text('ZodForm.saved'));
+		} catch (error) {
+			void toast('error', error);
+		} finally {
+			saving = false;
+		}
 	}
-
-	const meets = (requires: Record<string, readonly unknown[]>) => forms.meetsRequirements(schema, value, requires);
-	const entries = $derived(forms.formEntries(schema, value, !!toggle, sort));
-	const childInfo = (key: string, child: ZodPref) => forms.childInfo(schema, localeInfo, key, child);
-	const childLabel = (key: string, child: ZodPref, info?: locales.ZodInfo) => forms.childLabel(schema, localeInfo, key, child, info);
 </script>
 
-{#snippet field(key: string, child: ZodPref)}
-	{const info = childInfo(key, child)}
-	<ZodInput
-		bind:rootValue
-		updateValue={update}
-		{idPrefix}
-		path={path ? `${path}.${key}` : key}
-		schema={child}
-		localeInfo={info}
-		label={childLabel(key, child, info)}
-	/>
-{/snippet}
-
-{#snippet fields()}
-	{#each entries as [key, child] (key)}
-		{const requires = infoOf(child)?.requires}
-		{#if requires}
-			<fieldset class="ZodForm-requires" disabled={!meets(requires)}>{@render field(key, child)}</fieldset>
-		{:else}
-			{@render field(key, child)}
-		{/if}
-	{/each}
-{/snippet}
-
-{#if !path}
-	<div class="ZodForm">{@render fields()}</div>
-{:else if toggle || entries.length}
-	<fieldset class="ZodForm" disabled={toggle && !meets({ enabled: [true] })}>
-		<legend>
-			{#if toggle}
-				<ZodInput bind:rootValue updateValue={update} {idPrefix} path="{path}.enabled" schema={toggle} {label} />
-			{:else}
-				{label}
-			{/if}
-			{#if localeInfo?.experimental}<Icon
-					i="regular/flask"
-					class="ZodInput-experimental"
-					title={text('ZodInput.experimental')}
-				/>{/if}
-		</legend>
-		{@render fields()}
-	</fieldset>
+{#if manual}
+	<form {onsubmit}>
+		<ZodSection {schema} path="" {localeInfo} {sort} />
+		<div class={['ZodForm-actions', !cancel && 'floating', changes.length && 'changed']}>
+			<button type="button" disabled={saving} onclick={reset}>{text(cancel ? 'generic.cancel' : 'ZodForm.reset')}</button>
+			<button type="submit" class={[changes.some(change => change.danger) && 'danger']} disabled={!changes.length || saving}>
+				{text('ZodForm.save')}
+			</button>
+		</div>
+	</form>
+{:else}
+	<ZodSection {schema} path="" {localeInfo} {sort} />
 {/if}
 
 <style>
-	.ZodForm {
-		display: grid;
-		grid-template-columns: fit-content(50%) minmax(0, 30em);
-		align-items: center;
-		gap: 0.75em 1.5em;
+	form {
+		container-type: inline-size;
 	}
 
-	fieldset.ZodForm {
-		display: contents;
-
-		&:disabled {
-			color: inherit;
-			cursor: auto;
-
-			> :not(legend) {
-				color: var(--fg-disabled);
-			}
-		}
-	}
-
-	.ZodForm-requires {
-		display: contents;
-	}
-
-	legend {
+	.ZodForm-actions {
 		display: flex;
-		align-items: center;
-		grid-column: 1 / -1;
-		margin-top: 0.75em;
-		padding: 0;
-		font-weight: bold;
+		gap: 1em;
+		width: fit-content;
+		margin: 1em 0 0 auto;
+	}
 
-		> :global(.ZodInput) {
-			display: flex;
-			flex-direction: row-reverse;
-			align-items: center;
-			gap: 0.5em;
+	.floating {
+		position: sticky;
+		bottom: var(--bottom-bar-height, 0px);
+	}
+
+	/* There isn't enough space next to the fields, so this covers them */
+	@container (width < 70em) {
+		.floating {
+			justify-content: flex-end;
+			width: auto;
+			margin-left: 0;
+			padding: 0.75em;
+			border: var(--border-elevated);
+			border-radius: 1em;
+			background-color: var(--bg-elevated);
+			transition:
+				opacity 0.15s,
+				translate 0.15s,
+				visibility 0.15s;
+		}
+
+		/* Inputs with invalid text don't count as changed, but can still be reset */
+		form:not(:has(:global(:is(input, select, textarea):invalid:not(dialog *)))) > .floating:not(.changed) {
+			visibility: hidden;
+			opacity: 0;
+			translate: 0 0.5em;
 		}
 	}
 </style>
