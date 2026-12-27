@@ -35,17 +35,18 @@ export async function init() {
 }
 
 interface SK_ErrorData {
+	/** `app` for errors thrown with SvelteKit's `error` and `framework` for its own, like for missing pages */
+	kind: 'app' | 'framework' | 'unknown';
 	error: Error & { status?: number };
 	event: {
 		params: Record<string, unknown>;
 		route: { id: string };
 		url: URL;
 	};
-	status: number;
-	message: string;
 }
 
-export function handleError({ error, status }: SK_ErrorData) {
+export function handleError({ kind, error }: SK_ErrorData) {
+	if (kind != 'unknown') return error;
 	console.error(error);
-	return { message: errorText(error), stack: error.stack, status: error.status || status };
+	return { message: errorText(error), stack: error.stack, status: error.status || 500 };
 }
