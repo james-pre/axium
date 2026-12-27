@@ -13,8 +13,8 @@
 
 	let info = $derived(data.info);
 
-	/** Plugins and features have their own ways to be changed */
-	const schema = ServerConfig.omit({ plugins: true, features: true });
+	/** Plugins have their own way to be changed */
+	const schema = ServerConfig.omit({ plugins: true });
 
 	async function save(_: unknown, changes: FieldChange[]) {
 		if (changes.some(change => change.danger)) await elevate(data.session!.userId);

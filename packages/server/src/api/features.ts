@@ -1,5 +1,6 @@
 import type { AsyncResult, Result } from '@axium/core';
 import * as features from '@axium/core/features';
+import { errorText } from 'ioium/node';
 import * as z from 'zod';
 import { checkAuthForUser } from '../auth.js';
 import { error, parseBody } from '../requests.js';
@@ -44,7 +45,11 @@ addRoute({
 			if (!features.get(id)) error(404, 'Feature is not defined: ' + id);
 		}
 
-		for (const [id, value] of Object.entries(values)) features.set(id, value, true);
+		try {
+			for (const [id, value] of Object.entries(values)) features.set(id, value, true);
+		} catch (e) {
+			error(503, 'Could not save features: ' + errorText(e));
+		}
 
 		return features.toValues();
 	},

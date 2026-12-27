@@ -7,7 +7,7 @@
  * @module
  */
 
-import { error, errorText, warnOnce } from 'ioium';
+import { warnOnce } from 'ioium';
 import * as z from 'zod';
 
 export const Id = z.stringFormat('feature-id', /^[a-z][\w-]*$/i);
@@ -62,12 +62,12 @@ export function use(featuresInfo: Iterable<Feature>) {
 	for (const feature of featuresInfo) features.set(feature.id, { ...feature });
 }
 
+/** @throws if the change can't be saved, in which case it is not applied */
 export function set(id: string, value: boolean, quiet: boolean = false) {
 	const feature = features.get(id);
 	if (!feature) throw new ReferenceError('Feature is not defined: ' + id);
 	if (feature.value === value && !quiet) warnOnce('Feature is already', value ? 'enabled:' : 'disabled:', id);
-	feature.value = value;
-	save();
+	change(feature, value);
 }
 
 export const Feature = z.object({
@@ -98,19 +98,27 @@ export function toValues(): Record<string, boolean> {
 	return Object.fromEntries(features.entries().map(([id, feature]) => [id, feature.value]));
 }
 
+/** @throws if the change can't be saved, in which case it is not applied */
 export function reset(id: string) {
 	const feature = features.get(id);
 	if (!feature) throw new ReferenceError('Feature is not defined: ' + id);
-	feature.value = feature.default;
-	save();
+	change(feature, feature.default);
 }
 
+/** @throws if the change can't be saved, in which case it is not applied */
 export function resetAll() {
+	_save({});
 	for (const feature of features.values()) feature.value = feature.default;
+}
+
+function change(feature: State, value: boolean) {
+	const previous = feature.value;
+	feature.value = value;
 	try {
-		_save({});
-	} catch (e: any) {
-		error('Could not reset feature flag values:', errorText(e));
+		save();
+	} catch (e) {
+		feature.value = previous;
+		throw e;
 	}
 }
 
@@ -121,11 +129,7 @@ function save() {
 			.filter(([, feature]) => feature.value !== feature.default)
 			.map(([id, feature]) => [id, feature.value])
 	);
-	try {
-		_save(values);
-	} catch (e: any) {
-		error('Could not save feature flag values:', errorText(e));
-	}
+	_save(values);
 }
 
 let _save: (values: Record<string, boolean>) => void = () => {};
