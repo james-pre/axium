@@ -1,28 +1,13 @@
 import { config, hostname } from '@axium/server/config';
-import * as locales from '@james-pre/locales';
 import * as io from 'ioium/node';
 import { readFileSync } from 'node:fs';
 import { createTransport, type Transporter, type SendMailOptions } from 'nodemailer';
 import type { ConnectionOptions } from 'node:tls';
 import { pick } from 'utilium';
-import * as z from 'zod';
-import * as cfg from './config_types.js';
+import type { MxConfig } from './config_schema.js';
 import { resolveMx } from 'node:dns/promises';
 
 export type { SendMailOptions };
-
-export const MxConfig = z.object({
-	host: z.string(),
-	port: cfg.port,
-	auth: z
-		.object({
-			user: z.string(),
-			pass: z.string().register(locales.zod, { secret: true }),
-		})
-		.optional(),
-	secure: cfg.bool,
-});
-export interface MxConfig extends z.infer<typeof MxConfig> {}
 
 export interface Exchange extends MxConfig {
 	/** Whether encryption is only used when possible, without checking who the server is */

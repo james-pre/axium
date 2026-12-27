@@ -27,7 +27,7 @@ import * as z from 'zod';
 import $pkg from '../../package.json' with { type: 'json' };
 import { getEvents, styleSeverity } from '../audit.js';
 import { build } from '../build.js';
-import { config, configManager, startedPlugins } from '../config.js';
+import { buildPath, config, configManager, startedPlugins } from '../config.js';
 import * as db from '../db/index.js';
 import { _portActions, _portMethods, localDir, logger, restrictedPorts, type PortOptions } from '../io.js';
 import * as jobs from '../jobs.js';
@@ -206,7 +206,7 @@ cli.command('serve')
 			secure: opt.ssl ? true : config.web.secure,
 			ssl_cert: opt.ssl ? join(opt.ssl, 'cert.pem') : config.web.ssl_cert,
 			ssl_key: opt.ssl ? join(opt.ssl, 'key.pem') : config.web.ssl_key,
-			build: opt.build ? resolve(opt.build) : config.web.build,
+			build: opt.build ? resolve(opt.build) : buildPath(),
 		});
 
 		if (opt.socket) createSocketServer(server);

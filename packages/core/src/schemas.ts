@@ -130,6 +130,8 @@ export interface SchemaMetadata {
 	help?: string;
 	/** If set this string is hidden while it is entered. Unlike `secret`, it is a normal part of the value */
 	password?: boolean;
+	/** If set changing this control, or anything in this section, can break or expose the server or account */
+	danger?: boolean;
 }
 
 export const SecretStore = z.literal(['systemd', 'file']);
