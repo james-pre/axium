@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
-	import { Icon } from '@axium/client/components';
+	import { Icon, Switch } from '@axium/client/components';
 	import {
 		correspondents,
 		isDeletedForever,
@@ -79,10 +79,14 @@
 	])}
 >
 	<span class="select" onclick={event => event.stopPropagation()}>
-		<input type="checkbox" {id} checked={selected} onclick={onselect} />
-		<label for={id} class="checkbox" aria-label={text('email.select')}>
-			{#if selected}<Icon i="check" --size="1.1em" />{/if}
-		</label>
+		<Switch
+			checkbox
+			{id}
+			bind:checked={() => selected, () => {}}
+			onclick={onselect}
+			onchange={event => (event.currentTarget.checked = selected)}
+			aria-label={text('email.select')}
+		/>
 	</span>
 	<button
 		type="button"
@@ -132,6 +136,7 @@
 		cursor: pointer;
 		min-width: 0;
 		outline: none;
+		user-select: none;
 
 		&:hover {
 			background-color: var(--bg-alt);
@@ -154,15 +159,13 @@
 		display: inline-flex;
 		flex-shrink: 0;
 
-		label {
-			width: 1.25em;
-			height: 1.25em;
-			border-radius: 0.35em;
+		:global(label) {
+			font-size: 0.85em;
 			opacity: 0.35;
 		}
 	}
 
-	.MessageRow:is(:hover, :focus-visible, .selecting) .select label {
+	.MessageRow:is(:hover, :focus-visible, .selecting) .select :global(label) {
 		opacity: 1;
 	}
 

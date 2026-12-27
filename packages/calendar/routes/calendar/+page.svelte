@@ -360,20 +360,18 @@
 </svelte:head>
 
 {#snippet visibility(cal: Calendar)}
-	<span
-		class="icon-text"
-		role="checkbox"
-		aria-checked={!hiddenCalIds.has(cal.id)}
-		tabindex="0"
-		onclick={() => {
-			if (hiddenCalIds.has(cal.id)) hiddenCalIds.delete(cal.id);
-			else hiddenCalIds.add(cal.id);
-		}}
-	>
-		<label class="checkbox" style:--cal-color={decodeColor(cal.color || defaultCalColor)}>
-			{#if !hiddenCalIds.has(cal.id)}<Icon i="check" --size="1.3em" />{/if}
-		</label>
-		<span>{cal.name}</span>
+	{const id = `cal-visible:${cal.id}`}
+	<span class="icon-text" style:--cal-color={decodeColor(cal.color || defaultCalColor)}>
+		<Switch
+			checkbox
+			{id}
+			checked={!hiddenCalIds.has(cal.id)}
+			onchange={event => {
+				if (event.currentTarget.checked) hiddenCalIds.delete(cal.id);
+				else hiddenCalIds.add(cal.id);
+			}}
+		/>
+		<label for={id}>{cal.name}</label>
 		{#if cal.isDefault && cal.userId == user.id}<span class="subtle">{text('calendar.default')}</span>{/if}
 	</span>
 {/snippet}
