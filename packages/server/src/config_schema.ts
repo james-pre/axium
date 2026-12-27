@@ -1,6 +1,5 @@
 import { AndroidApp, SecretStore } from '@axium/core';
 import type { Severity } from '@axium/core/audit';
-import { Id as FeatureId } from '@axium/core/features';
 import * as locales from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
 import { levelText } from 'logzen/levels.js';
@@ -160,7 +159,6 @@ export const ServerConfig = z
 				build: z.string().default('../build/handler.js'),
 			})
 			.register(locales.zod, { help: 'server_config.applied_after_restart' }),
-		features: z.record(FeatureId, cfg.bool.nullish()).default({}),
 		plugins: z.string().array().default([]).register(locales.zod, { danger: true }),
 	})
 	.register(locales.zod, { prefix: 'server_config' });
