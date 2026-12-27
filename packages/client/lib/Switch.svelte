@@ -5,13 +5,15 @@
 	interface Props extends Omit<HTMLInputAttributes, 'type'> {
 		id: string;
 		checked?: boolean;
+		/** Whether to always look like a checkbox, for example to select items in a list */
+		checkbox?: boolean;
 	}
 
-	let { id, checked = $bindable(false), ...rest }: Props = $props();
+	let { id, checked = $bindable(false), checkbox, ...rest }: Props = $props();
 </script>
 
 <input {...rest} {id} type="checkbox" bind:checked />
-<label for={id} class="checkbox"><Icon i="check" --size="1.3em" /></label>
+<label for={id} class={['checkbox', !checkbox && 'switch']}><Icon i="check" --size="1.3em" /></label>
 
 <style>
 	label {
@@ -23,7 +25,7 @@
 	}
 
 	:global([feature~='input-checkbox-as-switch']) {
-		label {
+		.switch {
 			width: 3.25em;
 			height: 2em;
 			border: 2px solid var(--fg-normal);
@@ -57,7 +59,7 @@
 			}
 		}
 
-		input:checked + label {
+		input:checked + .switch {
 			border-color: var(--fg-strong);
 			background-color: var(--fg-strong);
 
@@ -68,11 +70,11 @@
 			}
 		}
 
-		input:enabled + label:active::before {
+		input:enabled + .switch:active::before {
 			scale: 1.75;
 		}
 
-		input:disabled + label {
+		input:disabled + .switch {
 			opacity: 0.4;
 		}
 	}
