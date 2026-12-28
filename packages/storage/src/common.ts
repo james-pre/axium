@@ -72,7 +72,6 @@ export interface GetDirectoryOptions extends z.infer<typeof GetDirectoryOptions>
 
 export const StorageItemMetadata = z.object({
 	createdAt: z.coerce.date(),
-	dataURL: z.string(),
 	/** The hash of the file, or null if it is a directory */
 	hash: z.string().nullish(),
 	id: z.uuid(),
@@ -95,6 +94,11 @@ export interface StorageItemMetadata<T extends Record<string, unknown> = Record<
 	typeof StorageItemMetadata
 > {
 	metadata: T;
+}
+
+/** The path of an item's content */
+export function contentPath(id: string): string {
+	return '/raw/storage/' + id;
 }
 
 /** The path of an item's short link */

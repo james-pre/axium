@@ -69,7 +69,6 @@ addRoute({
 			.insertInto('ai_memories')
 			.values({ ...init, userId })
 			.returningAll()
-			.$castTo<memory.Node>()
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not save memory'));
 	},
@@ -86,7 +85,6 @@ addRoute({
 			.selectAll()
 			.where('userId', '=', userId)
 			.where('id', '=', id)
-			.$castTo<memory.Node>()
 			.executeTakeFirstOrThrow()
 			.catch(withError(`No memory has the ID "${id}"`, 404));
 	},
@@ -106,7 +104,6 @@ addRoute({
 			.where('userId', '=', userId)
 			.where('id', '=', id)
 			.returningAll()
-			.$castTo<memory.Node>()
 			.executeTakeFirstOrThrow()
 			.catch(withError(`No memory has the ID "${id}"`, 404));
 	},
@@ -118,7 +115,6 @@ addRoute({
 			.where('userId', '=', userId)
 			.where('id', '=', id)
 			.returningAll()
-			.$castTo<memory.Node>()
 			.executeTakeFirstOrThrow()
 			.catch(withError(`No memory has the ID "${id}"`, 404));
 	},

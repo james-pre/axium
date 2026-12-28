@@ -15,7 +15,7 @@ import { resolveRole } from './models.js';
 import { getPreferences } from './preferences.js';
 
 export async function getMemories(userId: string): Promise<memory.Node[]> {
-	return await database.selectFrom('ai_memories').selectAll().where('userId', '=', userId).orderBy('id').$castTo<memory.Node>().execute();
+	return await database.selectFrom('ai_memories').selectAll().where('userId', '=', userId).orderBy('id').execute();
 }
 
 /** Whether the server allows periodic updates */
@@ -185,7 +185,7 @@ async function update(userId: string, signal: AbortSignal): Promise<void> {
 		}
 	}
 
-	const row = { ran: started, summary, changes: JSON.stringify(applied) };
+	const row = { ran: started, summary, changes: applied };
 	await database
 		.insertInto('ai_memory_updates')
 		.values({ userId, ...row })
@@ -251,7 +251,7 @@ export async function getStatus(userId: string, running?: boolean): Promise<memo
 		frequency: preferences.tools.memory_updates,
 		ran: row?.ran ?? null,
 		summary: row?.summary ?? null,
-		changes: row ? memory.ChangeIds.parse(row.changes) : null,
+		changes: row?.changes ?? null,
 		next: job?.state == 'queued' ? job.runAt : null,
 		running: running ?? job?.state == 'running',
 	};

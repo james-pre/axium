@@ -135,14 +135,10 @@ async function referencesFor(userId: string, inReplyTo?: string | null): Promise
 /** The stored form of the parts of a message that are the same for drafts and sent messages */
 function composedColumns(data: MessageData, init: EmailInit) {
 	return {
-		...pick(data, 'messageId', 'inReplyTo', 'references', 'subject', 'text', 'html', 'date', 'size'),
+		...pick(data, 'messageId', 'inReplyTo', 'references', 'from', 'to', 'cc', 'bcc', 'subject', 'text', 'html', 'date', 'size'),
 		received: data.date,
-		from: JSON.stringify(data.from),
-		to: JSON.stringify(data.to),
-		cc: JSON.stringify(data.cc),
-		bcc: JSON.stringify(data.bcc),
-		content: init.content ? JSON.stringify(init.content) : null,
-		quote: init.quote ? JSON.stringify(init.quote) : null,
+		content: init.content ?? null,
+		quote: init.quote ?? null,
 		snippet: makeSnippet(draftText(init)),
 	};
 }

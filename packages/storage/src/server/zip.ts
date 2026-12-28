@@ -23,7 +23,7 @@ interface ZipFileMetadata {
 	zip64DD?: boolean;
 }
 
-export interface ItemInfo extends Omit<StorageItemMetadata, 'dataURL' | 'hash' | 'size'> {}
+export interface ItemInfo extends Omit<StorageItemMetadata, 'hash' | 'size'> {}
 
 /**
  * Generate a zip file from a set of root items.

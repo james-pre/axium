@@ -3,7 +3,7 @@ import { userHasAccess } from '@axium/server/acl';
 import { database, type Schema } from '@axium/server/database';
 import type { AliasedRawBuilder, Expression, ExpressionBuilder, SqlBool } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
-import type { Attendee, AttendeeStatus, Reminders } from '../common.js';
+import type { Attendee } from '../common.js';
 
 export type Accessor = Pick<UserInternal, 'id' | 'roles' | 'tags'>;
 
@@ -19,13 +19,7 @@ export function canSeeEvent(user: Accessor) {
 /** Who is invited, starting with the organizer */
 export function withAttendees(eb: ExpressionBuilder<Schema, 'events'>): AliasedRawBuilder<Attendee[], 'attendees'> {
 	return jsonArrayFrom(
-		eb
-			.selectFrom('attendees')
-			.selectAll()
-			.whereRef('eventId', '=', 'events.id')
-			.orderBy('isOrganizer', 'desc')
-			.orderBy('email')
-			.$narrowType<{ status: AttendeeStatus }>()
+		eb.selectFrom('attendees').selectAll().whereRef('eventId', '=', 'events.id').orderBy('isOrganizer', 'desc').orderBy('email')
 	).as('attendees');
 }
 
@@ -38,9 +32,4 @@ export function withReminders({ id }: Pick<UserInternal, 'id'>) {
 			.whereRef('event_reminders.eventId', '=', 'events.id')
 			.where('event_reminders.userId', '=', id)
 			.as('reminders');
-}
-
-/** Reads the times from {@link withReminders} */
-export function parseReminders<T extends { reminders?: string[] | null }>(row: T): Omit<T, 'reminders'> & { reminders?: Reminders | null } {
-	return { ...row, reminders: row.reminders?.map(reminder => Temporal.Duration.from(reminder)) ?? null };
 }

@@ -29,7 +29,7 @@ interface PendingAttachment extends Pick<Attachment, 'filename' | 'contentType' 
 const uploads = new UploadManager<UploadInit, PendingAttachment>(() => getConfig('@axium/email').uploads);
 
 /** Read an attachment in parts, so that large ones aren't held in memory */
-export async function* readAttachment(id: string, size: bigint): AsyncGenerator<Uint8Array<ArrayBuffer>> {
+export async function* readAttachment(id: string, { bytes: size }: ByteSize): AsyncGenerator<Uint8Array<ArrayBuffer>> {
 	for (let offset = 0; offset < size; offset += chunkSize) {
 		const { chunk } = await database
 			.selectFrom('email_attachments')
@@ -110,7 +110,7 @@ export async function serveAttachment(emailId: string, attachmentId: string, inl
 
 	const headers: Record<string, string> = {
 		'Content-Type': viewable ? attachment.contentType + charset : 'application/octet-stream',
-		'Content-Length': attachment.size.toString(),
+		'Content-Length': attachment.size.bytes.toString(),
 		'Content-Disposition': contentDispositionFor(attachment.filename, '', viewable ? 'inline' : 'attachment'),
 		'X-Content-Type-Options': 'nosniff',
 		'Cache-Control': `private, max-age=${cacheDuration.total('seconds')}, immutable`,

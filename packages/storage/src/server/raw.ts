@@ -58,14 +58,15 @@ addRoute({
 
 		const path = join(getConfig('@axium/storage').data, item.id);
 
+		const size = item.size.bytes;
 		const range = request.headers.get('range');
 
-		const { start, end, length } = parseRequestRange(item.size, range);
+		const { start, end, length } = parseRequestRange(size, range);
 
-		if (range && (start >= item.size || end >= item.size || start > end || start < 0)) {
+		if (range && (start >= size || end >= size || start > end || start < 0)) {
 			return new Response(null, {
 				status: 416,
-				headers: { 'Content-Range': `bytes */${item.size}` },
+				headers: { 'Content-Range': `bytes */${size}` },
 			});
 		}
 
@@ -76,9 +77,9 @@ addRoute({
 			'Content-Disposition': contentDispositionFor(item.name),
 		};
 
-		if (range) headers['Content-Range'] = `bytes ${start}-${end}/${item.size}`;
+		if (range) headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
 
-		return new Response(item.size ? streamRead(path, start, end) : null, { status: range ? 206 : 200, headers });
+		return new Response(size ? streamRead(path, start, end) : null, { status: range ? 206 : 200, headers });
 	},
 	async POST(request, { id: itemId }) {
 		const { item, session } = await checkItemUpdate(request, itemId);

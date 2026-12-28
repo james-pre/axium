@@ -68,7 +68,7 @@
 			class="subtle uploaded"
 			text={text('kino.mobile.uploaded_detail', {
 				date: upload.uploadedAt.toLocaleDateString(),
-				size: ByteSize.format(upload.size),
+				size: upload.size.toLocaleString(),
 			})}
 			textWrap
 		/>

@@ -2,7 +2,6 @@ import type { AsyncResult } from '@axium/core';
 import { authSessionForItem, requireSession, type SessionAndUser } from '@axium/server/auth';
 import { error, isResponseError, parseBody, parseSearch } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
-import { parseItem } from '@axium/storage/server/db';
 import { checkNewItem, createNewItem } from '@axium/storage/server/item';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -30,8 +29,7 @@ addRoute({
 	async GET(request, { id }): AsyncResult<'GET', 'office/:id'> {
 		const options = parseSearch(request, EditorOptions);
 		const session = await requireSession(request);
-		const { item: rawItem } = await authSessionForItem('storage', id, { read: true }, session, true);
-		const item = parseItem(rawItem);
+		const { item } = await authSessionForItem('storage', id, { read: true }, session, true);
 
 		if (item.trashedAt) error(410, 'Trashed items can not be opened');
 

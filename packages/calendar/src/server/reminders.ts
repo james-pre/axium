@@ -4,7 +4,7 @@ import { notify } from '@axium/server/notifications';
 import { sql } from 'kysely';
 import { toZonedEvent } from '../common.js';
 import { reminderNotification, remindersBetween } from '../reminders.js';
-import { canSeeEvent, parseReminders, withAttendees, withReminders } from './access.js';
+import { canSeeEvent, withAttendees, withReminders } from './access.js';
 import { recipientsFor } from './notifications.js';
 
 /** The longest wait before looking for reminders again, so changed preferences and time zones are noticed */
@@ -44,8 +44,8 @@ const reminders = jobs.define('calendar.reminders', {
 			)
 			.execute();
 
-		const zoned = events.map(({ ownerId, color: _color, ...event }) => ({
-			...toZonedEvent(parseReminders(event), recipient.timeZone),
+		const zoned = events.map(({ ownerId, ...event }) => ({
+			...toZonedEvent(event, recipient.timeZone),
 			calendar: { id: event.calId, userId: ownerId, name: '', created: event.created },
 		}));
 

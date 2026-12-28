@@ -65,7 +65,7 @@
 		<span class="subtle">
 			{text('kino.uploaded_detail', {
 				date: upload.uploadedAt.toLocaleDateString(),
-				size: ByteSize.format(upload.size),
+				size: upload.size.toLocaleString(),
 			})}
 		</span>
 		{#if user?.isAdmin}

@@ -3,6 +3,7 @@ import { Kysely, PostgresDialect } from 'kysely';
 import pg from 'pg';
 import config from '../config.js';
 import * as secrets from '../secrets.js';
+import { ColumnsPlugin } from './columns.js';
 import type { Schema } from './index.js';
 
 export type Database = Kysely<Schema> & AsyncDisposable;
@@ -30,6 +31,7 @@ export function connect(): Database {
 
 	database = new Kysely<Schema>({
 		dialect: new PostgresDialect({ pool }),
+		plugins: [new ColumnsPlugin()],
 		log(event) {
 			if (event.level != 'error') return;
 			io.error('Query failed:', event.query.sql);

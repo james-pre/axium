@@ -8,7 +8,7 @@
 	import { openFile } from '@axium/mobile/files';
 	import arrowUpRight from '@axium/mobile/icons/arrow-up-right-from-square';
 	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import type { StorageItemMetadata } from '@axium/storage/common';
+	import { contentPath, type StorageItemMetadata } from '@axium/storage/common';
 	import { text } from '@james-pre/locales';
 	import { fetchItem, itemMenu } from './actions';
 
@@ -50,7 +50,7 @@
 
 	<FilePreview
 		type={item.type}
-		stream={new URL(item.dataURL, prefix).href}
+		stream={new URL(contentPath(item.id), prefix).href}
 		load={async () => (path = (await fetchItem(item)).path)}
 		onopen={() => !opening && open()}
 	/>

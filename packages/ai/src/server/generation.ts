@@ -2,14 +2,17 @@ import { getConfig } from '@axium/core';
 import { getUser } from '@axium/server/auth';
 import { callAPI, requestAs } from '@axium/server/call';
 import { database, type Schema } from '@axium/server/database';
+import { bindColumns, json, type WithColumns } from '@axium/server/db/columns';
 import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { io as socketServer } from '@axium/server/socket';
+import byteSize from '@james-pre/byte-size/zod';
 import * as io from 'ioium';
-import type { Selectable, Updateable } from 'kysely';
+import type { Selectable } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import type schema from '../../db.json';
 import * as ai from '../common.js';
 import * as loop from '../loop.js';
+import * as memory from '../memory.js';
 import { chat, countTokens, requestLimit, streamChat, type ChatRequest } from '../node/chat.js';
 import type * as tools from '../tools.js';
 import { measure } from '../node/context.js';
@@ -21,23 +24,35 @@ import * as timers from './timers.js';
 import { getModel, getRow, learnCapabilities, resolveRole } from './models.js';
 import { pick } from 'utilium';
 
+const { shape } = ai.Message;
+
+const columns = {
+	ai_models: {
+		size: byteSize(),
+		options: json(ai.ModelOptions),
+	},
+	ai_roles: { role: ai.Role },
+	ai_conversations: { grants: json(ai.Grants) },
+	ai_memories: { source: memory.Source },
+	ai_memory_updates: { changes: json(memory.ChangeIds) },
+	ai_messages: {
+		role: shape.role,
+		status: shape.status,
+		toolCalls: json(shape.toolCalls.unwrap()),
+		usage: json(shape.usage.unwrap()),
+		attachments: json(shape.attachments.unwrap()),
+		compaction: json(shape.compaction.unwrap()),
+		grantRequest: json(shape.grantRequest.unwrap()),
+	},
+};
+
+bindColumns(columns);
+
 declare module '@axium/server/database' {
-	export interface Schema extends FromSchemaFile<typeof schema> {}
+	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
 }
 
-type MessageRow = Selectable<Schema['ai_messages']>;
 type ConversationRow = Selectable<Schema['ai_conversations']>;
-
-export function toMessage(row: MessageRow): ai.Message {
-	return {
-		...row,
-		toolCalls: row.toolCalls as ai.ToolCall[] | null,
-		usage: row.usage as ai.Usage | null,
-		attachments: row.attachments && ai.Attachment.array().parse(row.attachments),
-		compaction: row.compaction as ai.Compaction | null,
-		grantRequest: row.grantRequest as ai.GrantRequest | null,
-	} as ai.Message;
-}
 
 export function emitMessage(userId: string, message: ai.Message): void {
 	socketServer?.to('user:' + userId).emit('ai.message', message);
@@ -75,38 +90,26 @@ export function withProgress(message: ai.Message): ai.Message {
 	return { ...message, content: progress.content, reasoning: progress.reasoning || null };
 }
 
-function toRow({ toolCalls, usage, compaction, grantRequest, ...changes }: loop.MessageChanges): Updateable<Schema['ai_messages']> {
-	return {
-		...changes,
-		...(toolCalls !== undefined && { toolCalls: toolCalls && JSON.stringify(toolCalls) }),
-		...(usage !== undefined && { usage: usage && JSON.stringify(usage) }),
-		...(compaction !== undefined && { compaction: compaction && JSON.stringify(compaction) }),
-		...(grantRequest !== undefined && { grantRequest: grantRequest && JSON.stringify(grantRequest) }),
-	};
-}
-
 function savedStore(conversation: ConversationRow): loop.Store {
 	return {
 		userId: conversation.userId,
 		conversationId: conversation.id,
 		async add(message) {
-			const row = await database
+			const added = await database
 				.insertInto('ai_messages')
-				.values({ ...toRow(message), role: message.role, conversationId: conversation.id })
+				.values({ ...message, conversationId: conversation.id })
 				.returningAll()
 				.executeTakeFirstOrThrow();
-			const added = toMessage(row);
 			emitMessage(conversation.userId, added);
 			return added;
 		},
 		async update(id, changes) {
-			const row = await database
+			const updated = await database
 				.updateTable('ai_messages')
-				.set(toRow(changes))
+				.set(changes)
 				.where('id', '=', id)
 				.returningAll()
 				.executeTakeFirstOrThrow();
-			const updated = toMessage(row);
 			emitMessage(conversation.userId, updated);
 			return updated;
 		},
@@ -298,9 +301,7 @@ async function respond(init: TurnInit): Promise<void> {
 async function savedHistory(conversationId: string, exclude?: string): Promise<ai.Message[]> {
 	let query = database.selectFrom('ai_messages').selectAll().where('conversationId', '=', conversationId);
 	if (exclude) query = query.where('id', '!=', exclude);
-	const rows = await query.orderBy('created').execute();
-
-	return rows.map(toMessage);
+	return await query.orderBy('created').execute();
 }
 
 export interface GenerateOptions extends Pick<TurnInit, 'decisions' | 'timeZone' | 'compact'> {}
@@ -308,7 +309,7 @@ export interface GenerateOptions extends Pick<TurnInit, 'decisions' | 'timeZone'
 /** Responds or summarizes into the pending `message` of a saved conversation. Never throws. */
 export async function generate(
 	conversation: ConversationRow,
-	message: MessageRow,
+	message: ai.Message,
 	{ decisions, timeZone, compact }: GenerateOptions
 ): Promise<void> {
 	await respond({
@@ -317,11 +318,11 @@ export async function generate(
 		store: savedStore(conversation),
 		model: conversation.model,
 		reasoning: conversation.reasoning,
-		pending: toMessage(message),
+		pending: message,
 		history: () => savedHistory(conversation.id, message.id),
 		decisions,
 		allowedTools: conversation.allowedTools,
-		grants: conversation.grants as ai.Grants,
+		grants: conversation.grants,
 		async allowForChat(allowedTools, grants) {
 			const updated = await database
 				.updateTable('ai_conversations')

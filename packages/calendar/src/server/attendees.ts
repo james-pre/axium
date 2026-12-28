@@ -1,7 +1,7 @@
 import type { UserInternal } from '@axium/core';
 import type { Schema } from '@axium/server/database';
 import type { Transaction } from 'kysely';
-import { Attendee, type AttendeeInit } from '../common.js';
+import type { Attendee, AttendeeInit } from '../common.js';
 
 /**
  * Changes who is invited to an event.
@@ -15,7 +15,7 @@ export async function saveAttendees(
 	user: Pick<UserInternal, 'id' | 'name' | 'email'>,
 	known: Attendee[] = []
 ): Promise<void> {
-	const current = Attendee.array().parse(await tx.selectFrom('attendees').selectAll().where('eventId', '=', eventId).execute());
+	const current = await tx.selectFrom('attendees').selectAll().where('eventId', '=', eventId).execute();
 	const existing = new Map([...known, ...current].map(attendee => [attendee.email, attendee]));
 
 	const isSelf = ({ email, userId }: AttendeeInit) => (userId ? userId == user.id : email.toLowerCase() == user.email?.toLowerCase());

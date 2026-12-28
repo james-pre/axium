@@ -13,7 +13,7 @@ import { decodeUTF8 } from 'utilium';
 import * as z from 'zod';
 import { StorageBatchUpdate, type StorageItemMetadata } from '../common.js';
 import { getLimits } from './config.js';
-import { getRecursiveIds, getUserStats, parseItem } from './db.js';
+import { getRecursiveIds, getUserStats } from './db.js';
 
 addRoute({
 	path: '/api/storage/batch',
@@ -97,7 +97,7 @@ addRoute({
 			error(403, 'Missing permission for item: ' + item.id);
 		}
 
-		if (limits.user_size && usage.used.bytes + size - items.reduce((sum, item) => sum + item.size, 0n) > limits.user_size.bytes)
+		if (limits.user_size && usage.used.bytes + size - items.reduce((sum, item) => sum + item.size.bytes, 0n) > limits.user_size.bytes)
 			error(413, 'Not enough space');
 
 		const tx = await database.startTransaction().execute();
@@ -112,14 +112,14 @@ addRoute({
 				const result = await tx
 					.updateTable('storage')
 					.where('id', '=', itemId)
-					.set({ size: BigInt(size), modifiedAt: new Date(), hash })
+					.set({ size, modifiedAt: new Date(), hash })
 					.returningAll()
 					.executeTakeFirstOrThrow();
 
 				writeFileSync(join(dataDir, result.id), content);
 
 				await tx.commit().execute();
-				results.set(itemId, parseItem(result));
+				results.set(itemId, result);
 			}
 
 			const toDelete = await Array.fromAsync(getRecursiveIds(...header.deleted)).catch(
@@ -128,7 +128,7 @@ addRoute({
 
 			const deleted = await tx.deleteFrom('storage').where('id', 'in', header.deleted).returningAll().execute();
 			for (const id of toDelete) unlinkSync(join(dataDir, id));
-			for (const item of deleted) results.set(item.id, parseItem(item));
+			for (const item of deleted) results.set(item.id, item);
 
 			for (const [itemId, update] of Object.entries(header.metadata)) {
 				const values: Partial<Pick<StorageItemMetadata, 'trashedAt' | 'userId' | 'name'>> = {};
@@ -146,7 +146,7 @@ addRoute({
 					.executeTakeFirstOrThrow()
 					.catch(withError('Could not update item: ' + itemId));
 
-				results.set(itemId, parseItem(updated));
+				results.set(itemId, updated);
 			}
 		} catch (error: any) {
 			await tx.rollback().execute();

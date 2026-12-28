@@ -5,7 +5,7 @@ import * as io from 'ioium/node';
 import { styleText } from 'node:util';
 import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
-import { parseItem } from './db.js';
+import './db.js';
 
 const cli = program.command('files').helpGroup('Plugins:').description('CLI integration for @axium/storage');
 
@@ -22,9 +22,9 @@ cli.command('usage')
 		console.log(`${items} items totaling ${ByteSize.format(size)}`);
 	});
 
-function parseSize(value: string): bigint {
+function parseSize(value: string): ByteSize {
 	try {
-		return ByteSize.from(value).bytes;
+		return ByteSize.from(value);
 	} catch {
 		throw new InvalidArgumentError('Sizes need to be bytes or have a unit, such as "10 MiB".');
 	}
@@ -63,7 +63,7 @@ cli.command('query')
 		}
 		let validMinSize = false;
 		if (opt.minSize !== undefined) {
-			if (opt.minSize == 0n) io.warn('Minimum size of 0 has no effect, ignoring.');
+			if (!opt.minSize.bytes) io.warn('Minimum size of 0 has no effect, ignoring.');
 			else {
 				query = query.where('size', '>=', opt.minSize);
 				validMinSize = true;
@@ -77,8 +77,7 @@ cli.command('query')
 			query = query.where('size', '=', opt.size);
 		}
 
-		const rawItems = await query.execute().catch(io.exit);
-		const items = rawItems.map(parseItem);
+		const items = await query.execute().catch(io.exit);
 
 		if (!items.length) {
 			console.log(styleText(['italic', 'dim'], 'No storage items match the provided filters.'));

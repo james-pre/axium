@@ -89,7 +89,7 @@ async function labelsFor(userId: string, names: string[]): Promise<Map<string, s
 		if (added.length)
 			await tx
 				.updateTable('email_settings')
-				.set({ labels: JSON.stringify([...labels, ...added]) })
+				.set({ labels: [...labels, ...added] })
 				.where('userId', '=', userId)
 				.execute();
 		return found;

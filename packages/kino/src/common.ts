@@ -2,7 +2,7 @@ import { appPreferences, serverConfigs } from '@axium/core';
 import { $API } from '@axium/core/api';
 import { addServerToClient, type ParseFunctions } from '@axium/core/socket';
 import type {} from '@axium/core/plugins';
-import { UploadConfig, UploadInit, UploadName, UploadSize } from '@axium/core/uploads';
+import { UploadConfig, UploadInit, UploadName } from '@axium/core/uploads';
 import byteSize from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import * as z from 'zod';
@@ -190,7 +190,7 @@ export function viewProgress(view?: Partial<KinoProgress> | null): number | null
 export const KinoUpload = z.object({
 	uploadedAt: z.coerce.date(),
 	name: UploadName.nullish(),
-	size: UploadSize,
+	size: byteSize(),
 	type: z.string(),
 });
 export interface KinoUpload extends z.infer<typeof KinoUpload> {}

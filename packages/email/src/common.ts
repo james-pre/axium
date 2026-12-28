@@ -339,7 +339,7 @@ export const EmailSettings = z.object({
 	/** Added below new messages */
 	signature: RichTextDocument.nullable(),
 	/** Addresses whose messages can always load remote images */
-	trustedSenders: z.string().max(255).array().max(10_000),
+	trustedSenders: z.string().max(255).toLowerCase().array().max(10_000),
 	labels: Label.array().max(maxLabels),
 	filters: Filter.array().max(500),
 });
@@ -384,7 +384,7 @@ const accountOptions = {
 	/** Shown for the account and as the sender of its messages */
 	name: z.string().trim().nonempty().max(100),
 	/** Other addresses that belong to the account */
-	aliases: z.email().max(255).array().max(50),
+	aliases: z.email().max(255).toLowerCase().array().max(50),
 	/** Show the messages in their own mailbox instead of with all others */
 	separate: z.boolean(),
 	/** Keep messages on the other server when they are deleted forever here */
@@ -417,7 +417,7 @@ export const EmailAccount = z.object({
 export interface EmailAccount extends z.infer<typeof EmailAccount> {}
 
 export const EmailAccountInit = z.object({
-	address: z.email().max(255),
+	address: z.email().max(255).toLowerCase(),
 	name: accountOptions.name,
 	aliases: accountOptions.aliases.default([]),
 	separate: accountOptions.separate.default(false),

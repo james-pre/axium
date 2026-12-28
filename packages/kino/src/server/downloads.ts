@@ -257,7 +257,7 @@ class LibraryDownload {
 
 			await database.transaction().execute(async tx => {
 				for (const { file, ext, data } of placements) {
-					const upload = { name: basename(file.path), size: BigInt(file.size), type: mediaTypes[ext], hash: null };
+					const upload = { name: basename(file.path), size: file.size, type: mediaTypes[ext], hash: null };
 
 					if ('title' in data)
 						await tx

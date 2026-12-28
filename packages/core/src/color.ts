@@ -1,5 +1,5 @@
 import { hexToHSL } from 'utilium/color';
-import { hex } from 'zod';
+import { codec, hex, int } from 'zod';
 
 export function colorHash(input: string): number {
 	let color = input.charCodeAt(0);
@@ -31,6 +31,12 @@ export function colorHashRGB(input: string): string {
  * color information for events and calendars
  */
 export const Color = hex().length(8);
+
+/** A color stored as a number, e.g. in a database */
+export const StoredColor = codec(int(), Color, {
+	decode: value => value.toString(16).padStart(8, '0'),
+	encode: color => parseInt(color, 16),
+});
 
 enum ColorFlags {
 	Adaptive = 1 << 6,

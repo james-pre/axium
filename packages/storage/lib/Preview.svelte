@@ -6,7 +6,7 @@
 	import { downloadItem, downloadItemStream, updateItemMetadata } from '@axium/storage/client';
 	import { openersFor, previews } from '@axium/storage/client/3rd-party';
 	import { _downloadItem, copyShortURL } from '@axium/storage/client/frontend';
-	import type { StorageItemMetadata } from '@axium/storage/common';
+	import { contentPath, type StorageItemMetadata } from '@axium/storage/common';
 	import '@axium/storage/polyfills';
 	import './Preview.css';
 	import RenameDialog from './RenameDialog.svelte';
@@ -29,6 +29,8 @@
 	const itemOpeners = openersFor(item.type);
 
 	let dialogs = $state<Record<string, HTMLDialogElement>>({});
+
+	const dataURL = $derived(contentPath(item.id));
 </script>
 
 {#snippet action(name: string, icon: string)}
@@ -108,15 +110,15 @@
 
 <div class={['preview-content', noTopBar && 'no-top-bar']}>
 	{#if item.type.startsWith('image/')}
-		<img src={item.dataURL} alt={item.name} />
+		<img src={dataURL} alt={item.name} />
 	{:else if item.type.startsWith('audio/')}
-		<Audio src={item.dataURL} {...item} metadataSource={downloadItemStream(item.id)} cover />
+		<Audio src={dataURL} {...item} metadataSource={downloadItemStream(item.id)} cover />
 	{:else if item.type.startsWith('video/')}
-		<Video src={item.dataURL} {...item} />
+		<Video src={dataURL} {...item} />
 	{:else if item.type == 'application/pdf'}
-		<object data={item.dataURL} type="application/pdf" width="100%" height="100%">
-			<embed src={item.dataURL} type="application/pdf" width="100%" height="100%" />
-			<a href={item.dataURL} download={item.name}>{text('storage.Preview.pdf_fallback_download')}</a>
+		<object data={dataURL} type="application/pdf" width="100%" height="100%">
+			<embed src={dataURL} type="application/pdf" width="100%" height="100%" />
+			<a href={dataURL} download={item.name}>{text('storage.Preview.pdf_fallback_download')}</a>
 		</object>
 	{:else if item.type.startsWith('text/')}
 		{#await downloadItem(item.id).then(b => b.text())}

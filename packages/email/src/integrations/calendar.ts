@@ -68,7 +68,7 @@ async function calendarMessage(emailId: string, timeZone: string): Promise<Calen
 		.selectFrom('email_attachments')
 		.select(['id', 'contentType', 'filename'])
 		.where('emailId', '=', emailId)
-		.where('size', '<=', maxSize.bytes)
+		.where('size', '<=', maxSize)
 		.execute();
 
 	const files = attachments.filter(isCalendarFile);

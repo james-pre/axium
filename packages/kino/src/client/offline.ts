@@ -1,4 +1,4 @@
-import ByteSize from '@james-pre/byte-size';
+import type ByteSize from '@james-pre/byte-size';
 import byteSize from '@james-pre/byte-size/zod';
 import * as z from 'zod';
 import type { ImageSize, ImageType, KinoEpisode, KinoOfflineTarget } from '../common.js';
@@ -64,7 +64,7 @@ export async function findOfflineMedia(target: KinoOfflineTarget): Promise<Offli
 	const { id } = target;
 	if (target.type == 'movie') {
 		const { title, poster_path, upload } = await getMovie(id);
-		return upload ? [{ target, title, show: null, poster: poster_path ?? null, size: ByteSize.from(upload.size) }] : [];
+		return upload ? [{ target, title, show: null, poster: poster_path ?? null, size: upload.size }] : [];
 	}
 
 	const show = await getTv(id);
@@ -80,7 +80,7 @@ export async function findOfflineMedia(target: KinoOfflineTarget): Promise<Offli
 					title: name,
 					show: show.name,
 					poster: show.poster_path ?? null,
-					size: ByteSize.from(upload.size),
+					size: upload.size,
 				}
 			: []
 	);

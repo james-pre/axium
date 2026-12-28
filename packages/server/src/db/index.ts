@@ -1,7 +1,6 @@
-import type { Preferences, UserInternal, VerificationRole } from '@axium/core';
+import { Passkey, VerificationRole, type Preferences, type UserInternal } from '@axium/core';
 import { plugins } from '@axium/core/plugins';
 import * as zt from '@james-pre/zod-temporal';
-import type { CredentialDeviceType } from '@simplewebauthn/server';
 import * as io from 'ioium/node';
 import type * as kysely from 'kysely';
 import { sql } from 'kysely';
@@ -18,6 +17,7 @@ import { localDir, systemDir } from '../io.js';
 import * as jobs from '../jobs.js';
 import * as secrets from '../secrets.js';
 
+import { bindColumns, json, type WithColumns } from './columns.js';
 import { connect, database } from './connection.js';
 
 import * as delta from './delta.js';
@@ -242,22 +242,18 @@ export async function init(opt: InitOptions): Promise<void> {
 	await io.track('Creating schema acl', database.schema.createSchema('acl').execute()).catch(warnExists);
 }
 
-export interface Schema extends Omit<schema.Raw, 'users' | 'verifications' | 'passkeys'> {
+const columns = {
+	verifications: { role: VerificationRole },
+	passkeys: { deviceType: Passkey.shape.deviceType },
+	jobs: { input: json(z.unknown()), state: z.literal(['queued', 'running', 'failed']) },
+};
+
+bindColumns(columns);
+
+export interface Schema extends WithColumns<Omit<schema.Raw, 'users'>, typeof columns> {
 	users: Expand<
 		schema.Raw['users'] & {
 			preferences: kysely.Generated<Preferences>;
-		}
-	>;
-
-	verifications: Expand<
-		schema.Raw['verifications'] & {
-			role: VerificationRole;
-		}
-	>;
-
-	passkeys: Expand<
-		schema.Raw['passkeys'] & {
-			deviceType: CredentialDeviceType;
 		}
 	>;
 	[key: `acl.${string}`]: DBAccessControl & Record<string, unknown>;

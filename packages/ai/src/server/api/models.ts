@@ -51,7 +51,7 @@ addRoute({
 
 		await database
 			.insertInto('ai_models')
-			.values({ id: init.id, name: init.name, source, size: quant.size.bytes, options: JSON.stringify(init.options ?? {}) })
+			.values({ id: init.id, name: init.name, source, size: quant.size, options: init.options ?? {} })
 			.execute()
 			.catch(withError('Could not save the model'));
 
@@ -78,18 +78,13 @@ addRoute({
 		return await existingModel(id);
 	},
 	async PATCH(request, { id }): AsyncResult<'PATCH', 'ai/models/:id'> {
-		const { options, ...update } = await parseBody(request, ai.ModelUpdate);
+		const update = await parseBody(request, ai.ModelUpdate);
 		await requireAdmin(request);
 		await existingModel(id);
 
-		await database
-			.updateTable('ai_models')
-			.set({ ...update, ...(options && { options: JSON.stringify(options) }) })
-			.where('id', '=', id)
-			.execute()
-			.catch(withError('Could not update the model'));
+		await database.updateTable('ai_models').set(update).where('id', '=', id).execute().catch(withError('Could not update the model'));
 
-		if (options) await syncPreset().catch(withError('Could not apply the new options', 502));
+		if (update.options) await syncPreset().catch(withError('Could not apply the new options', 502));
 
 		const model = await existingModel(id);
 		emitModel(model);

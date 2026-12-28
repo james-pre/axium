@@ -1,51 +1,37 @@
 import { getConfig } from '@axium/core';
 import { addTargetFilter } from '@axium/server/acl';
 import { database, type Schema } from '@axium/server/database';
+import { bindColumns, hexBytes, json, type WithColumns } from '@axium/server/db/columns';
 import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import * as jobs from '@axium/server/jobs';
 import { withError } from '@axium/server/requests';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import ByteSize from '@james-pre/byte-size';
-import type {
-	AliasedRawBuilder,
-	ExpressionBuilder,
-	ExpressionOrFactory,
-	QueryCreator,
-	Selectable,
-	SelectQueryBuilder,
-	SqlBool,
-} from 'kysely';
+import byteSize from '@james-pre/byte-size/zod';
+import type { AliasedRawBuilder, ExpressionBuilder, ExpressionOrFactory, QueryCreator, SelectQueryBuilder, SqlBool } from 'kysely';
 import { sql } from 'kysely';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path/posix';
 import type schema from '../../db.json';
-import type { StorageItemMetadata, StorageStats } from '../common.js';
+import { StorageItemMetadata, type StorageStats } from '../common.js';
 import '../polyfills.js';
 
+const columns = {
+	storage: {
+		hash: hexBytes(),
+		size: byteSize(),
+		metadata: json(StorageItemMetadata.shape.metadata),
+	},
+};
+
+bindColumns(columns);
+
 declare module '@axium/server/database' {
-	export interface Schema extends FromSchemaFile<typeof schema> {}
+	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
 }
 
-/**
- * @internal A storage item selected from the database.
- */
-export interface SelectedItem extends Selectable<Schema['storage']> {}
-
-export interface StorageItem extends StorageItemMetadata {
-	data: Uint8Array<ArrayBufferLike>;
-}
-
-export function parseItem<T extends SelectedItem>(item: T): Omit<T, keyof Schema['storage']> & StorageItemMetadata {
-	return {
-		...item,
-		dataURL: `/raw/storage/${item.id}`,
-		hash: item.hash?.toHex?.(),
-		size: ByteSize.from(item.size),
-	};
-}
-
-addSyncObjectType('storage', { parse: parseItem });
+addSyncObjectType('storage');
 
 addTargetFilter('storage', (eb, table) => eb(`${table}.plugin`, 'is', null));
 
@@ -73,13 +59,7 @@ export async function getUserStats(userId: string): Promise<StorageStats> {
 }
 
 export async function get(itemId: string): Promise<StorageItemMetadata> {
-	const result = await database
-		.selectFrom('storage')
-		.where('id', '=', itemId)
-		.selectAll()
-		.$narrowType<{ metadata: any }>()
-		.executeTakeFirstOrThrow();
-	return parseItem(result);
+	return await database.selectFrom('storage').where('id', '=', itemId).selectAll().executeTakeFirstOrThrow();
 }
 
 /**
@@ -94,7 +74,7 @@ export async function* getRecursive(
 	for (const item of items) {
 		const parent = this && ('parents' in this && item.parentId ? this.parents[item.parentId] : 'path' in this ? this.path : undefined);
 		const path = parent ? parent + '/' + item.name : item.name;
-		yield Object.assign(parseItem(item), { path });
+		yield { ...item, path };
 		if (item.type == 'inode/directory') yield* getRecursive.call({ path }, item.id);
 	}
 }
@@ -208,7 +188,9 @@ export function withSync(eb: ExpressionBuilder<Schema, 'storage'>) {
 			.select(['storage_syncs.rules', 'storage_syncs.hidden', 'storage_syncs.createdAt'])
 			.select(withDevices)
 			.whereRef('storage_syncs.itemId', '=', 'storage.id')
-	).as('sync');
+	)
+		.$castTo<StorageItemMetadata['sync']>()
+		.as('sync');
 }
 
 export async function getParents(itemId: string): Promise<{ id: string; name: string }[]> {

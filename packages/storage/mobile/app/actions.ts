@@ -15,7 +15,7 @@ import uploadIcon from '@axium/mobile/icons/upload';
 import type { SharedContent } from '@axium/mobile/sharing';
 import { confirmAction, copyText, promptText, showMenu, showMessage, toast, type MenuEntry } from '@axium/mobile/ui';
 import { createDirectory, createItem } from '@axium/storage/client';
-import { shortPath, type StorageItemMetadata } from '@axium/storage/common';
+import { contentPath, shortPath, type StorageItemMetadata } from '@axium/storage/common';
 import ByteSize from '@james-pre/byte-size';
 import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
@@ -37,7 +37,7 @@ interface DownloadedItem {
 /** Downloads an item into the app's cache, as a ZIP for folders. */
 export async function fetchItem(item: StorageItemMetadata): Promise<DownloadedItem> {
 	if (item.type != 'inode/directory') {
-		return { path: await downloadFile(new URL(item.dataURL, prefix), item.name), name: item.name, type: item.type };
+		return { path: await downloadFile(new URL(contentPath(item.id), prefix), item.name), name: item.name, type: item.type };
 	}
 
 	const name = item.name + '.zip';

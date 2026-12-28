@@ -7,11 +7,10 @@ import { database, listen } from './db/connection.js';
 import type { Schema } from './db/index.js';
 import './state.js';
 
-export type State = 'queued' | 'running' | 'failed';
+export type State = Selectable<Schema['jobs']>['state'];
 
-export interface Job<Input = unknown> extends Omit<Selectable<Schema['jobs']>, 'input' | 'state'> {
+export interface Job<Input = unknown> extends Omit<Selectable<Schema['jobs']>, 'input'> {
 	input: Input;
-	state: State;
 }
 
 export interface Context {
@@ -139,7 +138,7 @@ export async function enqueue(kind: string, input: unknown, options: EnqueueOpti
 			kind,
 			key: options.key ?? null,
 			userId: options.userId ?? null,
-			input: JSON.stringify(input ?? {}),
+			input: input ?? {},
 			runAt: options.at ?? sql<Date>`now()`,
 		})
 		.onConflict(conflict =>
@@ -207,7 +206,7 @@ async function ensureRecurring(kind: string, definition: Definition<any>): Promi
 
 	await database
 		.insertInto('jobs')
-		.values({ kind, key: 'every', input: '{}' })
+		.values({ kind, key: 'every', input: {} })
 		.onConflict(conflict => conflict.columns(['kind', 'key']).doNothing())
 		.execute();
 }
@@ -257,7 +256,7 @@ async function claim(kind: string, definition: Definition<any>): Promise<Job[]> 
 			.returningAll()
 			.execute();
 
-		return jobs as Job[];
+		return jobs;
 	});
 }
 

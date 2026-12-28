@@ -5,6 +5,7 @@ import { authRequestForItem, checkAuthForUser, requireSession } from '@axium/ser
 import { database, type Schema } from '@axium/server/database';
 import { error, json, parseBody, parseSearch, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
+import ByteSize from '@james-pre/byte-size';
 import { expressionBuilder } from 'kysely';
 import { writeFileSync } from 'node:fs';
 import { pick } from 'utilium';
@@ -22,17 +23,7 @@ import {
 } from '../common.js';
 import '../polyfills.js';
 import { getLimits } from './config.js';
-import {
-	deleteRecursive,
-	deleteTrashed,
-	getParents,
-	getRecursive,
-	getUserStats,
-	parentsCTE,
-	parseItem,
-	withParents,
-	withSync,
-} from './db.js';
+import { deleteRecursive, deleteTrashed, getParents, getRecursive, getUserStats, parentsCTE, withParents, withSync } from './db.js';
 import { checkItemUpdate, checkNewItem, createNewItem, emptyHash, finishItemUpdate, uploads } from './item.js';
 
 addRoute({
@@ -78,11 +69,7 @@ addRoute({
 
 		const { item } = await authRequestForItem(request, 'storage', itemId, { read: true }, true);
 
-		const result = parseItem(item);
-
-		if (options.parents) result.parents = await getParents(itemId);
-
-		return result;
+		return { ...item, parents: options.parents ? await getParents(itemId) : undefined };
 	},
 	async PATCH(request, { id: itemId }): AsyncResult<'PATCH', 'storage/item/:id'> {
 		const body = await parseBody(request, StorageItemUpdate);
@@ -115,7 +102,6 @@ addRoute({
 			.set(values)
 			.returningAll()
 			.executeTakeFirstOrThrow()
-			.then(parseItem)
 			.catch(withError('Could not update item'));
 	},
 	async POST(request, { id: itemId }): Promise<Response> {
@@ -142,8 +128,7 @@ addRoute({
 		);
 	},
 	async DELETE(request, { id: itemId }): AsyncResult<'DELETE', 'storage/item/:id'> {
-		const auth = await authRequestForItem(request, 'storage', itemId, { manage: true }, true);
-		const item = parseItem(auth.item);
+		const { item } = await authRequestForItem(request, 'storage', itemId, { manage: true }, true);
 
 		await deleteRecursive(item.type != 'inode/directory', itemId);
 
@@ -170,7 +155,7 @@ addRoute({
 			.selectAll()
 			.execute();
 
-		return items.map(parseItem);
+		return items;
 	},
 });
 
@@ -216,7 +201,7 @@ addRoute({
 			getLimits(userId),
 		]).catch(withError('Could not fetch data'));
 
-		return Object.assign(stats, { limits, items: items.map(parseItem) });
+		return Object.assign(stats, { limits, items });
 	},
 });
 
@@ -230,7 +215,7 @@ addRoute({
 		const matching = eb.and([
 			eb('userId', '=', userId),
 			eb('trashedAt', 'is', null),
-			eb('size', '>', 0n),
+			eb('size', '>', ByteSize.from(0)),
 			acl.filterTarget('storage')(eb),
 		]);
 
@@ -249,7 +234,7 @@ addRoute({
 			getLimits(userId),
 		]).catch(withError('Could not fetch data'));
 
-		return Object.assign(stats, { limits, items: items.map(parseItem) });
+		return Object.assign(stats, { limits, items });
 	},
 });
 
@@ -273,7 +258,7 @@ addRoute({
 			.execute()
 			.catch(withError('Could not get storage items'));
 
-		return items.map(parseItem);
+		return items;
 	},
 });
 
@@ -294,7 +279,7 @@ addRoute({
 			.execute()
 			.catch(withError('Could not get storage items'));
 
-		return items.map(parseItem);
+		return items;
 	},
 });
 
@@ -312,7 +297,7 @@ addRoute({
 			.execute()
 			.catch(withError('Could not get trash'));
 
-		return items.map(parseItem);
+		return items;
 	},
 	async DELETE(request, { id: userId }): AsyncResult<'DELETE', 'users/:id/storage/trash'> {
 		await checkAuthForUser(request, userId);

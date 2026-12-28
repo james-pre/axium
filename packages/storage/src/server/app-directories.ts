@@ -8,7 +8,7 @@ import { join } from 'node:path/posix';
 import type { StorageItemInit, StorageItemMetadata } from '../common.js';
 import { streamRead } from '../node.js';
 import '../polyfills.js';
-import { deleteRecursive, getParents, parseItem } from './db.js';
+import { deleteRecursive, getParents } from './db.js';
 import { checkLimits, createNewItem } from './item.js';
 
 export interface AppDirectory {
@@ -23,7 +23,7 @@ export interface AppDirectory {
  * Get a plugin's directory for a user and key without creating it.
  */
 export async function find(plugin: string, userId: string, ...key: readonly string[]): Promise<StorageItemMetadata | undefined> {
-	const item = await database
+	return await database
 		.selectFrom('storage_app_directories as directory')
 		.innerJoin('storage', 'storage.id', 'directory.itemId')
 		.selectAll('storage')
@@ -32,8 +32,6 @@ export async function find(plugin: string, userId: string, ...key: readonly stri
 		.where(eb => eb('directory.key', '=', eb.val([...key])))
 		.executeTakeFirst()
 		.catch(withError('Could not get app directory'));
-
-	return item && parseItem(item);
 }
 
 /**
@@ -50,7 +48,7 @@ export async function get(plugin: string, userId: string, ...key: readonly strin
 	try {
 		const item = await tx
 			.insertInto('storage')
-			.values({ name: plugin, type: 'inode/directory', size: 0n, immutable: false, userId, plugin })
+			.values({ name: plugin, type: 'inode/directory', size: 0, immutable: false, userId, plugin })
 			.returningAll()
 			.executeTakeFirstOrThrow();
 
@@ -72,7 +70,7 @@ export async function get(plugin: string, userId: string, ...key: readonly strin
 	}
 
 	await tx.commit().execute();
-	return parseItem(created);
+	return created;
 }
 
 /**
@@ -100,7 +98,7 @@ export async function list(plugin: string, userId?: string): Promise<AppDirector
 		.execute()
 		.catch(withError('Could not get app directory items'));
 
-	const itemsById = new Map(items.map(item => [item.id, parseItem(item)]));
+	const itemsById = new Map(items.map(item => [item.id, item]));
 
 	return directories.map(({ itemId, ...directory }) => ({ ...directory, item: itemsById.get(itemId)! }));
 }
@@ -145,22 +143,20 @@ export async function getItem(plugin: string, itemId: string): Promise<StorageIt
 		.executeTakeFirst()
 		.catch(withError('Could not get item'));
 
-	return item ? parseItem(item) : error(404, 'Not found');
+	return item ?? error(404, 'Not found');
 }
 
 /**
  * List the items directly inside a directory belonging to a plugin.
  */
 export async function contents(plugin: string, directoryId: string): Promise<StorageItemMetadata[]> {
-	const items = await database
+	return await database
 		.selectFrom('storage')
 		.selectAll()
 		.where('parentId', '=', directoryId)
 		.where('plugin', '=', plugin)
 		.execute()
 		.catch(withError('Could not get directory contents'));
-
-	return items.map(parseItem);
 }
 
 export interface AppItemInit extends StorageItemInit {
@@ -265,7 +261,6 @@ export async function moveItem(plugin: string, itemId: string, parentId: string)
 		.set({ parentId, userId: parent.userId })
 		.returningAll()
 		.executeTakeFirstOrThrow()
-		.then(parseItem)
 		.catch(e => {
 			if (e instanceof Error && e.message.includes('unique_name_parentId'))
 				error(409, 'An item with that name already exists in this folder.');

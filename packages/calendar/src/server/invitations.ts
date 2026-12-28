@@ -9,7 +9,7 @@ import { formatEventSpan, toZonedEvent, type Attendee, type AttendeeStatus, type
 import { recurrenceText } from '../client/recurrence.js';
 import type { ForeignEvent } from '../ics/read.js';
 import { eventToICS, type Method } from '../ics/write.js';
-import { selectEvents, toEvent, touchEvent } from './events.js';
+import { selectEvents, touchEvent } from './events.js';
 import { eventAnswered, eventCanceled, eventSaved, recipientsFor } from './notifications.js';
 import { rescheduleReminders } from './reminders.js';
 
@@ -232,8 +232,7 @@ async function storedVersions(userId: string, uid: string): Promise<StoredEvent[
 		.innerJoin('calendars', 'calendars.id', 'events.calId')
 		.where('calendars.userId', '=', userId)
 		.where('events.uid', '=', uid)
-		.execute()
-		.then(events => events.map(event => toEvent<StoredEvent>(event)));
+		.execute();
 }
 
 /** The user's own event that a message is an answer to */
@@ -245,8 +244,7 @@ async function invitedEvent(userId: string, uid: string): Promise<Event | undefi
 		.executeTakeFirst();
 	if (!event) return;
 	const { ownerId, ...found } = event;
-	const encoded = toEvent<Event>(found);
-	return organizerOf(encoded, ownerId) == userId ? encoded : undefined;
+	return organizerOf(found, ownerId) == userId ? found : undefined;
 }
 
 function sameAddress(first: string | undefined, second: string | undefined): boolean {
@@ -372,7 +370,7 @@ async function storeEvent(
 }
 
 async function eventById(id: string, userId: string): Promise<Event> {
-	return toEvent<Event>(await selectEvents({ id: userId, roles: [], tags: [] }).where('events.id', '=', id).executeTakeFirstOrThrow());
+	return await selectEvents({ id: userId, roles: [], tags: [] }).where('events.id', '=', id).executeTakeFirstOrThrow();
 }
 
 export interface InvitationState {

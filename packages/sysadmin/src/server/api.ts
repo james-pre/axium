@@ -9,7 +9,7 @@ import * as z from 'zod';
 import { SystemInit, SystemUserInit, type System } from '../common.js';
 
 function parseSystem<T extends Selectable<Schema['systems']> & { acl?: AccessControl[] }>(system: T, isShared: boolean): System {
-	return Object.assign({ acl: [] }, system, { isShared }) satisfies Omit<System, 'type'> & { type: string } as System;
+	return Object.assign({ acl: [] }, system, { isShared });
 }
 
 /** Checks that the requester owns a system user. */

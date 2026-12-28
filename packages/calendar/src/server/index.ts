@@ -10,19 +10,16 @@ import { sql, type Transaction } from 'kysely';
 import * as z from 'zod';
 import type { Attendee, Event, Reminders } from '../common.js';
 import { CalendarInit, EventFilter, EventInit } from '../common.js';
-import { canSeeEvent, parseReminders, withAttendees, withReminders } from './access.js';
+import { canSeeEvent, withAttendees, withReminders } from './access.js';
 import { saveAttendees } from './attendees.js';
-import { findEvent, touchEvent, withDecoded, withEncoded } from './events.js';
+import { findEvent, touchEvent } from './events.js';
 import { emailAddressFor, sendAnswer, sendCancellation, sendInvitations } from './invitations.js';
 import { eventAnswered, eventDeleted, eventSaved } from './notifications.js';
 import { rescheduleReminders } from './reminders.js';
 
-addSyncObjectType('calendars', {
-	parse: withEncoded,
-});
+addSyncObjectType('calendars');
 
 addSyncObjectType('events', {
-	parse: withEncoded,
 	access: canSeeEvent,
 	queryAdditions: (qb, user) => qb.select(withAttendees).select(withReminders(user)),
 });
@@ -41,7 +38,7 @@ addRoute({
 			.execute()
 			.catch(withError('Could not get calendars'));
 
-		return result.map(c => withEncoded(c));
+		return result;
 	},
 	async PUT(request: Request, { id: userId }): AsyncResult<'PUT', 'users/:id/calendars'> {
 		const init = await parseBody(request, $API['users/:id/calendars'].PUT[0]);
@@ -51,7 +48,7 @@ addRoute({
 		const created =
 			init.id &&
 			(await database.selectFrom('calendars').selectAll().where('id', '=', init.id).where('userId', '=', userId).executeTakeFirst());
-		if (created) return withEncoded(created);
+		if (created) return created;
 
 		// A user's first calendar becomes their default so a default always exists.
 		const existing = await database
@@ -62,14 +59,12 @@ addRoute({
 			.executeTakeFirst()
 			.catch(withError('Could not create calendar'));
 
-		return withEncoded(
-			await database
-				.insertInto('calendars')
-				.values({ ...withDecoded(init), userId, isDefault: !existing })
-				.returningAll()
-				.executeTakeFirstOrThrow()
-				.catch(withError('Could not create calendar'))
-		);
+		return await database
+			.insertInto('calendars')
+			.values({ ...init, userId, isDefault: !existing })
+			.returningAll()
+			.executeTakeFirstOrThrow()
+			.catch(withError('Could not create calendar'));
 	},
 });
 
@@ -87,7 +82,7 @@ addRoute({
 	params: { id: z.uuid() },
 	async GET(request: Request, { id }): AsyncResult<'GET', 'calendars/:id'> {
 		const { item } = await authRequestForItem(request, 'calendars', id, { read: true });
-		return withEncoded(item);
+		return item;
 	},
 	async PATCH(request: Request, { id }): AsyncResult<'PATCH', 'calendars/:id'> {
 		const body = await parseBody(request, CalendarInit);
@@ -95,15 +90,13 @@ addRoute({
 		const { item } = await authRequestForItem(request, 'calendars', id, { edit: true });
 
 		if (!body.isDefault) {
-			return withEncoded(
-				await database
-					.updateTable('calendars')
-					.set(withDecoded(body))
-					.where('id', '=', id)
-					.returningAll()
-					.executeTakeFirstOrThrow()
-					.catch(withError('Could not update calendar'))
-			);
+			return await database
+				.updateTable('calendars')
+				.set(body)
+				.where('id', '=', id)
+				.returningAll()
+				.executeTakeFirstOrThrow()
+				.catch(withError('Could not update calendar'));
 		}
 
 		const tx = await database.startTransaction().execute();
@@ -116,15 +109,10 @@ addRoute({
 				.where('isDefault', '=', true)
 				.execute();
 
-			const calendar = await tx
-				.updateTable('calendars')
-				.set(withDecoded(body))
-				.where('id', '=', id)
-				.returningAll()
-				.executeTakeFirstOrThrow();
+			const calendar = await tx.updateTable('calendars').set(body).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
 
 			await tx.commit().execute();
-			return withEncoded(calendar);
+			return calendar;
 		} catch (e: any) {
 			await tx.rollback().execute();
 			throw withError('Could not update calendar')(e);
@@ -133,14 +121,12 @@ addRoute({
 	async DELETE(request: Request, { id }): AsyncResult<'DELETE', 'calendars/:id'> {
 		await authRequestForItem(request, 'calendars', id, { manage: true });
 
-		return withEncoded(
-			await database
-				.deleteFrom('calendars')
-				.where('id', '=', id)
-				.returningAll()
-				.executeTakeFirstOrThrow()
-				.catch(withError('Could not delete calendar'))
-		);
+		return await database
+			.deleteFrom('calendars')
+			.where('id', '=', id)
+			.returningAll()
+			.executeTakeFirstOrThrow()
+			.catch(withError('Could not delete calendar'));
 	},
 });
 
@@ -151,12 +137,11 @@ async function remindedUsers(eventId: string, ownerId: string, attendees: Attend
 }
 
 /** Changes a user's own reminders for an event, going back to the ones from their preferences with `null` */
-async function saveReminders(tx: Transaction<Schema>, eventId: string, userId: string, wanted: Reminders | null): Promise<void> {
-	if (!wanted) {
+async function saveReminders(tx: Transaction<Schema>, eventId: string, userId: string, reminders: Reminders | null): Promise<void> {
+	if (!reminders) {
 		await tx.deleteFrom('event_reminders').where('eventId', '=', eventId).where('userId', '=', userId).execute();
 		return;
 	}
-	const reminders = wanted.map(String);
 	await tx
 		.insertInto('event_reminders')
 		.values({ eventId, userId, reminders })
@@ -186,10 +171,9 @@ addRoute({
 			)
 			.limit(1000)
 			.execute()
-			.then(result => result.map<Event>(event => withEncoded(parseReminders(event))))
 			.catch(withError('Could not get events'));
 
-		for (const event of events) event.calendar = withEncoded(calendar);
+		for (const event of events) event.calendar = calendar;
 
 		return events;
 	},
@@ -212,7 +196,7 @@ addRoute({
 			.execute(async tx => {
 				const { id: eventId } = await tx
 					.insertInto('events')
-					.values({ ...withDecoded(init), calId: id })
+					.values({ ...init, calId: id })
 					.returning('id')
 					.executeTakeFirstOrThrow();
 				await saveAttendees(tx, eventId, attendees, user, replaced?.attendees);
@@ -249,7 +233,7 @@ addRoute({
 		await database
 			.transaction()
 			.execute(async tx => {
-				await tx.updateTable('events').set(withDecoded(init)).where('id', '=', id).execute();
+				await tx.updateTable('events').set(init).where('id', '=', id).execute();
 				if (calId != init.calId) await tx.updateTable('events').set({ calId: init.calId }).where('recurrenceId', '=', id).execute();
 				await saveAttendees(tx, id, attendees, user);
 				if (reminders !== undefined) await saveReminders(tx, id, user.id, reminders);

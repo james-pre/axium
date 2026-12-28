@@ -8,7 +8,7 @@ import { io as socketServer } from '@axium/server/socket';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import * as z from 'zod';
 import * as ai from '../../common.js';
-import { cancel, emitMessage, emitRemoved, generate, isGenerating, savedContext, toMessage, withProgress } from '../generation.js';
+import { cancel, emitMessage, emitRemoved, generate, isGenerating, savedContext, withProgress } from '../generation.js';
 import { resolveRole } from '../models.js';
 import * as sandbox from '../sandbox.js';
 import * as io from 'ioium';
@@ -29,12 +29,11 @@ async function authConversation(request: Request, id: string) {
 }
 
 type ConversationRow = Selectable<Schema['ai_conversations']>;
-type MessageRow = Selectable<Schema['ai_messages']>;
 
 /** Removes the messages after `from`, one of the user's, and responds to it again, with new content if given */
 async function restart(
 	conversation: ConversationRow,
-	from: MessageRow,
+	from: ai.Message,
 	timeZone: string | null | undefined,
 	content?: string
 ): Promise<ai.Message> {
@@ -71,14 +70,13 @@ async function restart(
 		.execute()
 		.catch(withError('Could not update conversation'));
 
-	const message = toMessage(pending);
-	if (content !== undefined) emitMessage(conversation.userId, toMessage(edited));
+	if (content !== undefined) emitMessage(conversation.userId, edited);
 	emitRemoved(conversation.userId, { conversationId: conversation.id, ids: removed.map(row => row.id) });
-	emitMessage(conversation.userId, message);
+	emitMessage(conversation.userId, pending);
 
 	void generate(conversation, pending, { timeZone });
 
-	return message;
+	return pending;
 }
 
 addRoute({
@@ -145,7 +143,7 @@ addRoute({
 			.execute()
 			.catch(withError('Could not get messages'));
 
-		return { ...conversation, messages: messages.map(row => withProgress(toMessage(row))) };
+		return { ...conversation, messages: messages.map(withProgress) };
 	},
 	async PATCH(request, { id }): AsyncResult<'PATCH', 'ai/conversations/:id'> {
 		const init = await parseBody(request, ai.ConversationInit);
@@ -178,7 +176,7 @@ addRoute({
 				.executeTakeFirst()
 				.catch(withError('Could not get message'));
 			if (existing && existing.conversationId != id) error(409, 'Another message already has this ID');
-			if (existing) return [toMessage(existing)];
+			if (existing) return [existing];
 		}
 
 		if (isGenerating(id)) error(409, 'A response is already being generated');
@@ -199,14 +197,14 @@ addRoute({
 				role,
 				content,
 				voice,
-				attachments: attachments?.length ? JSON.stringify(attachments) : null,
+				attachments: attachments?.length ? attachments : null,
 			})
 			.returningAll()
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not save message'));
 
-		emitMessage(conversation.userId, toMessage(sent));
-		if (role == 'system') return [toMessage(sent)];
+		emitMessage(conversation.userId, sent);
+		if (role == 'system') return [sent];
 
 		const assistant = await database
 			.insertInto('ai_messages')
@@ -215,11 +213,11 @@ addRoute({
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not save message'));
 
-		emitMessage(conversation.userId, toMessage(assistant));
+		emitMessage(conversation.userId, assistant);
 
 		void generate(conversation, assistant, { timeZone: auth.timeZone });
 
-		return [toMessage(sent), toMessage(assistant)];
+		return [sent, assistant];
 	},
 	async POST(request, { id }): AsyncResult<'POST', 'ai/conversations/:id'> {
 		const body = await parseBody(request, ai.ConversationAction);
@@ -271,7 +269,7 @@ addRoute({
 					.executeTakeFirstOrThrow()
 					.catch(withError('Could not save message'));
 
-				emitMessage(conversation.userId, toMessage(edited));
+				emitMessage(conversation.userId, edited);
 				return {};
 			}
 			case 'decide': {
@@ -294,12 +292,11 @@ addRoute({
 					.executeTakeFirstOrThrow()
 					.catch(withError('Could not save message'));
 
-				const message = toMessage(pending);
-				emitMessage(conversation.userId, message);
+				emitMessage(conversation.userId, pending);
 
 				void generate(conversation, pending, { decisions: body.decisions, timeZone });
 
-				return { message };
+				return { message: pending };
 			}
 			case 'compact': {
 				if (isGenerating(id)) error(409, 'A response is already being generated');
@@ -327,25 +324,21 @@ addRoute({
 
 				if (failed.length) emitRemoved(conversation.userId, { conversationId: id, ids: failed.map(row => row.id) });
 
-				const pending = await database
+				const message = await database
 					.insertInto('ai_messages')
 					.values({
 						conversationId: id,
 						role: 'summary',
 						status: 'pending',
-						compaction: JSON.stringify({
-							automatic: false,
-							instructions: body.instructions || undefined,
-						} satisfies ai.Compaction),
+						compaction: { automatic: false, instructions: body.instructions || undefined },
 					})
 					.returningAll()
 					.executeTakeFirstOrThrow()
 					.catch(withError('Could not save message'));
 
-				const message = toMessage(pending);
 				emitMessage(conversation.userId, message);
 
-				void generate(conversation, pending, { compact: { instructions: body.instructions }, timeZone });
+				void generate(conversation, message, { compact: { instructions: body.instructions }, timeZone });
 
 				return { message };
 			}

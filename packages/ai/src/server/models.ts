@@ -1,23 +1,15 @@
-import ByteSize from '@james-pre/byte-size';
-import { database, type Schema } from '@axium/server/database';
+import { database } from '@axium/server/database';
 import { io as socketServer } from '@axium/server/socket';
-import type { Selectable } from 'kysely';
 import * as ai from '../common.js';
 import * as llama from '../node/llama.js';
 import * as models from '../node/models.js';
 
-function toRegistered(row: Selectable<Schema['ai_models']>): models.Registered {
-	return { ...row, size: ByteSize.from(row.size) };
-}
-
 export async function getRows(): Promise<models.Registered[]> {
-	const rows = await database.selectFrom('ai_models').selectAll().orderBy('name').execute();
-	return rows.map(toRegistered);
+	return await database.selectFrom('ai_models').selectAll().orderBy('name').execute();
 }
 
 export async function getRow(id: string): Promise<models.Registered | undefined> {
-	const row = await database.selectFrom('ai_models').selectAll().where('id', '=', id).executeTakeFirst();
-	return row && toRegistered(row);
+	return await database.selectFrom('ai_models').selectAll().where('id', '=', id).executeTakeFirst();
 }
 
 export function emitModel(model: ai.Model): void {
@@ -32,19 +24,17 @@ models.useRegistry({
 	records: getRows,
 	record: getRow,
 	async saveCapabilities(id, capabilities) {
-		return toRegistered(
-			await database.updateTable('ai_models').set(capabilities).where('id', '=', id).returningAll().executeTakeFirstOrThrow()
-		);
+		return await database.updateTable('ai_models').set(capabilities).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
 	},
 	changed: emitModel,
 });
 
-export { get as getModel, getCapacity, learnCapabilities, syncPreset } from '../node/models.js';
+export { getCapacity, get as getModel, learnCapabilities, syncPreset } from '../node/models.js';
 
 export async function getRoles(): Promise<ai.Roles> {
 	const rows = await database.selectFrom('ai_roles').selectAll().orderBy('position').execute();
 	const roles = Object.fromEntries(ai.roles.map(role => [role, [] as string[]])) as ai.Roles;
-	for (const row of rows) roles[row.role as ai.Role].push(row.modelId);
+	for (const row of rows) roles[row.role].push(row.modelId);
 	return roles;
 }
 

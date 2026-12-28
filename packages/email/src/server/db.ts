@@ -1,52 +1,53 @@
-import type { RichTextDocument } from '@axium/rich-text';
+import { RichTextDocument } from '@axium/rich-text';
+import { bindColumns, json, type WithColumns } from '@axium/server/db/columns';
 import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
-import { sql, type ColumnType, type ExpressionBuilder, type Generated } from 'kysely';
+import byteSize from '@james-pre/byte-size/zod';
+import type { ExpressionBuilder } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { pick } from 'utilium';
+import * as z from 'zod';
 import type schema from '../../db.json';
-import type { AccountProblem, Attachment, EmailFolder, Filter, Label, Mailbox, MailServer, Quote, Verification } from '../common.js';
+import * as common from '../common.js';
 import type { Schema } from '@axium/server/database';
 
-type _DB = FromSchemaFile<typeof schema>;
+const { shape } = common.Email;
 
-/** A jsonb column, written as a JSON string since node-postgres treats plain arrays as Postgres arrays */
-type JSONColumn<T> = ColumnType<T, string | T, string | T>;
-type OptionalJSONColumn<T> = ColumnType<T | null, string | null | undefined, string | null>;
+const columns = {
+	emails: {
+		from: json(shape.from),
+		to: json(shape.to),
+		cc: json(shape.cc),
+		bcc: json(shape.bcc),
+		replyTo: json(shape.replyTo),
+		content: json(RichTextDocument),
+		quote: json(common.Quote),
+		verification: json(common.Verification),
+		folder: common.EmailFolder,
+	},
+	email_attachments: { size: byteSize() },
+	email_settings: {
+		signature: json(RichTextDocument),
+		labels: json(common.EmailSettings.shape.labels),
+		filters: json(common.EmailSettings.shape.filters),
+	},
+	email_external_accounts: {
+		incoming: json(common.MailServer),
+		outgoing: json(common.MailServer),
+		problem: common.AccountProblem,
+	},
+	email_mailboxes: { role: z.literal([...common.emailFolders, 'all']) },
+	email_remotes: { folder: common.EmailFolder },
+};
+
+bindColumns(columns);
 
 declare module '@axium/server/database' {
-	export interface Schema extends Omit<
-		_DB,
-		'emails' | 'email_settings' | 'email_external_accounts' | 'email_mailboxes' | 'email_remotes'
-	> {
-		emails: Omit<_DB['emails'], 'from' | 'to' | 'cc' | 'bcc' | 'replyTo' | 'content' | 'quote' | 'verification' | 'folder'> & {
-			from: JSONColumn<Mailbox>;
-			to: JSONColumn<Mailbox[]>;
-			cc: JSONColumn<Mailbox[]>;
-			bcc: JSONColumn<Mailbox[]>;
-			replyTo: ColumnType<Mailbox[], string | undefined, string>;
-			content: OptionalJSONColumn<RichTextDocument>;
-			quote: OptionalJSONColumn<Quote>;
-			verification: OptionalJSONColumn<Verification>;
-			folder: Generated<EmailFolder>;
-		};
-		email_settings: Omit<_DB['email_settings'], 'signature' | 'labels' | 'filters'> & {
-			signature: OptionalJSONColumn<RichTextDocument>;
-			labels: ColumnType<Label[], string | undefined, string>;
-			filters: ColumnType<Filter[], string | undefined, string>;
-		};
-		email_external_accounts: Omit<_DB['email_external_accounts'], 'incoming' | 'outgoing' | 'problem'> & {
-			incoming: ColumnType<MailServer, string, string>;
-			outgoing: OptionalJSONColumn<MailServer>;
-			problem: AccountProblem | null | undefined;
-		};
-		email_mailboxes: Omit<_DB['email_mailboxes'], 'role'> & { role: MailboxRole | null | undefined };
-		email_remotes: Omit<_DB['email_remotes'], 'folder'> & { folder: EmailFolder };
-	}
+	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
 }
 
 /** What a mailbox on another server is for, where `all` has every message whether or not it is also in others */
-export type MailboxRole = EmailFolder | 'all';
+export type MailboxRole = common.EmailFolder | 'all';
 
 /** The columns needed to list messages, which leave out their content */
 export const summaryColumns = [
@@ -81,12 +82,10 @@ export function withAttachments(eb: ExpressionBuilder<Schema, 'emails'>) {
 	return jsonArrayFrom(
 		eb
 			.selectFrom('email_attachments')
-			.select(['id', 'emailId', 'filename', 'contentType', 'contentId', 'inline', sql<string>`size || 'B'`.as('size')])
+			.select(['id', 'emailId', 'filename', 'contentType', 'contentId', 'inline', 'email_attachments.size'])
 			.whereRef('email_attachments.emailId', '=', 'emails.id')
 			.orderBy('filename')
-	)
-		.$castTo<Attachment[]>()
-		.as('attachments');
+	).as('attachments');
 }
 
 addSyncObjectType('emails', {

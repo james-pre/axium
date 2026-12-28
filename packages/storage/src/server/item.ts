@@ -11,7 +11,7 @@ import * as z from 'zod';
 import type { StorageItemInit, StorageItemMetadata } from '../common.js';
 import '../polyfills.js';
 import { defaultCASMime, getLimits } from './config.js';
-import { deleteRecursive, getUserStats, parseItem } from './db.js';
+import { deleteRecursive, getUserStats } from './db.js';
 
 export interface NewItemResult {
 	existing?: { id: string };
@@ -87,7 +87,7 @@ export async function checkNewItem(init: StorageItemInit, session: SessionAndUse
 	const existing = await database
 		.selectFrom('storage')
 		.select('id')
-		.where(eb => eb.and({ hash: Uint8Array.fromHex(hash), immutable: true }))
+		.where(eb => eb.and({ hash, immutable: true }))
 		.limit(1)
 		.executeTakeFirst();
 
@@ -106,7 +106,7 @@ export async function createNewItem(
 	const immutable = useCAS(init.type);
 
 	try {
-		const hash = typeof init.hash == 'string' ? Uint8Array.fromHex(init.hash) : null;
+		const hash = init.hash ?? null;
 
 		const existing = immutable
 			? await database
@@ -127,7 +127,6 @@ export async function createNewItem(
 			})
 			.returningAll()
 			.executeTakeFirstOrThrow()
-			.then(parseItem)
 			.catch(e => {
 				if (!(e instanceof Error)) throw e;
 				if (e.message.includes('unique_name_parentId') && e.message.includes('duplicate'))
@@ -163,7 +162,7 @@ export async function checkItemUpdate(request: Request, itemId: string): Promise
 	if (item.type == 'inode/directory') error(409, 'Directories do not have content');
 	if (item.trashedAt) error(410, 'Trashed items can not be changed');
 
-	return { item: parseItem(item), session };
+	return { item, session };
 }
 
 export async function finishItemUpdate(
@@ -191,7 +190,7 @@ export async function finishItemUpdate(
 		writeContent(path);
 
 		await tx.commit().execute();
-		return parseItem(result);
+		return result;
 	} catch (error: any) {
 		await tx.rollback().execute();
 		throw withError('Could not update item', 500)(error);

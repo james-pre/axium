@@ -7,6 +7,7 @@ import { error, parseBody, parseSearch, withError } from '@axium/server/requests
 import { addRoute } from '@axium/server/routes';
 import * as io from 'ioium/node';
 import type { Selectable } from 'kysely';
+import { omit } from 'utilium';
 import * as z from 'zod';
 import {
 	accountsFeature,
@@ -33,17 +34,9 @@ function requireFeature(): void {
 	if (!features(accountsFeature)) error(403, 'External accounts are disabled on this server');
 }
 
-function toServer({ password: _, ...server }: MailServerInit): string {
-	return JSON.stringify(server);
-}
-
 function requireExternal(addresses: string[]): void {
 	const local = addresses.find(address => parseLocalAddress(address));
 	if (local) error(400, `${local} is an address at this server`);
-}
-
-function lowerCase(addresses: string[]): string[] {
-	return [...new Set(addresses.map(address => address.toLowerCase()))];
 }
 
 async function getAccount(id: string): Promise<StoredAccount> {
@@ -77,8 +70,7 @@ addRoute({
 		requireFeature();
 
 		if (!incoming.password) error(400, 'The password is missing');
-		init.address = init.address.toLowerCase();
-		init.aliases = lowerCase(init.aliases);
+		init.aliases = [...new Set(init.aliases)];
 		requireExternal([init.address, ...init.aliases]);
 
 		const existing = await database.selectFrom('email_external_accounts').select('address').where('userId', '=', userId).execute();
@@ -90,7 +82,14 @@ addRoute({
 
 		const account = await database
 			.insertInto('email_external_accounts')
-			.values({ ...init, id, userId, credentials, incoming: toServer(incoming), outgoing: outgoing && toServer(outgoing) })
+			.values({
+				...init,
+				id,
+				userId,
+				credentials,
+				incoming: omit(incoming, 'password'),
+				outgoing: outgoing && omit(outgoing, 'password'),
+			})
 			.returningAll()
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not connect account'));
@@ -186,7 +185,7 @@ addRoute({
 
 		const { incoming, outgoing, ...options } = changes;
 		if (options.aliases) {
-			options.aliases = lowerCase(options.aliases);
+			options.aliases = [...new Set(options.aliases)];
 			requireExternal(options.aliases);
 		}
 
@@ -203,8 +202,8 @@ addRoute({
 						id,
 						...options,
 						credentials,
-						incoming: incoming && toServer(incoming),
-						outgoing: outgoing && toServer(outgoing),
+						incoming: incoming && omit(incoming, 'password'),
+						outgoing: outgoing && omit(outgoing, 'password'),
 						...(incoming ? { problem: null, failures: 0 } : {}),
 					})
 					.where('id', '=', id)

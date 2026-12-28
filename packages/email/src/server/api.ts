@@ -1,4 +1,3 @@
-import ByteSize from '@james-pre/byte-size';
 import type { AsyncResult } from '@axium/core';
 import { checkAuthForUser } from '@axium/server/auth';
 import { database, type Schema } from '@axium/server/database';
@@ -348,14 +347,9 @@ addRoute({
 
 		await checkAuthForUser(request, userId);
 
-		const { signature, trustedSenders, labels, filters } = changes;
+		const { trustedSenders, labels } = changes;
 
-		const values = {
-			signature: signature && JSON.stringify(signature),
-			trustedSenders: trustedSenders && [...new Set(trustedSenders.map(address => address.toLowerCase()))],
-			labels: labels && JSON.stringify(labels),
-			filters: filters && JSON.stringify(filters),
-		};
+		const values = { ...changes, trustedSenders: trustedSenders && [...new Set(trustedSenders)] };
 
 		await database
 			.transaction()
@@ -518,6 +512,6 @@ addRoute({
 			.executeTakeFirstOrThrow()
 			.catch(withError('Attachment does not exist', 404));
 		await attachmentsChanged(id);
-		return { ...attachment, size: ByteSize.from(attachment.size) };
+		return attachment;
 	},
 });
