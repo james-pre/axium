@@ -399,14 +399,13 @@ addRoute({
 		if (!schema) error(404, noAppError);
 		await checkAuthForUser(request, userId);
 
-		const { data = schema.safeParse({}) } =
-			(await db
-				.selectFrom('app_preferences')
-				.selectAll()
-				.where(eb => eb.and({ userId, appId }))
-				.executeTakeFirst()) ?? {};
+		const saved = await db
+			.selectFrom('app_preferences')
+			.selectAll()
+			.where(eb => eb.and({ userId, appId }))
+			.executeTakeFirst();
 
-		return data;
+		return saved?.data ?? schema.safeParse({}).data ?? {};
 	},
 	async POST(request, { id: userId, appId }): AsyncResult<'POST', 'users/:id/preferences/:appId'> {
 		const schema = appPreferences.get(appId);
