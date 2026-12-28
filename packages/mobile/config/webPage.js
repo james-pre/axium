@@ -2,7 +2,7 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { build } from 'vite';
 
 /** The end of imports that result in a web page */
-export const webPageSuffix = '?webpage';
+const webPageSuffix = '?webpage';
 
 /** @param {string} entry A script to run in the page */
 async function bundle(entry) {

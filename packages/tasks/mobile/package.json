@@ -16,7 +16,7 @@
 		"@nativescript/android": "~9.2.0",
 		"@nativescript/types": "~9.2.1",
 		"@nativescript/types-android": "~9.2.1",
-		"@nativescript/vite": "^8.4.0",
+		"@nativescript/vite": "^8.4.1",
 		"nativescript": "~9.2.0",
 		"utilium": "^3.16.0",
 		"vite": "^8.3.8"

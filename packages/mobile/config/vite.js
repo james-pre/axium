@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
 import { axiumIcons } from './icons.js';
 import { nativeTheme } from './theme.js';
-import { unicodeProperties } from './unicode.js';
 import { webPages } from './webPage.js';
 
 const coreRoot = dirname(fileURLToPath(import.meta.resolve('@nativescript/core/package.json')));
@@ -42,11 +41,9 @@ function isCoreAlias(alias) {
  */
 function axiumViteConfig({ mode }) {
 	const config = mergeConfig(svelteConfig({ mode }), {
-		plugins: [axiumPolyfills(), axiumIcons(), webPages(), unicodeProperties()],
+		plugins: [axiumPolyfills(), axiumIcons(), webPages()],
 		resolve: { preserveSymlinks: false },
 		css: { postcss: { plugins: [nativeTheme()] } },
-		// Minifiers add `px` to unitless sizes, which NativeScript reads as physical pixels instead of device-independent ones
-		build: { cssMinify: false },
 	});
 
 	config.resolve.alias = [...coreAliases(), ...config.resolve.alias.filter(alias => !isCoreAlias(alias))];
