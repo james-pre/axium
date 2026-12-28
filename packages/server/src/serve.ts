@@ -103,7 +103,13 @@ async function _getMultiBuildHandler(): Promise<(req: Http2ServerRequest, res: H
 			}
 		}
 
-		const req = convertToRequest(incoming);
+		let req: Request;
+		try {
+			req = convertToRequest(incoming);
+		} catch (e: any) {
+			convertFromResponse(response, handleResponseError(e));
+			return;
+		}
 		void handleRequestDefault(req).then(res => convertFromResponse(response, res));
 	}
 
@@ -148,7 +154,13 @@ async function _getLinkedBuildHandler(
 		if (config.debug) console.log(styleText('blueBright', req.method.padEnd(7)), route ? route.path : url.pathname);
 
 		if (route && route.server == true) {
-			const request = convertToRequest(req);
+			let request: Request;
+			try {
+				request = convertToRequest(req);
+			} catch (e: any) {
+				convertFromResponse(res, handleResponseError(e));
+				return;
+			}
 			if (route.api) {
 				void handleAPIRequest(request, params, route)
 					.catch(handleResponseError)

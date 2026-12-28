@@ -3,6 +3,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { config } from './config.js';
+import type { ResponseError } from './requests.js';
 
 /* Credit to the SvelteKit team: https://github.com/sveltejs/kit/blob/8d1ba04825a540324bc003e85f36559a594aadc2/packages/kit/src/exports/node/index.js */
 function get_raw_body(req: Http2ServerRequest): ReadableStream | null {
@@ -17,9 +18,11 @@ function get_raw_body(req: Http2ServerRequest): ReadableStream | null {
 
 	let length = content_length;
 
+	const tooLarge: ResponseError = Object.assign(new Error('Request body is too large'), { name: 'ResponseError' as const, status: 413 });
 	if (config.request_size_limit) {
-		if (!length) length = config.request_size_limit;
-		else if (length > config.request_size_limit) throw 413;
+		const limit = Number(config.request_size_limit.bytes);
+		if (!length) length = limit;
+		else if (length > limit) throw tooLarge;
 	}
 
 	if (req.destroyed) {
@@ -49,7 +52,7 @@ function get_raw_body(req: Http2ServerRequest): ReadableStream | null {
 				size += chunk.length;
 				if (size > length) {
 					cancelled = true;
-					controller.error(413);
+					controller.error(tooLarge);
 					return;
 				}
 
@@ -72,6 +75,7 @@ function get_raw_body(req: Http2ServerRequest): ReadableStream | null {
 	});
 }
 
+/** @throws {ResponseError} if the request body is larger than allowed */
 export function convertToRequest(req: Http2ServerRequest): Request {
 	const headers = new Headers();
 	for (const [key, value] of Object.entries(req.headers)) {
