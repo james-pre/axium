@@ -3,6 +3,7 @@
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
+	import type { IconName } from '@axium/client/icons';
 	import { approvalInfo, completeGrant, type Approved } from '@axium/ai/client/approvals';
 	import { downloadURL } from '@axium/ai/client/sandbox';
 
@@ -47,7 +48,7 @@
 		});
 	}
 
-	const icons: Record<ai.MessageStatus, string> = {
+	const icons: Record<ai.MessageStatus, IconName> = {
 		pending: 'spinner-third',
 		done: 'check',
 		error: 'xmark',

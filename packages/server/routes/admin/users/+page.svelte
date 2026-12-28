@@ -2,6 +2,7 @@
 	import { text } from '@axium/client';
 	import { closeOnBackGesture } from '@axium/client/attachments';
 	import { FormDialog, Icon, URLText } from '@axium/client/components';
+	import type { IconName } from '@axium/client/icons';
 	import { fetchAPI } from '@axium/client/requests';
 	import '@axium/client/styles/list';
 	import type { VerificationInternal } from '@axium/core';
@@ -20,7 +21,7 @@
 
 <h2>{text('page.admin.users.heading')}</h2>
 
-{#snippet attr(i: string, text: string, color: string = colorHashRGB(text))}
+{#snippet attr(i: IconName, text: string, color: string = colorHashRGB(text))}
 	<span class="attribute" style:background-color={color}><Icon {i} />{text}</span>
 {/snippet}
 

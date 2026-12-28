@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import { AccessControl } from '@axium/core';
 import { $API } from '@axium/core/api';
 import { addClientToServer, addServerToClient } from '@axium/core/socket';
@@ -7,7 +8,7 @@ import { SystemInfo } from './info.js';
 export const SystemType = z.literal(['server', 'pc', 'laptop']);
 export type SystemType = z.infer<typeof SystemType>;
 
-export const systemTypeIcons: Record<SystemType, string> = {
+export const systemTypeIcons: Record<SystemType, IconName> = {
 	server: 'server',
 	pc: 'computer',
 	laptop: 'laptop',

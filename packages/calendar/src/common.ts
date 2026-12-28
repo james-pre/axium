@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import { $API, AccessControl, appPreferences, pickPermissions, type UserInternal } from '@axium/core';
 import type {} from '@axium/core/apps';
 import * as locales from '@james-pre/locales';
@@ -259,7 +260,7 @@ export const Calendar = CalendarInit.extend({
 export interface Calendar extends z.infer<typeof Calendar> {}
 
 export interface CalendarPermissionsInfo {
-	icon: string;
+	icon: IconName;
 	list: string;
 	perms: Record<string, boolean>;
 }

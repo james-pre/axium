@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
+	import type { IconName } from '@axium/client/icons';
 	import type { Phase } from '@axium/ai/client/voice';
 	import voice from './voice.svelte.js';
 
@@ -15,7 +16,7 @@
 
 	const { conversation } = voice.state;
 
-	const icons: Record<Phase, string> = {
+	const icons: Record<Phase, IconName> = {
 		idle: 'microphone',
 		listening: 'waveform-lines',
 		transcribing: 'ellipsis',

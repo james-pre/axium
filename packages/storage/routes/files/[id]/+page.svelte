@@ -4,6 +4,7 @@
 	import { drag } from '@axium/client/attachments';
 	import { AccessControlDialog, Icon } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
+	import type { IconName } from '@axium/client/icons';
 	import { toastStatus } from '@axium/client/toast';
 	import { getDirectoryMetadata, updateItemMetadata } from '@axium/storage/client';
 	import { _downloadItem, copyShortURL, moveItems } from '@axium/storage/client/frontend';
@@ -58,7 +59,7 @@
 	<div class="path-bar">
 		<Path {item} onDropMove={moveTo} />
 	</div>
-	{#snippet action(i: string, text: string, handler: (e: Event) => unknown, attachment?: Attachment<HTMLElement>)}
+	{#snippet action(i: IconName, text: string, handler: (e: Event) => unknown, attachment?: Attachment<HTMLElement>)}
 		<button
 			class="icon-text"
 			onclick={e => {

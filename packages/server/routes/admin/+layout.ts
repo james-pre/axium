@@ -1,4 +1,5 @@
 import { currentSession, text } from '@axium/client';
+import type { IconName } from '@axium/client/icons';
 import type { Session, User } from '@axium/core';
 import type { LayoutLoadEvent, LayoutRouteId } from './$types';
 
@@ -24,7 +25,7 @@ export async function load({
 			active: route.id.endsWith('/admin/plugins') || route.id.endsWith('/admin/plugins/[...name]'),
 		},
 		{ name: text('page.admin.tab.audit'), href: '/admin/audit', icon: 'file-shield', active: route.id.endsWith('/admin/audit') },
-	] satisfies { name: string; href: LayoutRouteId; icon: string; active: boolean }[];
+	] satisfies { name: string; href: LayoutRouteId; icon: IconName; active: boolean }[];
 
 	session ||= await currentSession();
 

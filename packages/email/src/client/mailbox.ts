@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import { emailFolders, parseSearch, type Email, type EmailCounts, type EmailFolder, type EmailListQuery, type Mailbox } from '../common.js';
 
 /** The start of views that list messages with a label */
@@ -10,7 +11,7 @@ export function isView(name: string): name is View {
 	return name == 'starred' || name.startsWith(labelPrefix) || emailFolders.includes(name as EmailFolder);
 }
 
-/** Icon names of the views that aren't for labels, in the order they are shown */
+/** The icons of the views that aren't for labels, in the order they are shown */
 export const viewIcons = {
 	inbox: 'inbox',
 	starred: 'star',
@@ -19,7 +20,7 @@ export const viewIcons = {
 	archive: 'box-archive',
 	spam: 'triangle-exclamation',
 	trash: 'trash',
-} as const satisfies Partial<Record<View, string>>;
+} as const satisfies Partial<Record<View, IconName>>;
 
 export type NamedView = keyof typeof viewIcons;
 

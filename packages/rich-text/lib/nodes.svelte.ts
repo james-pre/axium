@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import { Node } from '@tiptap/core';
 import { Fragment, Slice, type Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -15,8 +16,7 @@ export interface CustomNodeProps<Data> {
 
 export interface SuggestionItem<Data> {
 	text: string;
-	/** Icon name */
-	i?: string;
+	i?: IconName;
 	data: Data;
 }
 

@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import { $API, serverConfigs } from '@axium/core';
 import { StorageItemMetadata } from '@axium/storage/common';
 import * as locales from '@james-pre/locales';
@@ -34,7 +35,7 @@ export const icons = {
 	document: 'file-word',
 	spreadsheet: 'file-excel',
 	presentation: 'file-powerpoint',
-} satisfies Record<Kind, string>;
+} satisfies Record<Kind, IconName>;
 
 /** Matches by MIME type first, since browsers set it on upload, then by extension */
 export function formatOf(item: { name: string; type: string }): Format | undefined {

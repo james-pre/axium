@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { text } from '@axium/client';
 	import { FormDialog, Icon } from '@axium/client/components';
+	import type { IconName } from '@axium/client/icons';
 	import { copy } from '@axium/client/web';
 	import * as icon from '@axium/core/icons';
 	import { deleteItem } from '@axium/storage/client';
@@ -58,7 +59,7 @@
 	const itemName = $derived(formatItemName(item));
 </script>
 
-{#snippet action(name: string, i: string, label: string)}
+{#snippet action(name: string, i: IconName, label: string)}
 	<div
 		onclick={e => {
 			e.stopPropagation();

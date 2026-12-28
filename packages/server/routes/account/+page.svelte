@@ -13,6 +13,7 @@
 		ZodForm,
 	} from '@axium/client/components';
 	import '@axium/client/styles/account';
+	import type { IconName } from '@axium/client/icons';
 	import { deleteUser, elevate, sendVerificationEmail, updateUser } from '@axium/client/user';
 	import { Preferences } from '@axium/core/preferences';
 	import { Username, type UserChangeable } from '@axium/core/user';
@@ -56,7 +57,7 @@
 	<title>{text('page.account.title')}</title>
 </svelte:head>
 
-{#snippet action(name: string, i: string = 'pen')}
+{#snippet action(name: string, i: IconName = 'pen')}
 	<button style:display="contents" commandfor={name} command="show-modal">
 		<Icon {i} --size="16px" />
 	</button>

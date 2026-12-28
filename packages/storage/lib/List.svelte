@@ -5,6 +5,7 @@
 	import { SyncedClipboard } from '@axium/client/reactive';
 	import { AccessControlDialog, Icon, InlineEdit } from '@axium/client/components';
 	import { confirm } from '@axium/client/dialogs';
+	import type { IconName } from '@axium/client/icons';
 	import { copy } from '@axium/client/web';
 	import '@axium/client/styles/list';
 	import { toast, toastStatus } from '@axium/client/toast';
@@ -184,7 +185,7 @@
 	}
 </script>
 
-{#snippet action(name: string, icon: string, id: string)}
+{#snippet action(name: string, icon: IconName, id: string)}
 	<span
 		class="icon-text action"
 		onclick={() => {

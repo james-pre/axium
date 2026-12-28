@@ -8,6 +8,7 @@
 	import { text } from '@axium/client';
 	import { contextMenu } from '@axium/client/attachments';
 	import { Icon, Popover } from '@axium/client/components';
+	import type { IconName } from '@axium/client/icons';
 	import { colorHashHex, decodeColor, encodeColor } from '@axium/core/color';
 	import { download } from 'utilium/dom';
 	import Reminders from './Reminders.svelte';
@@ -43,7 +44,7 @@
 	const invitation = $derived(invitationOf(event, userId));
 	const reminders = $derived(event.reminders ?? defaultReminders);
 
-	const statusIcons: Record<AttendeeStatus, string> = {
+	const statusIcons: Record<AttendeeStatus, IconName> = {
 		'needs-action': 'circle-question',
 		accepted: 'circle-check',
 		declined: 'circle-xmark',

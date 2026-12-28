@@ -1,12 +1,12 @@
 import { fetchAPI, text } from '@axium/client';
+import type { IconName } from '@axium/client/icons';
 import type { Email, EmailFolder } from '../common.js';
 import type { Owner } from './accounts.js';
 import { isOwnAddress } from './compose.js';
 
 export interface MoveAction {
 	folder: EmailFolder;
-	/** Icon name */
-	icon: string;
+	icon: IconName;
 	text: string;
 }
 

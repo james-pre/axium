@@ -1,4 +1,5 @@
 import { text } from '@axium/client';
+import type { IconName } from '@axium/client/icons';
 import type { Editor } from '@tiptap/core';
 import type { CustomNode } from './nodes.svelte.js';
 
@@ -22,8 +23,7 @@ export interface RichTextContext {
 
 /** An action shown in the selection menu and the right-click menu while text is selected. */
 export interface RichTextAction {
-	/** Icon name */
-	i: string;
+	i: IconName;
 	text: string;
 	danger?: boolean;
 	run(context: RichTextContext): unknown;
@@ -37,7 +37,7 @@ function isEditable({ editor }: RichTextContext): boolean {
 	return editor.isEditable;
 }
 
-function mark(i: string, label: string, name: string, toggle: (editor: Editor) => unknown): RichTextAction {
+function mark(i: IconName, label: string, name: string, toggle: (editor: Editor) => unknown): RichTextAction {
 	return {
 		i,
 		text: label,

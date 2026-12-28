@@ -1,4 +1,5 @@
 import { text } from '@axium/client';
+import type { Tab } from '@axium/client/components/SidebarLayout';
 import { layoutSession } from '@axium/client/user';
 import { offlineFiles, savedChangeQueue } from '@axium/client/web';
 import { browserFiles } from '@axium/kino/browser_files';
@@ -25,10 +26,17 @@ export async function load({ route, parent }) {
 		{ name: text('kino.tab.movies'), href: '/movies', icon: 'film', active: id.includes('/movies') },
 		{ name: text('kino.tab.tv'), href: '/tv', icon: 'tv', active: id.includes('/tv') },
 		...(offlineFiles.canKeep()
-			? [{ name: text('kino.tab.offline'), href: '/kino/offline', icon: 'circle-arrow-down', active: id.endsWith('/kino/offline') }]
+			? [
+					{
+						name: text('kino.tab.offline'),
+						href: '/kino/offline',
+						icon: 'circle-arrow-down' as const,
+						active: id.endsWith('/kino/offline'),
+					},
+				]
 			: []),
 		{ name: text('kino.tab.stats'), href: '/kino/stats', icon: 'chart-simple', active: id.endsWith('/kino/stats') },
-	];
+	] satisfies Tab[];
 
 	return { session, tabs };
 }

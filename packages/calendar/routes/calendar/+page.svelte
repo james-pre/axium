@@ -448,15 +448,11 @@
 				class="cal-sidebar-item"
 				{@attach contextMenu(
 					{ i: 'pencil', text: text('calendar.edit'), action: edit },
-					...(cal.isDefault
-						? []
-						: [
-								{
-									i: 'star',
-									text: text('calendar.make_default'),
-									action: () => makeDefault(sync, cal).catch(e => toast('error', e)),
-								},
-							]),
+					!cal.isDefault && {
+						i: 'star',
+						text: text('calendar.make_default'),
+						action: () => makeDefault(sync, cal).catch(e => toast('error', e)),
+					},
 					{ i: 'user-group', text: text('generic.share'), action: () => dialogs['share:' + cal.id].showModal() },
 					{ i: 'trash', text: text('generic.delete'), action: () => dialogs['delete:' + cal.id].showModal() }
 				)}

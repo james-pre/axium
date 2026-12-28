@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { Audio, Icon, Popover, Video } from '@axium/client/components';
+	import type { IconName } from '@axium/client/icons';
 	import { toast } from '@axium/client/toast';
 	import type { AccessControllable } from '@axium/core';
 	import { downloadItem, downloadItemStream, updateItemMetadata } from '@axium/storage/client';
@@ -33,7 +34,7 @@
 	const dataURL = $derived(contentPath(item.id));
 </script>
 
-{#snippet action(name: string, icon: string)}
+{#snippet action(name: string, icon: IconName)}
 	<span class="icon-text preview-action" onclick={() => dialogs[name].showModal()}>
 		<Icon i={icon} />
 	</span>

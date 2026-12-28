@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { origin, text } from '@axium/client';
 	import { FormDialog, Icon, Popover } from '@axium/client/components';
+	import type { IconName } from '@axium/client/icons';
 	import { syncedObjects } from '@axium/client/reactive';
 	import { toast, toastStatus } from '@axium/client/toast';
 	import { uploadImage } from '@axium/client/web';
@@ -62,7 +63,7 @@
 	</button>
 </div>
 
-{#snippet part(i: string, value: string | false | 0 | null | undefined)}
+{#snippet part(i: IconName, value: string | false | 0 | null | undefined)}
 	{#if value}
 		<Icon {i} />
 		<span>{value}</span>
