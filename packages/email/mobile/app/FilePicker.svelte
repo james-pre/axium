@@ -8,8 +8,7 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import Sheet from '@axium/mobile/components/Sheet';
-	import { iconForMime } from '@axium/mobile/icons';
-	import check from '@axium/mobile/icons/check';
+	import { forMime } from '@axium/core/icons';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import { text } from '@james-pre/locales';
@@ -70,10 +69,10 @@
 				<stackLayout>
 					{#each items as item (item.id)}
 						<gridLayout columns="auto, *, auto" class="item" ontap={() => choose(item)}>
-							<Icon col="0" icon={iconForMime(item.type)} size={18} class="accent" verticalAlignment="middle" />
+							<Icon col="0" i={forMime(item.type)} size={18} class="accent" verticalAlignment="middle" />
 							<label col="1" class="name" text={item.name} maxLines={1} verticalAlignment="middle" />
 							{#if selected.has(item.id)}
-								<Icon col="2" icon={check} size={16} class="accent" verticalAlignment="middle" />
+								<Icon col="2" i="check" size={16} class="accent" verticalAlignment="middle" />
 							{:else if !isFolder(item)}
 								<label col="2" class="subtle" text={item.size.toLocaleString()} verticalAlignment="middle" />
 							{/if}

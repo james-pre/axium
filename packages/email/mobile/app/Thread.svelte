@@ -16,10 +16,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import boxArchive from '@axium/mobile/icons/box-archive';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import pen from '@axium/mobile/icons/pen';
-	import trash from '@axium/mobile/icons/trash';
 	import type { Loader } from '@axium/mobile/loader.svelte';
 	import { dismissNotification } from '@axium/mobile/notifications';
 	import { attempt, showMenu, toast } from '@axium/mobile/ui';
@@ -134,10 +130,10 @@
 	{#snippet actions()}
 		{#if opened}
 			{#if moveActions(store.user, opened).some(({ folder }) => folder == 'archive')}
-				<IconButton icon={boxArchive} label={text('email.archive')} ontap={archive} />
+				<IconButton icon="box-archive" label={text('email.archive')} ontap={archive} />
 			{/if}
-			<IconButton icon={trash} label={text('generic.delete')} ontap={remove} />
-			<IconButton icon={ellipsis} label={text('mobile.more')} ontap={openMenu} />
+			<IconButton icon="trash" label={text('generic.delete')} ontap={remove} />
+			<IconButton icon="ellipsis-vertical" label={text('mobile.more')} ontap={openMenu} />
 		{/if}
 	{/snippet}
 
@@ -150,7 +146,7 @@
 				{#each thread as email (email.id)}
 					{#if email.folder == 'drafts'}
 						<gridLayout columns="auto, auto, *" class="draft" ontap={() => attempt(() => editDraft(email))}>
-							<Icon col="0" icon={pen} size={14} verticalAlignment="middle" />
+							<Icon col="0" i="pen" size={14} verticalAlignment="middle" />
 							<label col="1" class="draft-label" text={text('email.draft')} />
 							<label col="2" class="subtle" text={email.snippet ?? ''} maxLines={1} verticalAlignment="middle" />
 						</gridLayout>

@@ -7,7 +7,6 @@
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
 	import ZodForm from '@axium/mobile/components/ZodForm';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import { attempt, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
@@ -85,7 +84,7 @@
 <Overlay title={model?.name ?? ''} {onclose} {...rest}>
 	{#snippet actions()}
 		{#if model && isAdmin}
-			<IconButton icon={ellipsis} label={text('mobile.more')} ontap={() => showMenu(...modelActions(model, onclose))} />
+			<IconButton icon="ellipsis-vertical" label={text('mobile.more')} ontap={() => showMenu(...modelActions(model, onclose))} />
 		{/if}
 	{/snippet}
 

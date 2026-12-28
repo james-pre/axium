@@ -3,8 +3,7 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
-	import { iconForMime } from '@axium/mobile/icons';
-	import xmark from '@axium/mobile/icons/xmark';
+	import { forMime } from '@axium/core/icons';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { attachmentMenu } from './actions';
@@ -35,7 +34,7 @@
 				onlongPress={() => attempt(() => attachmentMenu(attachment))}
 			>
 				{#if progress === undefined}
-					<Icon col="0" icon={iconForMime(attachment.contentType)} size={18} class="accent" verticalAlignment="middle" />
+					<Icon col="0" i={forMime(attachment.contentType)} size={18} class="accent" verticalAlignment="middle" />
 				{:else}
 					<ProgressRing col="0" value={progress} size={18} verticalAlignment="middle" />
 				{/if}
@@ -45,7 +44,7 @@
 			{#if onremove}
 				<IconButton
 					col="1"
-					icon={xmark}
+					icon="xmark"
 					size={14}
 					label={text('email.remove_attachment')}
 					ontap={() => attempt(() => onremove(attachment))}

@@ -5,8 +5,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, promptText } from '@axium/mobile/ui';
 	import { toPlainText } from '@axium/rich-text';
 	import { text } from '@james-pre/locales';
@@ -51,7 +49,7 @@
 					maxLines={2}
 					textWrap
 				/>
-				<Icon rowSpan="2" col="1" icon={chevronRight} size={14} verticalAlignment="middle" marginLeft={16} />
+				<Icon rowSpan="2" col="1" i="chevron-right" size={14} verticalAlignment="middle" marginLeft={16} />
 			</gridLayout>
 
 			<label class="heading" text={text('email.labels')} />
@@ -64,7 +62,7 @@
 						verticalAlignment="middle"
 					/>
 					<label col="1" class="name" text={label.name} ontap={() => attempt(() => rename(label))} />
-					<IconButton col="2" icon={trash} size={16} label={text('generic.delete')} ontap={() => removeLabel(label)} />
+					<IconButton col="2" icon="trash" size={16} label={text('generic.delete')} ontap={() => removeLabel(label)} />
 				</gridLayout>
 			{/each}
 			<button
@@ -84,7 +82,7 @@
 					</stackLayout>
 					<IconButton
 						col="1"
-						icon={trash}
+						icon="trash"
 						size={16}
 						label={text('generic.delete')}
 						ontap={() => updateSettings({ filters: settings.filters.filter(({ id }) => id != filter.id) })}
@@ -108,7 +106,7 @@
 						<label col="0" text={address} verticalAlignment="middle" />
 						<IconButton
 							col="1"
-							icon={trash}
+							icon="trash"
 							size={16}
 							label={text('generic.delete')}
 							ontap={() => updateSettings({ trustedSenders: settings.trustedSenders.filter(other => other != address) })}

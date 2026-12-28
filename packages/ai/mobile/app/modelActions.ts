@@ -1,11 +1,6 @@
 import type { Model } from '@axium/ai/common';
+import type { IconName } from '@axium/client/icons';
 import { fetchAPI } from '@axium/client/requests';
-import type { IconData } from '@axium/mobile/icons';
-import eject from '@axium/mobile/icons/eject';
-import pause from '@axium/mobile/icons/pause';
-import play from '@axium/mobile/icons/play';
-import trash from '@axium/mobile/icons/trash';
-import upload from '@axium/mobile/icons/upload';
 import { confirmAction, toast, type MenuItem } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 
@@ -20,7 +15,7 @@ const actions: Partial<Record<Model['status'], Action>> = {
 	unloaded: 'load',
 };
 
-const icons: Record<Action, IconData> = { load: upload, unload: eject, pause, resume: play };
+const icons: Record<Action, IconName> = { load: 'upload', unload: 'eject', pause: 'pause', resume: 'play' };
 
 /** What administrators can do with a model, for use in menus */
 export function modelActions(model: Model, ondelete?: () => void): (MenuItem | false)[] {
@@ -32,7 +27,7 @@ export function modelActions(model: Model, ondelete?: () => void): (MenuItem | f
 			action: () => fetchAPI('POST', 'ai/models/:id', { action }, model.id),
 		},
 		{
-			icon: trash,
+			icon: 'trash',
 			text: text('generic.delete'),
 			danger: true,
 			async action() {

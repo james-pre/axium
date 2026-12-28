@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
 import {
@@ -13,7 +14,6 @@ import {
 import Confirm from '../lib/Confirm.svelte';
 import Menu from '../lib/Menu.svelte';
 import Prompt from '../lib/Prompt.svelte';
-import type { IconData } from './icons';
 import { SignInCancelledError } from './account';
 
 /** Shows a short message at the bottom of the screen. */
@@ -131,7 +131,7 @@ export function haptic(): void {
 }
 
 export interface MenuItem {
-	icon?: IconData;
+	icon?: IconName;
 	text: string;
 	danger?: boolean;
 	/** Marks the current choice, for menus that pick a value */

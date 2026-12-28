@@ -14,10 +14,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import check from '@axium/mobile/icons/check';
-	import fileImport from '@axium/mobile/icons/file-import';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import plus from '@axium/mobile/icons/plus';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, AccessibilityState } from '@nativescript/core';
@@ -80,7 +76,7 @@
 				style="border-color: {color}; background-color: {isShown ? color : 'transparent'}"
 				verticalAlignment="middle"
 			>
-				{#if isShown}<Icon icon={check} size={14} horizontalAlignment="center" verticalAlignment="middle" />{/if}
+				{#if isShown}<Icon i="check" size={14} horizontalAlignment="center" verticalAlignment="middle" />{/if}
 			</gridLayout>
 			<stackLayout col="1" verticalAlignment="middle">
 				<label text={calendar.name} />
@@ -88,15 +84,15 @@
 			</stackLayout>
 		</gridLayout>
 		{#if calendar.id != invitationsId}
-			<IconButton col="1" icon={ellipsis} label={text('mobile.more')} ontap={() => openMenu(calendar)} />
+			<IconButton col="1" icon="ellipsis-vertical" label={text('mobile.more')} ontap={() => openMenu(calendar)} />
 		{/if}
 	</gridLayout>
 {/snippet}
 
 <Overlay title={text('calendar.mobile.calendars')} {onclose} {...rest}>
 	{#snippet actions()}
-		<IconButton icon={fileImport} label={text('calendar.import.title')} ontap={() => attempt(() => chooseImport(sync))} />
-		<IconButton icon={plus} label={text('calendar.mobile.new_calendar')} ontap={() => screens.push({ kind: 'calendar', id: null })} />
+		<IconButton icon="file-import" label={text('calendar.import.title')} ontap={() => attempt(() => chooseImport(sync))} />
+		<IconButton icon="plus" label={text('calendar.mobile.new_calendar')} ontap={() => screens.push({ kind: 'calendar', id: null })} />
 	{/snippet}
 
 	<scrollView>

@@ -2,8 +2,6 @@
 	import { startDownload } from '@axium/kino/client';
 	import type { KinoDownload, KinoDownloadTarget } from '@axium/kino/common';
 	import { downloads, findDownload } from '@axium/kino/downloads';
-	import magnetIcon from '@axium/mobile/icons/magnet';
-	import uploadIcon from '@axium/mobile/icons/upload';
 	import { attempt, promptText, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import DownloadStatus from './DownloadStatus.svelte';
@@ -54,8 +52,8 @@
 		if (!offersUpload) return addMagnet();
 		return showMenu(
 			{ header: text('kino.add_to_library') },
-			{ icon: uploadIcon, text: text('kino.add.upload'), action: upload },
-			{ icon: magnetIcon, text: text('kino.add.magnet'), action: addMagnet }
+			{ icon: 'upload', text: text('kino.add.upload'), action: upload },
+			{ icon: 'magnet', text: text('kino.add.magnet'), action: addMagnet }
 		);
 	}
 </script>

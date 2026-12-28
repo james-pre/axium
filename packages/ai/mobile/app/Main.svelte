@@ -1,13 +1,9 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { AccountInfo } from '@axium/mobile/account';
 	import AppHeader from '@axium/mobile/components/AppHeader';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import NavigationBar from '@axium/mobile/components/NavigationBar';
-	import brain from '@axium/mobile/icons/brain';
-	import gearComplex from '@axium/mobile/icons/gear-complex';
-	import messages from '@axium/mobile/icons/messages';
-	import microchip from '@axium/mobile/icons/microchip';
-	import plus from '@axium/mobile/icons/plus';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import { onBack } from '@axium/mobile/ui';
@@ -30,7 +26,10 @@
 
 	const sync = conversationSync(account);
 
-	const tabIcons = { chats: messages, memory: brain, models: microchip, settings: gearComplex };
+	const tabIcons = { chats: 'messages', memory: 'brain', models: 'microchip', settings: 'gear-complex' } satisfies Record<
+		string,
+		IconName
+	>;
 
 	const tabLabels = {
 		chats: () => text('ai.mobile.chats'),
@@ -65,7 +64,7 @@
 		<gridLayout row="1">
 			{#if navigation.tab == 'chats'}
 				<Chats {loader} />
-				<FloatingButton icon={plus} accessibilityLabel={text('ai.new')} ontap={() => openScreen({ kind: 'chat', id: null })} />
+				<FloatingButton icon="plus" accessibilityLabel={text('ai.new')} ontap={() => openScreen({ kind: 'chat', id: null })} />
 			{:else if navigation.tab == 'memory'}
 				<Memory userId={account.userId} />
 			{:else if navigation.tab == 'models'}

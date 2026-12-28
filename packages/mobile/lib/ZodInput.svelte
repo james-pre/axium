@@ -4,13 +4,6 @@
 	import feature from '@axium/core/features';
 	import * as forms from '@axium/client/forms';
 	import { formContext, isSchemaPart, partText, splitTemplate, type Field, type FormContext } from '@axium/client/forms';
-	import fileLock from '@axium/mobile/icons/file-lock';
-	import lockKeyhole from '@axium/mobile/icons/lock-keyhole';
-	import plus from '@axium/mobile/icons/plus';
-	import calendar from '@axium/mobile/icons/regular/calendar';
-	import flask from '@axium/mobile/icons/regular/flask';
-	import trash from '@axium/mobile/icons/trash';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, errorMessage, pickDate, toast } from '@axium/mobile/ui';
 	import * as locales from '@james-pre/locales';
 	import { text, type ReplacementOptions } from '@james-pre/locales';
@@ -173,7 +166,7 @@
 		<gridLayout rows="auto" columns="auto, auto" class="ZodInput-label">
 			<label col="0" class="subtle" text={labelText} textWrap />
 			{#if localeInfo?.experimental}
-				<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
+				<Icon col="1" i="regular/flask" size={12} marginLeft={6} verticalAlignment="middle" />
 			{/if}
 		</gridLayout>
 	{/if}
@@ -216,7 +209,7 @@
 			<Icon
 				row="0"
 				col="0"
-				icon={(secretSource ?? secretInfo.store) == 'systemd' ? lockKeyhole : fileLock}
+				i={(secretSource ?? secretInfo.store) == 'systemd' ? 'lock-keyhole' : 'file-lock'}
 				size={16}
 				verticalAlignment="middle"
 			/>
@@ -276,7 +269,7 @@
 	<gridLayout rows="auto" columns="*, auto, auto" class="ZodInput">
 		<label col="0" text={labelText} textWrap verticalAlignment="middle" />
 		{#if localeInfo?.experimental}
-			<Icon col="1" icon={flask} size={12} marginLeft={6} verticalAlignment="middle" />
+			<Icon col="1" i="regular/flask" size={12} marginLeft={6} verticalAlignment="middle" />
 		{/if}
 		<switch col="2" checked={!!value} isEnabled={!readonly} oncheckedChange={event => event.value != !!value && set(event.value)} />
 	</gridLayout>
@@ -290,7 +283,7 @@
 			opacity={readonly ? 0.5 : 1}
 			ontap={() => !readonly && attempt(chooseDate)}
 		>
-			<Icon col="0" icon={calendar} size={16} marginRight={12} verticalAlignment="middle" />
+			<Icon col="0" i="regular/calendar" size={16} marginRight={12} verticalAlignment="middle" />
 			<label
 				col="1"
 				text={value instanceof Date ? value.toLocaleDateString() : (placeholder ?? '')}
@@ -299,7 +292,7 @@
 			/>
 			{#if value instanceof Date && optional && !readonly}
 				<stackLayout col="2" ontap={() => set(undefined)} paddingLeft={12}>
-					<Icon icon={xmark} size={14} />
+					<Icon i="xmark" size={14} />
 				</stackLayout>
 			{/if}
 		</gridLayout>
@@ -400,14 +393,14 @@
 					</stackLayout>
 					{#if !readonly}
 						<stackLayout col="1" class="element-action" ontap={() => removeElement(i)}>
-							<Icon icon={trash} size={16} />
+							<Icon i="trash" size={16} />
 						</stackLayout>
 					{/if}
 				</gridLayout>
 			{/each}
 			{#if !readonly && (value ?? []).length < forms.maxElements(schema)}
 				<gridLayout rows="auto" columns="auto, auto" class="element-add" ontap={addElement}>
-					<Icon col="0" icon={plus} size={16} verticalAlignment="middle" />
+					<Icon col="0" i="plus" size={16} verticalAlignment="middle" />
 					{#if noLabel == 'placeholder'}
 						<label col="1" text={labelText} marginLeft={8} />
 					{/if}

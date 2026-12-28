@@ -5,8 +5,6 @@
 	import Field from '@axium/mobile/components/Field';
 	import Icon from '@axium/mobile/components/Icon';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import circleCheck from '@axium/mobile/icons/circle-check';
-	import circle from '@axium/mobile/icons/regular/circle';
 	import { attempt, focusField, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
@@ -115,7 +113,7 @@
 						<gridLayout columns="auto, *, auto" class="quant" ontap={() => (quant = option.tag)}>
 							<Icon
 								col="0"
-								icon={quant == option.tag ? circleCheck : circle}
+								i={quant == option.tag ? 'circle-check' : 'regular/circle'}
 								size={18}
 								class={quant == option.tag ? 'accent' : 'subtle'}
 								verticalAlignment="middle"

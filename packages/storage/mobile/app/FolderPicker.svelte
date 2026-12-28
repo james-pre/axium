@@ -1,8 +1,7 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
 	import Sheet from '@axium/mobile/components/Sheet';
-	import { iconForMime } from '@axium/mobile/icons';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
+	import { forMime } from '@axium/core/icons';
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import { text } from '@james-pre/locales';
 	import { closeModal } from '@nativescript-community/svelte-native';
@@ -57,9 +56,9 @@
 			<stackLayout>
 				{#each folders as child (child.id)}
 					<gridLayout columns="auto, *, auto" class="folder" ontap={() => (folder = child)}>
-						<Icon col="0" icon={iconForMime(child.type)} size={18} class="accent" verticalAlignment="middle" />
+						<Icon col="0" i={forMime(child.type)} size={18} class="accent" verticalAlignment="middle" />
 						<label col="1" text={child.name} verticalAlignment="middle" />
-						<Icon col="2" icon={chevronRight} size={14} verticalAlignment="middle" />
+						<Icon col="2" i="chevron-right" size={14} verticalAlignment="middle" />
 					</gridLayout>
 				{:else}
 					<label class="subtle empty" text={text('storage.mobile.no_folders')} />

@@ -93,7 +93,7 @@
 							{#snippet children({ item })}
 								{const file = $derived(item as ai.SandboxFile)}
 								<gridLayout columns="auto, *" class="file">
-									<Icon col="0" icon={iconForFile(file.path)} size={20} verticalAlignment="middle" marginRight={16} />
+									<Icon col="0" i={iconForFile(file.path)} size={20} verticalAlignment="middle" marginRight={16} />
 									<stackLayout col="1">
 										<label text={nameOf(file.path)} maxLines={1} />
 										<label class="subtle" text={details(file)} maxLines={1} fontSize={13} />

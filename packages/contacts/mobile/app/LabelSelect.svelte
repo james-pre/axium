@@ -5,8 +5,6 @@
 
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import pencil from '@axium/mobile/icons/pencil';
 	import { attempt, promptText, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 
@@ -35,14 +33,14 @@
 				const label = text(`contacts.mobile.labels.${suggestion}`);
 				return { text: label, selected: value == label, action: () => (value = label) };
 			}),
-			{ icon: pencil, text: text('contacts.mobile.custom_label'), action: writeLabel }
+			{ icon: 'pencil', text: text('contacts.mobile.custom_label'), action: writeLabel }
 		);
 	}
 </script>
 
 <gridLayout rows="auto" columns="auto, auto" class="LabelSelect" {...rest} ontap={() => attempt(choose)}>
 	<label col="0" class={value ? 'value' : 'value subtle'} text={value || text('contact.label')} />
-	<Icon col="1" icon={chevronDown} size={10} marginLeft={6} verticalAlignment="middle" />
+	<Icon col="1" i="chevron-down" size={10} marginLeft={6} verticalAlignment="middle" />
 </gridLayout>
 
 <style>

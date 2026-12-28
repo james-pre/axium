@@ -4,9 +4,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import circleInfo from '@axium/mobile/icons/circle-info';
-	import play from '@axium/mobile/icons/play';
-	import upload from '@axium/mobile/icons/upload';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import AddToLibrary from './AddToLibrary.svelte';
@@ -60,7 +57,7 @@
 >
 	{#snippet bar()}
 		{#if store.options.upload}
-			<IconButton icon={upload} label={text('kino.mobile.upload_episodes')} ontap={() => pickEpisodes(id, number)} />
+			<IconButton icon="upload" label={text('kino.mobile.upload_episodes')} ontap={() => pickEpisodes(id, number)} />
 		{/if}
 	{/snippet}
 
@@ -95,7 +92,7 @@
 				<Poster col="0" path={episode.still_path} type="still" size="w300" width={128} marginRight={14}>
 					{#if episode.upload}
 						<gridLayout class="play" horizontalAlignment="center" verticalAlignment="middle">
-							<Icon icon={play} size={14} horizontalAlignment="center" verticalAlignment="middle" />
+							<Icon i="play" size={14} horizontalAlignment="center" verticalAlignment="middle" />
 						</gridLayout>
 					{/if}
 					{#if progress}
@@ -110,7 +107,7 @@
 			</gridLayout>
 			<IconButton
 				col="1"
-				icon={episode.upload || !store.options.upload ? circleInfo : upload}
+				icon={episode.upload || !store.options.upload ? 'circle-info' : 'upload'}
 				label={text('kino.open_episode')}
 				ontap={() => openEpisode(episode)}
 			/>

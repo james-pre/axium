@@ -16,45 +16,12 @@ import {
 import { deleteForever } from '@axium/email/client/sync';
 import type { Attachment, Email, EmailFolder } from '@axium/email/common';
 import { openFile, saveToDownloads, shareFile } from '@axium/mobile/files';
-import type { IconData } from '@axium/mobile/icons';
-import arrowUpRight from '@axium/mobile/icons/arrow-up-right-from-square';
-import at from '@axium/mobile/icons/at';
-import boxArchive from '@axium/mobile/icons/box-archive';
-import download from '@axium/mobile/icons/download';
-import envelope from '@axium/mobile/icons/envelope';
-import envelopeOpen from '@axium/mobile/icons/envelope-open';
-import envelopesBulk from '@axium/mobile/icons/envelopes-bulk';
-import fileLines from '@axium/mobile/icons/file-lines';
-import floppyDisk from '@axium/mobile/icons/floppy-disk';
-import gear from '@axium/mobile/icons/gear';
-import inbox from '@axium/mobile/icons/inbox';
-import paperPlane from '@axium/mobile/icons/paper-plane';
-import regularStar from '@axium/mobile/icons/regular/star';
-import shareNodes from '@axium/mobile/icons/share-nodes';
-import star from '@axium/mobile/icons/star';
-import tag from '@axium/mobile/icons/tag';
-import trash from '@axium/mobile/icons/trash';
-import triangleExclamation from '@axium/mobile/icons/triangle-exclamation';
 import { confirmAction, showMenu, toast, type MenuItem } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 import { loadAttachment } from './contents';
 import { older } from './older.svelte';
 import { navigation, openScreen } from './screens.svelte';
 import { changeMessages, removeMessages, store, sync } from './store.svelte';
-
-const icons: Record<(typeof viewIcons)[NamedView], IconData> = {
-	inbox,
-	star,
-	'paper-plane': paperPlane,
-	'file-lines': fileLines,
-	'box-archive': boxArchive,
-	'triangle-exclamation': triangleExclamation,
-	trash,
-};
-
-export function moveIcon(name: string): IconData {
-	return icons[name as keyof typeof icons];
-}
 
 /** The name of what is listed */
 export function viewName(view: string): string {
@@ -69,8 +36,8 @@ export function chooseView(): Promise<void> {
 	const counts = countEmails(inMailbox(store.mailbox.emails, store.user, navigation.account));
 
 	return showMenu(
-		...(separate.length ? [undefined, ...separate] : []).map(mailbox => ({
-			icon: mailbox ? at : envelopesBulk,
+		...(separate.length ? [undefined, ...separate] : []).map((mailbox): MenuItem => ({
+			icon: mailbox ? 'at' : 'envelopes-bulk',
 			text: mailbox?.name ?? text('email.accounts.server_mailbox'),
 			selected: navigation.account == (mailbox?.id ?? null),
 			action() {
@@ -82,20 +49,20 @@ export function chooseView(): Promise<void> {
 		...(Object.keys(viewIcons) as NamedView[]).map(view => {
 			const count = viewCount(view, counts);
 			return {
-				icon: icons[viewIcons[view]],
+				icon: viewIcons[view],
 				text: count ? `${viewName(view)} (${count})` : viewName(view),
 				selected: navigation.view == view,
 				action: () => (navigation.view = view),
 			};
 		}),
 		!!labels.length && { header: text('email.labels') },
-		...labels.map(({ id, name }) => ({
-			icon: tag,
+		...labels.map(({ id, name }): MenuItem => ({
+			icon: 'tag',
 			text: name,
 			selected: navigation.view == labelPrefix + id,
 			action: () => (navigation.view = `${labelPrefix}${id}`),
 		})),
-		{ icon: gear, text: text('email.settings.$title'), action: () => openScreen({ kind: 'settings' }) }
+		{ icon: 'gear', text: text('email.settings.$title'), action: () => openScreen({ kind: 'settings' }) }
 	);
 }
 
@@ -103,11 +70,11 @@ export function chooseView(): Promise<void> {
 export function chooseLabel(emails: Email[], change: (changes: BulkChanges) => unknown): Promise<void> {
 	return showMenu(
 		{ header: text(store.settings.labels.length ? 'email.labels' : 'email.no_labels') },
-		...store.settings.labels.map(({ id, name }) => {
+		...store.settings.labels.map(({ id, name }): MenuItem => {
 			const selected = emails.every(email => email.labels.includes(id));
-			return { icon: tag, text: name, selected, action: () => change(selected ? { removeLabels: [id] } : { addLabels: [id] }) };
+			return { icon: 'tag', text: name, selected, action: () => change(selected ? { removeLabels: [id] } : { addLabels: [id] }) };
 		}),
-		{ icon: gear, text: text('email.edit_labels'), action: () => openScreen({ kind: 'settings' }) }
+		{ icon: 'gear', text: text('email.edit_labels'), action: () => openScreen({ kind: 'settings' }) }
 	);
 }
 
@@ -142,7 +109,7 @@ export function messageActions(emails: Email[], ids: string[], ondone: () => voi
 
 	return [
 		{
-			icon: unread ? envelopeOpen : envelope,
+			icon: unread ? 'envelope-open' : 'envelope',
 			text: text(unread ? 'email.mark_read' : 'email.mark_unread'),
 			async action() {
 				await change({ read: unread });
@@ -150,13 +117,13 @@ export function messageActions(emails: Email[], ids: string[], ondone: () => voi
 			},
 		},
 		{
-			icon: unstarred ? star : regularStar,
+			icon: unstarred ? 'star' : 'regular/star',
 			text: text(unstarred ? 'email.star' : 'email.unstar'),
 			action: () => change({ starred: unstarred }),
 		},
-		{ icon: tag, text: text('email.labels'), action: () => chooseLabel(emails, change) },
+		{ icon: 'tag', text: text('email.labels'), action: () => chooseLabel(emails, change) },
 		...commonMoves(store.user, emails).map(({ folder, icon, text }) => ({
-			icon: moveIcon(icon),
+			icon,
 			text,
 			async action() {
 				await change({ folder });
@@ -178,10 +145,10 @@ export async function openAttachment(attachment: Attachment): Promise<void> {
 export function attachmentMenu(attachment: Attachment): Promise<void> {
 	return showMenu(
 		{ header: attachment.filename },
-		{ icon: arrowUpRight, text: text('mobile.preview.open_with'), action: () => openAttachment(attachment) },
-		{ icon: download, text: text('email.download'), action: () => saveAttachment(attachment) },
+		{ icon: 'arrow-up-right-from-square', text: text('mobile.preview.open_with'), action: () => openAttachment(attachment) },
+		{ icon: 'download', text: text('email.download'), action: () => saveAttachment(attachment) },
 		store.hasFiles && {
-			icon: floppyDisk,
+			icon: 'floppy-disk',
 			text: text('email.save_to_files'),
 			async action() {
 				await saveToFiles(attachment);
@@ -189,7 +156,7 @@ export function attachmentMenu(attachment: Attachment): Promise<void> {
 			},
 		},
 		{
-			icon: shareNodes,
+			icon: 'share-nodes',
 			text: text('email.mobile.share'),
 			action: async () => shareFile(await loadAttachment(attachment), attachment.contentType),
 		}

@@ -4,7 +4,7 @@
 -->
 
 <script lang="ts">
-	import { iconForMime } from '@axium/mobile/icons';
+	import { forMime } from '@axium/core/icons';
 	import { imageView } from '@axium/mobile/imageView';
 	import { attempt, errorMessage } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -71,7 +71,7 @@
 	<textView class="plain content text" text={File.fromPath(path).readTextSync()} editable={false} />
 {:else}
 	<stackLayout class="unavailable" verticalAlignment="middle">
-		<Icon icon={iconForMime(type)} size={48} horizontalAlignment="center" />
+		<Icon i={forMime(type)} size={48} horizontalAlignment="center" />
 		<label class="subtle" text={text('mobile.preview.unavailable')} horizontalAlignment="center" />
 		<button text={text('mobile.preview.open_with')} horizontalAlignment="center" ontap={() => attempt(onopen)} />
 	</stackLayout>

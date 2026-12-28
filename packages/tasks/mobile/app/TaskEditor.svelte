@@ -1,8 +1,5 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import alignLeft from '@axium/mobile/icons/align-left';
-	import check from '@axium/mobile/icons/check';
-	import calendar from '@axium/mobile/icons/regular/calendar';
 	import { attempt, focusField } from '@axium/mobile/ui';
 	import { deleteTask, updateTask, type TaskChanges } from '@axium/tasks/client/sync';
 	import type { Task } from '@axium/tasks/common';
@@ -77,13 +74,13 @@
 
 	<gridLayout rows="auto" columns="auto, auto, *, auto" class="actions">
 		<gridLayout col="0" class="action" ontap={addDescription}>
-			<Icon icon={alignLeft} size={18} class={showDescription ? 'accent' : ''} />
+			<Icon i="align-left" size={18} class={showDescription ? 'accent' : ''} />
 		</gridLayout>
 		<gridLayout col="1" class="action" ontap={() => attempt(() => chooseDue(task))}>
-			<Icon icon={calendar} size={18} class={task.due ? 'accent' : ''} />
+			<Icon i="regular/calendar" size={18} class={task.due ? 'accent' : ''} />
 		</gridLayout>
 		<gridLayout col="3" class="action" ontap={ondone}>
-			<Icon icon={check} size={18} class="accent" />
+			<Icon i="check" size={18} class="accent" />
 		</gridLayout>
 	</gridLayout>
 </stackLayout>

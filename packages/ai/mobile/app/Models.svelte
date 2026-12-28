@@ -6,11 +6,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
-	import check from '@axium/mobile/icons/check';
-	import chevronUp from '@axium/mobile/icons/chevron-up';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import plus from '@axium/mobile/icons/plus';
-	import trash from '@axium/mobile/icons/trash';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { attempt, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -46,11 +41,11 @@
 		return showMenu(
 			{ header: nameOf(ids[index]) },
 			index > 0 && {
-				icon: chevronUp,
+				icon: 'chevron-up',
 				text: text('ai.role.move_up'),
 				action: () => saveRole(role, ids.with(index - 1, ids[index]).with(index, ids[index - 1])),
 			},
-			{ icon: trash, text: text('ai.role.remove'), action: () => saveRole(role, ids.toSpliced(index, 1)) }
+			{ icon: 'trash', text: text('ai.role.remove'), action: () => saveRole(role, ids.toSpliced(index, 1)) }
 		);
 	}
 
@@ -98,7 +93,7 @@
 							{#if isAdmin}
 								<IconButton
 									col="1"
-									icon={ellipsis}
+									icon="ellipsis-vertical"
 									label={text('mobile.more')}
 									verticalAlignment="top"
 									ontap={() => showMenu({ header: model.name }, ...modelActions(model, () => void loader.run()))}
@@ -129,7 +124,7 @@
 											{#if serving?.id == id}
 												<Icon
 													col="1"
-													icon={check}
+													i="check"
 													size={13}
 													class="accent"
 													horizontalAlignment="left"
@@ -149,7 +144,7 @@
 								{#if isAdmin && addable.length}
 									<IconButton
 										col="1"
-										icon={plus}
+										icon="plus"
 										size={16}
 										label={text('ai.role.add')}
 										verticalAlignment="top"
@@ -163,7 +158,7 @@
 			</scrollView>
 		</pullToRefresh>
 		{#if isAdmin}
-			<FloatingButton icon={plus} accessibilityLabel={text('ai.add.title')} ontap={() => openScreen({ kind: 'addModel' })} />
+			<FloatingButton icon="plus" accessibilityLabel={text('ai.add.title')} ontap={() => openScreen({ kind: 'addModel' })} />
 		{/if}
 	{:else}
 		<LoadStatus error={loader.error} onretry={loader.run} />

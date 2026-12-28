@@ -4,8 +4,6 @@
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import Icon from '@axium/mobile/components/Icon';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
-	import plus from '@axium/mobile/icons/plus';
-	import thumbtack from '@axium/mobile/icons/thumbtack';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { readText } from '@axium/mobile/files';
 	import { syncWhileOpen } from '@axium/mobile/sync';
@@ -90,7 +88,7 @@
 								{/if}
 							</stackLayout>
 							{#if note.pinned}
-								<Icon col="1" icon={thumbtack} size={14} class="accent" verticalAlignment="top" />
+								<Icon col="1" i="thumbtack" size={14} class="accent" verticalAlignment="top" />
 							{/if}
 						</gridLayout>
 					{/snippet}
@@ -117,7 +115,7 @@
 			<label row="0" class="subtle list-message" text={text('notes.no_notes')} textWrap verticalAlignment="top" />
 		{/if}
 
-		<FloatingButton row="0" icon={plus} ontap={newNote} />
+		<FloatingButton row="0" icon="plus" ontap={newNote} />
 
 		{#if opened && openedNote}
 			{#key opened.id}

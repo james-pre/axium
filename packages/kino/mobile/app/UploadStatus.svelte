@@ -1,7 +1,6 @@
 <script lang="ts">
 	import IconButton from '@axium/mobile/components/IconButton';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { text } from '@james-pre/locales';
 	import { cancelUpload, uploads, type Upload } from './uploads.svelte';
 
@@ -31,7 +30,7 @@
 						})
 					: text('kino.mobile.upload_waiting')}
 			/>
-			<IconButton rowSpan="3" col="1" icon={xmark} label={text('kino.mobile.cancel_upload')} ontap={() => cancelUpload(upload)} />
+			<IconButton rowSpan="3" col="1" icon="xmark" label={text('kino.mobile.cancel_upload')} ontap={() => cancelUpload(upload)} />
 		</gridLayout>
 	{/each}
 </stackLayout>

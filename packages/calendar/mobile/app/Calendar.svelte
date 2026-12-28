@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Occurrence } from '@axium/calendar/client/occurrences';
 	import { Calendar, firstDayOfWeek, startOfWeek, weekDaysFor } from '@axium/calendar/common';
+	import type { IconName } from '@axium/client/icons';
 	import type { AccessControl } from '@axium/core';
 	import { AccessControlConfig } from '@axium/core';
 	import type { AccountInfo } from '@axium/mobile/account';
@@ -11,12 +12,6 @@
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import NavigationBar from '@axium/mobile/components/NavigationBar';
 	import Sharing from '@axium/mobile/components/Sharing';
-	import plus from '@axium/mobile/icons/plus';
-	import calendarDay from '@axium/mobile/icons/regular/calendar-day';
-	import calendarDays from '@axium/mobile/icons/regular/calendar-days';
-	import calendarWeek from '@axium/mobile/icons/regular/calendar-week';
-	import calendars from '@axium/mobile/icons/regular/calendars';
-	import list from '@axium/mobile/icons/regular/list-ul';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import * as userPreferences from '@axium/client/preferences';
@@ -50,7 +45,12 @@
 
 	const viewKey = 'calendar.view';
 	const hourHeightKey = 'calendar.hour_height';
-	const viewIcons = { schedule: list, day: calendarDay, week: calendarWeek, month: calendarDays };
+	const viewIcons = {
+		schedule: 'regular/list-ul',
+		day: 'regular/calendar-day',
+		week: 'regular/calendar-week',
+		month: 'regular/calendar-days',
+	} satisfies Record<View, IconName>;
 	const firstDay = firstDayOfWeek();
 
 	const savedView = ApplicationSettings.getString(viewKey, 'week') as View;
@@ -268,7 +268,11 @@
 			>
 				<label text={String(today.day)} horizontalAlignment="center" verticalAlignment="middle" />
 			</gridLayout>
-			<IconButton icon={calendars} label={text('calendar.mobile.calendars')} ontap={() => screens.push({ kind: 'calendars' })} />
+			<IconButton
+				icon="regular/calendars"
+				label={text('calendar.mobile.calendars')}
+				ontap={() => screens.push({ kind: 'calendars' })}
+			/>
 		</AppHeader>
 
 		{#if store.ready}
@@ -322,7 +326,7 @@
 				{/key}
 			{/if}
 
-			<FloatingButton row="2" icon={plus} accessibilityLabel={text('calendar.new_event')} ontap={create} />
+			<FloatingButton row="2" icon="plus" accessibilityLabel={text('calendar.new_event')} ontap={create} />
 		{:else}
 			<LoadStatus row="2" error={loader.error} onretry={loader.run} />
 		{/if}

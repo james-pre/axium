@@ -3,7 +3,6 @@
 	import AppPreferences from '@axium/mobile/components/AppPreferences';
 	import Icon from '@axium/mobile/components/Icon';
 	import NumberBar from '@axium/mobile/components/NumberBar';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import { text } from '@james-pre/locales';
 	import { loadUsage, store } from './store.svelte';
 
@@ -38,7 +37,7 @@
 		{/if}
 		<gridLayout columns="*, auto" class="row" ontap={onlargest}>
 			<label col="0" text={text('storage.mobile.largest_files')} verticalAlignment="middle" />
-			<Icon col="1" icon={chevronRight} size={14} verticalAlignment="middle" />
+			<Icon col="1" i="chevron-right" size={14} verticalAlignment="middle" />
 		</gridLayout>
 
 		<label class="heading" text={text('generic.preferences')} />

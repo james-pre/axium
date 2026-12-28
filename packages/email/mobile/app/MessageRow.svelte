@@ -2,12 +2,6 @@
 	import { correspondents, isUnread, shortDate, shownAccount } from '@axium/email/client';
 	import type { Email } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
-	import check from '@axium/mobile/icons/check';
-	import clock from '@axium/mobile/icons/clock';
-	import paperclip from '@axium/mobile/icons/paperclip';
-	import regularStar from '@axium/mobile/icons/regular/star';
-	import star from '@axium/mobile/icons/star';
-	import triangleExclamation from '@axium/mobile/icons/triangle-exclamation';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
 	import LabelChips from './LabelChips.svelte';
@@ -52,11 +46,11 @@
 	>
 		{#if selecting}
 			<gridLayout class={selected ? 'checkbox checked' : 'checkbox'} verticalAlignment="top">
-				{#if selected}<Icon icon={check} size={12} horizontalAlignment="center" verticalAlignment="middle" />{/if}
+				{#if selected}<Icon i="check" size={12} horizontalAlignment="center" verticalAlignment="middle" />{/if}
 			</gridLayout>
 		{:else}
 			<Icon
-				icon={email.starred ? star : regularStar}
+				i={email.starred ? 'star' : 'regular/star'}
 				size={18}
 				class={email.starred ? 'warning' : ''}
 				opacity={email.starred ? 1 : 0.5}
@@ -75,11 +69,11 @@
 			maxLines={1}
 		/>
 		<stackLayout row="0" col="1" orientation="horizontal" verticalAlignment="middle">
-			{#if unsent}<Icon icon={clock} size={13} marginRight={8} verticalAlignment="middle" />{/if}
+			{#if unsent}<Icon i="clock" size={13} marginRight={8} verticalAlignment="middle" />{/if}
 			{#if email.verification?.result == 'fail'}
-				<Icon icon={triangleExclamation} size={13} class="warning" marginRight={8} verticalAlignment="middle" />
+				<Icon i="triangle-exclamation" size={13} class="warning" marginRight={8} verticalAlignment="middle" />
 			{/if}
-			{#if hasAttachments}<Icon icon={paperclip} size={13} marginRight={8} verticalAlignment="middle" />{/if}
+			{#if hasAttachments}<Icon i="paperclip" size={13} marginRight={8} verticalAlignment="middle" />{/if}
 			<label class="subtle" text={unsent ? text('email.mobile.unsent') : shortDate(email.received)} />
 		</stackLayout>
 

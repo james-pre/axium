@@ -1,9 +1,6 @@
 <script lang="ts">
 	import { fetchAPI } from '@axium/client/requests';
 	import type { AuthInfo, User } from '@axium/core';
-	import envelope from '@axium/mobile/icons/envelope';
-	import pen from '@axium/mobile/icons/pen';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, promptText, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { withElevation } from './passkey';
@@ -35,9 +32,11 @@
 	function manage(): Promise<void> {
 		return showMenu(
 			{ header: text('generic.email') },
-			!!user.email && !user.emailVerified && recovery.email && { icon: envelope, text: text('page.account.verify'), action: verify },
-			recovery.email && { icon: pen, text: text('page.account.edit_email'), action: edit },
-			!!user.email && { icon: trash, text: text('page.account.remove_email'), danger: true, action: remove }
+			!!user.email &&
+				!user.emailVerified &&
+				recovery.email && { icon: 'envelope', text: text('page.account.verify'), action: verify },
+			recovery.email && { icon: 'pen', text: text('page.account.edit_email'), action: edit },
+			!!user.email && { icon: 'trash', text: text('page.account.remove_email'), danger: true, action: remove }
 		);
 	}
 </script>

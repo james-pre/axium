@@ -7,13 +7,6 @@
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
-	import chartPie from '@axium/mobile/icons/chart-pie';
-	import compress from '@axium/mobile/icons/compress';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import eyeSlash from '@axium/mobile/icons/eye-slash';
-	import folderOpen from '@axium/mobile/icons/folder-open';
-	import ghost from '@axium/mobile/icons/ghost';
-	import shieldCheck from '@axium/mobile/icons/shield-check';
 	import { confirmAction, errorMessage, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -176,10 +169,10 @@
 
 	function openMenu(): Promise<void> {
 		return showMenu(
-			!!usage && { icon: chartPie, text: text('ai.context.title'), action: () => (panel = 'context') },
-			hasSandbox && !!chat && { icon: folderOpen, text: text('ai.sandbox.files'), action: () => (panel = 'files') },
-			!!allowed.length && { icon: shieldCheck, text: text('ai.permissions.title'), action: () => (panel = 'permissions') },
-			compactable && { icon: compress, text: text('ai.compact.action'), action: () => chat?.compact() },
+			!!usage && { icon: 'chart-pie', text: text('ai.context.title'), action: () => (panel = 'context') },
+			hasSandbox && !!chat && { icon: 'folder-open', text: text('ai.sandbox.files'), action: () => (panel = 'files') },
+			!!allowed.length && { icon: 'shield-check', text: text('ai.permissions.title'), action: () => (panel = 'permissions') },
+			compactable && { icon: 'compress', text: text('ai.compact.action'), action: () => chat?.compact() },
 			...(conversation ? conversationActions(conversation) : [])
 		);
 	}
@@ -196,7 +189,7 @@
 		{#snippet actions()}
 			{#if view.tainted}
 				<Icon
-					icon={eyeSlash}
+					i="eye-slash"
 					size={16}
 					class="subtle"
 					margin="0 8"
@@ -232,11 +225,11 @@
 					accessibilityLabel={text('ai.temporary.toggle')}
 					ontap={() => (isTemporary = !isTemporary)}
 				>
-					<Icon icon={ghost} size={16} verticalAlignment="middle" />
+					<Icon i="ghost" size={16} verticalAlignment="middle" />
 					<label text={text('ai.temporary.toggle')} fontSize={14} marginLeft={8} verticalAlignment="middle" />
 				</stackLayout>
 			{:else if !isTemporary || !isEmpty}
-				<IconButton icon={ellipsis} label={text('mobile.more')} ontap={openMenu} />
+				<IconButton icon="ellipsis-vertical" label={text('mobile.more')} ontap={openMenu} />
 			{/if}
 		{/snippet}
 

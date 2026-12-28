@@ -5,6 +5,7 @@
 	import { editableEvent, saveEvent, updateEvent } from '@axium/calendar/client/sync';
 	import { defaultReminders } from '@axium/calendar/reminders';
 	import { EventInit, type AttendeeInit, type ZonedEvent } from '@axium/calendar/common';
+	import type { IconName } from '@axium/client/icons';
 	import type { SyncStore } from '@axium/client/sync';
 	import type { UserPublic } from '@axium/core';
 	import ColorPicker from '@axium/mobile/components/ColorPicker';
@@ -13,16 +14,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
-	import type { IconData } from '@axium/mobile/icons';
-	import bell from '@axium/mobile/icons/regular/bell';
-	import blockQuote from '@axium/mobile/icons/regular/block-quote';
-	import calendarIcon from '@axium/mobile/icons/regular/calendar';
-	import clock from '@axium/mobile/icons/regular/clock';
-	import envelope from '@axium/mobile/icons/regular/envelope';
-	import locationDot from '@axium/mobile/icons/regular/location-dot';
-	import repeat from '@axium/mobile/icons/regular/repeat';
-	import userGroup from '@axium/mobile/icons/regular/user-group';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, confirmAction, errorMessage, focusField, pickDate, pickTime } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -237,9 +228,9 @@
 	}
 </script>
 
-{#snippet section(icon: IconData, content: Snippet)}
+{#snippet section(icon: IconName, content: Snippet)}
 	<gridLayout rows="auto" columns="40, *" class="section">
-		<Icon col="0" {icon} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={15} />
+		<Icon col="0" i={icon} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={15} />
 		<stackLayout col="1">{@render content()}</stackLayout>
 	</gridLayout>
 {/snippet}
@@ -267,7 +258,7 @@
 	</gridLayout>
 {/snippet}
 
-<Overlay title={text(source ? 'Event.edit' : 'calendar.new_event')} icon={xmark} onclose={close} {...rest}>
+<Overlay title={text(source ? 'Event.edit' : 'calendar.new_event')} icon="xmark" onclose={close} {...rest}>
 	{#snippet actions()}
 		<button
 			class="save"
@@ -300,7 +291,7 @@
 					{@render timeRow(text('calendar.mobile.start'), start.toPlainDate(), start, changeStartDate, changeStartTime)}
 					{@render timeRow(text('calendar.mobile.end'), lastDay, end, changeEndDate, changeEndTime)}
 				{/snippet}
-				{@render section(clock, times)}
+				{@render section('regular/clock', times)}
 
 				{#if !occurrence}
 					{#snippet repeats()}
@@ -317,7 +308,7 @@
 							<label class="edit-custom" text={text('event_init.recurrence.custom')} ontap={() => (customizing = true)} />
 						{/if}
 					{/snippet}
-					{@render section(repeat, repeats)}
+					{@render section('regular/repeat', repeats)}
 				{/if}
 
 				{#snippet calendarFields()}
@@ -337,7 +328,7 @@
 						/>
 					</gridLayout>
 				{/snippet}
-				{@render section(calendarIcon, calendarFields)}
+				{@render section('regular/calendar', calendarFields)}
 
 				{#snippet people()}
 					<Discovery
@@ -345,7 +336,7 @@
 						exclude={attendees.map(({ userId }) => userId ?? null)}
 						others={search =>
 							EventInit.shape.attendees.element.shape.email.safeParse(search).success
-								? [{ target: search, label: search, icon: envelope }]
+								? [{ target: search, label: search, icon: 'regular/envelope' }]
 								: []}
 						onselect={addAttendee}
 					/>
@@ -362,7 +353,7 @@
 							{#if !attendee.isOrganizer}
 								<IconButton
 									col="1"
-									icon={xmark}
+									icon="xmark"
 									size={16}
 									label={text('calendar.mobile.remove')}
 									ontap={() => attendees.splice(i, 1)}
@@ -386,7 +377,7 @@
 						{/if}
 					{/if}
 				{/snippet}
-				{@render section(userGroup, people)}
+				{@render section('regular/user-group', people)}
 
 				{#snippet alerts()}
 					<Reminders
@@ -396,17 +387,17 @@
 						onchange={changed => (reminders = changed)}
 					/>
 				{/snippet}
-				{@render section(bell, alerts)}
+				{@render section('regular/bell', alerts)}
 
 				{#snippet place()}
 					<textField bind:text={location} hint={text('event_init.location_placeholder')} autocapitalizationType="words" />
 				{/snippet}
-				{@render section(locationDot, place)}
+				{@render section('regular/location-dot', place)}
 
 				{#snippet details()}
 					<textView bind:text={description} maxLength={10_000} hint={text('event_init.description_placeholder')} />
 				{/snippet}
-				{@render section(blockQuote, details)}
+				{@render section('regular/block-quote', details)}
 			</stackLayout>
 		</scrollView>
 	</gridLayout>

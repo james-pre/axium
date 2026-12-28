@@ -5,7 +5,6 @@
 
 <script lang="ts">
 	import Icon from './Icon.svelte';
-	import copy from '@axium/mobile/icons/copy';
 	import { attempt, copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -73,7 +72,7 @@
 					accessibilityRole={AccessibilityRole.Button}
 					accessibilityLabel={text('mobile.forms.copy')}
 				>
-					<Icon icon={copy} size={14} />
+					<Icon i="copy" size={14} />
 				</gridLayout>
 			</gridLayout>
 			<scrollView orientation="horizontal" scrollBarIndicatorVisible={false}>

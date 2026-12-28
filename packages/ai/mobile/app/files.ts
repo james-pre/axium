@@ -1,9 +1,6 @@
 import { downloadURL, linkedPath } from '@axium/ai/client/sandbox';
+import { forMime } from '@axium/core/icons';
 import { downloadFile, openFile, saveToDownloads, shareFile } from '@axium/mobile/files';
-import { iconForMime, type IconData } from '@axium/mobile/icons';
-import arrowUpRight from '@axium/mobile/icons/arrow-up-right-from-square';
-import download from '@axium/mobile/icons/download';
-import shareNodes from '@axium/mobile/icons/share-nodes';
 import { openLink, showMenu } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 
@@ -18,8 +15,8 @@ function typeOf(filePath: string): string {
 	return android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension) ?? 'application/octet-stream';
 }
 
-export function iconForFile(filePath: string): IconData {
-	return iconForMime(typeOf(filePath));
+export function iconForFile(filePath: string) {
+	return forMime(typeOf(filePath));
 }
 
 /** Downloads a file from a conversation's sandbox, resolving with where it is on the device. */
@@ -35,13 +32,13 @@ export function fileMenu(conversationId: string, filePath: string): Promise<void
 
 	return showMenu(
 		{ header: name },
-		{ icon: arrowUpRight, text: text('ai.mobile.open'), action: async () => openFile(await fetched(), type) },
+		{ icon: 'arrow-up-right-from-square', text: text('ai.mobile.open'), action: async () => openFile(await fetched(), type) },
 		{
-			icon: download,
+			icon: 'download',
 			text: text('ai.mobile.save'),
 			action: async () => saveToDownloads(await fetched(), name, type),
 		},
-		{ icon: shareNodes, text: text('ai.mobile.share'), action: async () => shareFile(await fetched(), type) }
+		{ icon: 'share-nodes', text: text('ai.mobile.share'), action: async () => shareFile(await fetched(), type) }
 	);
 }
 

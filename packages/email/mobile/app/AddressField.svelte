@@ -2,7 +2,6 @@
 	import { includesAddress, parseMailboxes, suggestAddresses } from '@axium/email/client';
 	import type { Mailbox } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { errorMessage, focusField } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, type EventData } from '@nativescript/core';
@@ -106,7 +105,7 @@
 								maxLines={1}
 								verticalAlignment="middle"
 							/>
-							<Icon col="1" icon={xmark} size={11} verticalAlignment="middle" marginLeft={8} />
+							<Icon col="1" i="xmark" size={11} verticalAlignment="middle" marginLeft={8} />
 						</gridLayout>
 					{/each}
 				</wrapLayout>

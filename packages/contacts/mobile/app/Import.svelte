@@ -6,8 +6,6 @@
 	import Picture from '@axium/mobile/components/Picture';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
 	import type { PickedFile } from '@axium/mobile/files';
-	import circleCheck from '@axium/mobile/icons/circle-check';
-	import circle from '@axium/mobile/icons/regular/circle';
 	import { attempt, errorMessage, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
@@ -138,7 +136,7 @@
 							</stackLayout>
 							<Icon
 								col="2"
-								icon={isSelected ? circleCheck : circle}
+								i={isSelected ? 'circle-check' : 'regular/circle'}
 								size={22}
 								class={isSelected ? 'accent' : 'subtle'}
 								verticalAlignment="middle"

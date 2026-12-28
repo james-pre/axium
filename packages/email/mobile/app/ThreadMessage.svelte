@@ -1,18 +1,9 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import { mailboxText, verificationSummary } from '@axium/email/client';
 	import { hasInvitation, type Email } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
-	import caretDown from '@axium/mobile/icons/caret-down';
-	import circleInfo from '@axium/mobile/icons/circle-info';
-	import clock from '@axium/mobile/icons/clock';
-	import replyIcon from '@axium/mobile/icons/reply';
-	import replyAll from '@axium/mobile/icons/reply-all';
-	import share from '@axium/mobile/icons/share';
-	import shieldCheck from '@axium/mobile/icons/shield-check';
-	import regularStar from '@axium/mobile/icons/regular/star';
-	import star from '@axium/mobile/icons/star';
 	import { attempt } from '@axium/mobile/ui';
-	import type { IconData } from '@axium/mobile/icons';
 	import { text } from '@james-pre/locales';
 	import { showModal } from '@nativescript-community/svelte-native';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -49,7 +40,7 @@
 	}
 </script>
 
-{#snippet button(icon: IconData, label: string, action: () => void)}
+{#snippet button(icon: IconName, label: string, action: () => void)}
 	<gridLayout
 		columns="auto, auto"
 		class="action"
@@ -58,7 +49,7 @@
 		accessibilityLabel={label}
 		ontap={action}
 	>
-		<Icon col="0" {icon} size={15} verticalAlignment="middle" />
+		<Icon col="0" i={icon} size={15} verticalAlignment="middle" />
 		<label col="1" class="action-label" text={label} />
 	</gridLayout>
 {/snippet}
@@ -71,7 +62,7 @@
 				<Icon
 					row="0"
 					col="1"
-					icon={shieldCheck}
+					i="shield-check"
 					size={14}
 					class="accent"
 					horizontalAlignment="left"
@@ -96,7 +87,7 @@
 				accessibilityLabel={text(email.starred ? 'email.unstar' : 'email.star')}
 				ontap={() => attempt(() => changeMessages([email.id], { starred: !email.starred }))}
 			>
-				<Icon icon={email.starred ? star : regularStar} size={18} class={email.starred ? 'warning' : ''} />
+				<Icon i={email.starred ? 'star' : 'regular/star'} size={18} class={email.starred ? 'warning' : ''} />
 			</gridLayout>
 		</stackLayout>
 	</gridLayout>
@@ -111,13 +102,13 @@
 			ontap={() => attempt(showDetails)}
 		>
 			<label col="0" class="subtle recipient-names" text={text('ThreadMessage.to_line', { names: recipientNames })} maxLines={1} />
-			<Icon col="1" icon={caretDown} size={12} verticalAlignment="middle" marginLeft={6} />
+			<Icon col="1" i="caret-down" size={12} verticalAlignment="middle" marginLeft={6} />
 		</gridLayout>
 		{#if email.labels.length}<LabelChips ids={email.labels} margin="0 20 8 20" />{/if}
 
 		{#if unsent}
 			<gridLayout columns="auto, *" class="note">
-				<Icon col="0" icon={clock} size={14} verticalAlignment="middle" />
+				<Icon col="0" i="clock" size={14} verticalAlignment="middle" />
 				<label col="1" class="subtle note-text" text={text('email.mobile.unsent')} />
 			</gridLayout>
 		{/if}
@@ -125,7 +116,7 @@
 			<label class="warning" text={verification.text} textWrap />
 		{:else if verification?.level == 'unknown'}
 			<gridLayout columns="auto, *" class="note">
-				<Icon col="0" icon={circleInfo} size={14} verticalAlignment="middle" />
+				<Icon col="0" i="circle-info" size={14} verticalAlignment="middle" />
 				<label col="1" class="subtle note-text" text={verification.text} textWrap />
 			</gridLayout>
 		{/if}
@@ -137,9 +128,9 @@
 		{#if listed.length}<AttachmentList attachments={listed} margin="8 20" />{/if}
 
 		<wrapLayout class="actions">
-			{@render button(replyIcon, text('email.reply'), () => onreply(false))}
-			{#if hasOthers}{@render button(replyAll, text('email.reply_all'), () => onreply(true))}{/if}
-			{@render button(share, text('email.forward'), onforward)}
+			{@render button('reply', text('email.reply'), () => onreply(false))}
+			{#if hasOthers}{@render button('reply-all', text('email.reply_all'), () => onreply(true))}{/if}
+			{@render button('share', text('email.forward'), onforward)}
 		</wrapLayout>
 	{/if}
 </stackLayout>

@@ -17,7 +17,6 @@
 	import Overlay from '@axium/mobile/components/Overlay';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import Select from '@axium/mobile/components/Select';
-	import check from '@axium/mobile/icons/check';
 	import { confirmAction, errorMessage, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { loadAccounts, store } from './store.svelte';
@@ -187,7 +186,7 @@
 		{#if saving}
 			<ProgressRing size={20} margin="10 12" verticalAlignment="middle" />
 		{:else}
-			<IconButton icon={check} class="accent" label={text('email.settings.save')} ontap={save} />
+			<IconButton icon="check" class="accent" label={text('email.settings.save')} ontap={save} />
 		{/if}
 	{/snippet}
 

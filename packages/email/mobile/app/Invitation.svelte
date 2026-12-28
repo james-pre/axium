@@ -1,14 +1,9 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import { answerLater, getInvitation, invitationPeople, invitationTime, pendingAnswer } from '@axium/email/client/invitations';
 	import type { InvitationAnswer } from '@axium/email/client/invitations';
 	import { invitationAnswers, type Email, type Invitation } from '@axium/email/common';
 	import Icon from '@axium/mobile/components/Icon';
-	import type { IconData } from '@axium/mobile/icons';
-	import calendar from '@axium/mobile/icons/regular/calendar';
-	import clock from '@axium/mobile/icons/regular/clock';
-	import locationDot from '@axium/mobile/icons/regular/location-dot';
-	import repeat from '@axium/mobile/icons/regular/repeat';
-	import userGroup from '@axium/mobile/icons/regular/user-group';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { store, sync } from './store.svelte';
@@ -49,9 +44,9 @@
 	}
 </script>
 
-{#snippet detail(icon: IconData, value: string)}
+{#snippet detail(icon: IconName, value: string)}
 	<gridLayout rows="auto" columns="30, *" class="detail">
-		<Icon col="0" {icon} size={15} horizontalAlignment="left" verticalAlignment="top" marginTop={3} />
+		<Icon col="0" i={icon} size={15} horizontalAlignment="left" verticalAlignment="top" marginTop={3} />
 		<label col="1" text={value} textWrap />
 	</gridLayout>
 {/snippet}
@@ -60,11 +55,11 @@
 	<stackLayout class="Invitation">
 		<label class="subtle" text={text(`Invitation.${invitation.kind}`)} />
 		<label class={invitation.kind == 'cancel' ? 'summary canceled' : 'summary'} text={invitation.summary} textWrap />
-		{@render detail(clock, invitationTime(invitation))}
-		{#if invitation.recurrence}{@render detail(repeat, invitation.recurrence)}{/if}
-		{#if invitation.location}{@render detail(locationDot, invitation.location)}{/if}
-		{#if people}{@render detail(userGroup, people)}{/if}
-		{#if invitation.isOutdated}{@render detail(calendar, text('Invitation.outdated'))}{/if}
+		{@render detail('regular/clock', invitationTime(invitation))}
+		{#if invitation.recurrence}{@render detail('regular/repeat', invitation.recurrence)}{/if}
+		{#if invitation.location}{@render detail('regular/location-dot', invitation.location)}{/if}
+		{#if people}{@render detail('regular/user-group', people)}{/if}
+		{#if invitation.isOutdated}{@render detail('regular/calendar', text('Invitation.outdated'))}{/if}
 
 		{#if invitation.canAnswer}
 			<gridLayout rows="auto" columns="auto, auto, auto, auto, *" marginTop={8}>

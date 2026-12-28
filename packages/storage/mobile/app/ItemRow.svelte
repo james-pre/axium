@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import { iconForMime } from '@axium/mobile/icons';
+	import { forMime } from '@axium/core/icons';
 	import type { StorageItemMetadata } from '@axium/storage/common';
 	import { parentsOf } from './store.svelte';
 
@@ -21,7 +21,7 @@
 </script>
 
 <gridLayout rows="auto, auto" columns="auto, *, auto" class="ItemRow" {ontap} {onlongPress}>
-	<Icon row="0" rowSpan="2" col="0" icon={iconForMime(item.type)} size={22} class="accent" verticalAlignment="middle" marginRight={16} />
+	<Icon row="0" rowSpan="2" col="0" i={forMime(item.type)} size={22} class="accent" verticalAlignment="middle" marginRight={16} />
 	<label row="0" col="1" colSpan="2" text={path.join('') + item.name} />
 	<label row="1" col="1" class="subtle" text={item.modifiedAt.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} />
 	{#if item.type != 'inode/directory'}

@@ -3,7 +3,6 @@
 	import { viewProgress, type KinoProgress } from '@axium/kino/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import play from '@axium/mobile/icons/play';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -30,7 +29,7 @@
 	accessibilityRole={AccessibilityRole.Button}
 	ontap={() => attempt(ontap)}
 >
-	<Icon col="0" icon={play} size={20} class="accent" verticalAlignment="middle" marginRight={16} />
+	<Icon col="0" i="play" size={20} class="accent" verticalAlignment="middle" marginRight={16} />
 	<stackLayout col="1" verticalAlignment="middle">
 		<label class="label" text={text(isResumable(progress) ? 'kino.resume' : 'kino.watch')} />
 		{#if detail}

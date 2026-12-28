@@ -9,8 +9,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import ZodInput from '@axium/mobile/components/ZodInput';
-	import plus from '@axium/mobile/icons/plus';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, pickTime } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 
@@ -64,7 +62,7 @@
 				/>
 				<IconButton
 					col="3"
-					icon={trash}
+					icon="trash"
 					size={16}
 					label={text('calendar.reminders.remove')}
 					ontap={() => change(shown.filter((_, other) => other != i))}
@@ -79,7 +77,7 @@
 				accessibilityLabel={text('calendar.reminders.add')}
 				ontap={() => change([...shown, beforeDay(0, new Temporal.PlainTime(9))])}
 			>
-				<Icon icon={plus} size={16} />
+				<Icon i="plus" size={16} />
 			</gridLayout>
 		{/if}
 	{:else}

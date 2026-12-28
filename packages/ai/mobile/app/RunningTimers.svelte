@@ -2,8 +2,6 @@
 	import { sortTimers, timeLeft } from '@axium/ai/client/timers';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
-	import stopwatch from '@axium/mobile/icons/stopwatch';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { text } from '@james-pre/locales';
 	import timers, { running } from './timers.svelte';
 
@@ -28,10 +26,10 @@
 	<stackLayout class="timers" {...props}>
 		{#each sorted as timer (timer.id)}
 			<gridLayout columns="auto, *, auto, auto">
-				<Icon col="0" icon={stopwatch} size={16} verticalAlignment="middle" marginRight={12} />
+				<Icon col="0" i="stopwatch" size={16} verticalAlignment="middle" marginRight={12} />
 				<label col="1" text={timer.label ?? text('ai.timer.title')} maxLines={1} verticalAlignment="middle" />
 				<label col="2" class="remaining" text={timeLeft(timer, now)} verticalAlignment="middle" />
-				<IconButton col="3" icon={xmark} size={14} label={text('ai.timer.cancel')} ontap={() => timers.cancel(timer.id)} />
+				<IconButton col="3" icon="xmark" size={14} label={text('ai.timer.cancel')} ontap={() => timers.cancel(timer.id)} />
 			</gridLayout>
 		{/each}
 	</stackLayout>

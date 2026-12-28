@@ -2,7 +2,6 @@
 	import { text } from '@james-pre/locales';
 	import { offline } from '@axium/kino/offline';
 	import Icon from '@axium/mobile/components/Icon';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import Poster from './Poster.svelte';
 	import { openMedia, screens } from './screens.svelte';
 	import { store } from './store.svelte';
@@ -24,7 +23,7 @@
 				<gridLayout rows="auto" columns="*, auto, auto" class="stat" ontap={() => screens.push({ kind: 'offline' })}>
 					<label col="0" text={text('kino.offline.title')} verticalAlignment="middle" />
 					<label col="1" class="subtle" text={offline.used.toLocaleString()} verticalAlignment="middle" />
-					<Icon col="2" icon={chevronRight} size={13} class="subtle" verticalAlignment="middle" marginLeft={10} />
+					<Icon col="2" i="chevron-right" size={13} class="subtle" verticalAlignment="middle" marginLeft={10} />
 				</gridLayout>
 				{#if store.stats}
 					{const { counts, size, images, downloads, watched, largest } = $derived(store.stats)}

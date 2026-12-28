@@ -2,7 +2,6 @@
 	import type { AccountInfo } from '@axium/mobile/account';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
 	import { attempt, focusField } from '@axium/mobile/ui';
 	import { deleteNote, updateNote } from '@axium/notes/client/sync';
 	import type { Note } from '@axium/notes/common';
@@ -64,7 +63,7 @@
 
 <Overlay onclose={close} {...rest}>
 	{#snippet actions()}
-		<IconButton icon={ellipsis} label={text('mobile.more')} ontap={() => noteMenu(note, account)} />
+		<IconButton icon="ellipsis-vertical" label={text('mobile.more')} ontap={() => noteMenu(note, account)} />
 	{/snippet}
 
 	<gridLayout rows="auto, *">

@@ -4,8 +4,7 @@
 -->
 
 <script lang="ts">
-	import type { IconData } from '@axium/mobile/icons';
-	import arrowLeft from '@axium/mobile/icons/arrow-left';
+	import type { IconName } from '@axium/client/icons';
 	import { attempt, onBack } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import type { EventData, View } from '@nativescript/core';
@@ -14,7 +13,7 @@
 
 	const {
 		title = '',
-		icon = arrowLeft,
+		icon = 'arrow-left',
 		onclose,
 		actions,
 		children,
@@ -22,7 +21,7 @@
 	}: {
 		title?: string;
 		/** The back button's icon */
-		icon?: IconData;
+		icon?: IconName;
 		onclose(): unknown;
 		/** Shown at the end of the bar */
 		actions?: Snippet;

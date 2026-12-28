@@ -9,21 +9,12 @@
 	import { recurrenceText } from '@axium/calendar/client/recurrence';
 	import { answerEvent, invitationOf, setReminders } from '@axium/calendar/client/sync';
 	import { remindersOf } from '@axium/calendar/reminders';
+	import type { IconName } from '@axium/client/icons';
 	import type { SyncStore } from '@axium/client/sync';
 	import { backgroundColor } from '@axium/mobile/color';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import type { IconData } from '@axium/mobile/icons';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import pencil from '@axium/mobile/icons/pencil';
-	import bell from '@axium/mobile/icons/regular/bell';
-	import blockQuote from '@axium/mobile/icons/regular/block-quote';
-	import calendarIcon from '@axium/mobile/icons/regular/calendar';
-	import clock from '@axium/mobile/icons/regular/clock';
-	import locationDot from '@axium/mobile/icons/regular/location-dot';
-	import repeat from '@axium/mobile/icons/regular/repeat';
-	import userGroup from '@axium/mobile/icons/regular/user-group';
 	import { attempt, copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
@@ -89,9 +80,9 @@
 	onDestroy(saveReminders);
 </script>
 
-{#snippet detail(icon: IconData, value: string, action?: () => unknown, link = false)}
+{#snippet detail(icon: IconName, value: string, action?: () => unknown, link = false)}
 	<gridLayout rows="auto" columns="44, *" class="detail" ontap={() => action && attempt(action)} onlongPress={() => copyText(value)}>
-		<Icon col="0" {icon} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={2} />
+		<Icon col="0" i={icon} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={2} />
 		<label col="1" class={link ? 'link' : ''} text={value} textWrap />
 	</gridLayout>
 {/snippet}
@@ -99,9 +90,9 @@
 <Overlay {onclose} {...rest}>
 	{#snippet actions()}
 		{#if canEdit}
-			<IconButton icon={pencil} label={text('Event.edit')} ontap={() => editEvent(event, source)} />
+			<IconButton icon="pencil" label={text('Event.edit')} ontap={() => editEvent(event, source)} />
 		{/if}
-		<IconButton icon={ellipsis} label={text('mobile.more')} ontap={() => eventMenu(sync, event, source, onclose)} />
+		<IconButton icon="ellipsis-vertical" label={text('mobile.more')} ontap={() => eventMenu(sync, event, source, onclose)} />
 	{/snippet}
 
 	<scrollView>
@@ -117,13 +108,13 @@
 				<label col="1" class="title" text={event.summary || text('calendar.mobile.untitled')} textWrap />
 			</gridLayout>
 
-			{@render detail(clock, formatEventSpan(event))}
-			{#if event.recurrence}{@render detail(repeat, recurrenceText(source))}{/if}
+			{@render detail('regular/clock', formatEventSpan(event))}
+			{#if event.recurrence}{@render detail('regular/repeat', recurrenceText(source))}{/if}
 			{#if event.location}
 				{const location = $derived(event.location)}
-				{@render detail(locationDot, location, () => openMap(location), true)}
+				{@render detail('regular/location-dot', location, () => openMap(location), true)}
 			{/if}
-			{#if event.calendar}{@render detail(calendarIcon, event.calendar.name)}{/if}
+			{#if event.calendar}{@render detail('regular/calendar', event.calendar.name)}{/if}
 
 			{#if invitation}
 				{const answered = $derived(answering ?? invitation.status)}
@@ -143,7 +134,7 @@
 
 			{#if source.attendees.length}
 				<gridLayout rows="auto" columns="44, *" class="detail">
-					<Icon col="0" icon={userGroup} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={2} />
+					<Icon col="0" i="regular/user-group" size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={2} />
 					<stackLayout col="1">
 						{#each source.attendees as attendee (attendee.email)}
 							<label text={attendee.name || attendee.email} textWrap />
@@ -164,7 +155,7 @@
 			{/if}
 
 			<gridLayout rows="auto" columns="44, *" class="detail">
-				<Icon col="0" icon={bell} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={14} />
+				<Icon col="0" i="regular/bell" size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={14} />
 				<stackLayout col="1">
 					<Reminders
 						reminders={unsaved ? unsaved.reminders : source.reminders}
@@ -175,7 +166,7 @@
 				</stackLayout>
 			</gridLayout>
 
-			{#if event.description}{@render detail(blockQuote, event.description)}{/if}
+			{#if event.description}{@render detail('regular/block-quote', event.description)}{/if}
 		</stackLayout>
 	</scrollView>
 </Overlay>

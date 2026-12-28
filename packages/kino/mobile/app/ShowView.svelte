@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { episodeToWatch, getTv, getViews, releaseYear } from '@axium/kino/client';
 	import IconButton from '@axium/mobile/components/IconButton';
-	import upload from '@axium/mobile/icons/upload';
 	import { text } from '@james-pre/locales';
 	import Detail from './Detail.svelte';
 	import MediaCard from './MediaCard.svelte';
@@ -41,7 +40,7 @@
 >
 	{#snippet bar()}
 		{#if store.options.upload}
-			<IconButton icon={upload} label={text('kino.mobile.upload_episodes')} ontap={() => pickEpisodes(id)} />
+			<IconButton icon="upload" label={text('kino.mobile.upload_episodes')} ontap={() => pickEpisodes(id)} />
 		{/if}
 	{/snippet}
 

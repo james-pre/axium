@@ -5,7 +5,6 @@
 
 <script lang="ts">
 	import { backgroundColor } from '@axium/mobile/color';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -47,7 +46,7 @@
 	ontap={() => attempt(pick)}
 >
 	<stackLayout col="0" class="color" style="background-color: {backgroundColor(value || defaultValue)}" />
-	<Icon col="1" icon={chevronDown} size={14} verticalAlignment="middle" marginLeft={12} />
+	<Icon col="1" i="chevron-down" size={14} verticalAlignment="middle" marginLeft={12} />
 </gridLayout>
 
 <style>

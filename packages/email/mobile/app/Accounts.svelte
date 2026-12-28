@@ -4,11 +4,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import pencil from '@axium/mobile/icons/pencil';
-	import rotateRight from '@axium/mobile/icons/rotate-right';
-	import trash from '@axium/mobile/icons/trash';
-	import triangleExclamation from '@axium/mobile/icons/triangle-exclamation';
 	import { confirmAction, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { onDestroy } from 'svelte';
@@ -38,9 +33,9 @@
 	function openMenu(account: EmailAccount): Promise<void> {
 		return showMenu(
 			{ header: account.name },
-			{ icon: rotateRight, text: text('email.accounts.sync'), action: () => syncAccount(account) },
-			{ icon: pencil, text: text('email.accounts.edit'), action: () => openScreen({ kind: 'account', id: account.id }) },
-			{ icon: trash, text: text('email.accounts.remove'), action: () => remove(account) }
+			{ icon: 'rotate-right', text: text('email.accounts.sync'), action: () => syncAccount(account) },
+			{ icon: 'pencil', text: text('email.accounts.edit'), action: () => openScreen({ kind: 'account', id: account.id }) },
+			{ icon: 'trash', text: text('email.accounts.remove'), action: () => remove(account) }
 		);
 	}
 </script>
@@ -54,7 +49,7 @@
 			{#if account.name != account.address}<label class="subtle" text={account.address} />{/if}
 			<gridLayout columns="auto, *">
 				{#if problemText(account)}
-					<Icon col="0" icon={triangleExclamation} size={13} class="warning" marginRight={8} verticalAlignment="middle" />
+					<Icon col="0" i="triangle-exclamation" size={13} class="warning" marginRight={8} verticalAlignment="middle" />
 				{/if}
 				<label col="1" class="subtle" text={statusText(account)} textWrap />
 			</gridLayout>
@@ -62,7 +57,7 @@
 				<ProgressBar value={account.total ? Math.min(account.imported / account.total, 1) : null} marginTop={6} />
 			{/if}
 		</stackLayout>
-		<IconButton col="1" icon={ellipsis} size={16} label={text('mobile.more')} ontap={() => openMenu(account)} />
+		<IconButton col="1" icon="ellipsis-vertical" size={16} label={text('mobile.more')} ontap={() => openMenu(account)} />
 	</gridLayout>
 {/each}
 <button

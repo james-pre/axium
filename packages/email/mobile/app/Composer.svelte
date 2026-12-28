@@ -8,14 +8,6 @@
 	import Select from '@axium/mobile/components/Select';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import { pickFiles, pickPhotos, takePhoto, type PickedFile } from '@axium/mobile/files';
-	import camera from '@axium/mobile/icons/camera';
-	import folders from '@axium/mobile/icons/folders';
-	import image from '@axium/mobile/icons/image';
-	import paperPlane from '@axium/mobile/icons/paper-plane';
-	import paperclip from '@axium/mobile/icons/paperclip';
-	import quoteLeft from '@axium/mobile/icons/quote-left';
-	import trash from '@axium/mobile/icons/trash';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, confirmAction, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { showModal } from '@nativescript-community/svelte-native';
@@ -208,10 +200,10 @@
 
 	function addMenu(): Promise<void> {
 		return showMenu(
-			{ icon: paperclip, text: text('email.attach'), action: async () => attach(await pickFiles()) },
-			store.hasFiles && { icon: folders, text: text('email.attach_from_files'), action: pickFromFiles },
-			{ icon: image, text: text('Composer.insert_image'), action: async () => attach(await pickPhotos(), true) },
-			{ icon: camera, text: text('email.mobile.take_photo'), action: async () => attach(await takePhoto()) }
+			{ icon: 'paperclip', text: text('email.attach'), action: async () => attach(await pickFiles()) },
+			store.hasFiles && { icon: 'folders', text: text('email.attach_from_files'), action: pickFromFiles },
+			{ icon: 'image', text: text('Composer.insert_image'), action: async () => attach(await pickPhotos(), true) },
+			{ icon: 'camera', text: text('email.mobile.take_photo'), action: async () => attach(await takePhoto()) }
 		);
 	}
 
@@ -268,11 +260,11 @@
 
 <Overlay title={status ? text(`Composer.status_${status}`) : text('Composer.title')} onclose={close} {...rest}>
 	{#snippet actions()}
-		<IconButton icon={trash} label={text('Composer.discard')} size={18} ontap={discard} />
+		<IconButton icon="trash" label={text('Composer.discard')} size={18} ontap={discard} />
 		{#if sending}
 			<ProgressRing size={20} margin="10 12" verticalAlignment="middle" />
 		{:else}
-			<IconButton icon={paperPlane} class="accent" label={text('Composer.send')} ontap={send} />
+			<IconButton icon="paper-plane" class="accent" label={text('Composer.send')} ontap={send} />
 		{/if}
 	{/snippet}
 
@@ -331,12 +323,12 @@
 			onchange={content => change({ content })}
 		>
 			{#snippet tools()}
-				<IconButton icon={paperclip} size={18} label={text('email.attach')} ontap={addMenu} />
+				<IconButton icon="paperclip" size={18} label={text('email.attach')} ontap={addMenu} />
 			{/snippet}
 			{#snippet details()}
 				{#if composition.quote}
 					<gridLayout columns="auto, *, auto" class="quote">
-						<Icon col="0" icon={quoteLeft} size={14} verticalAlignment="middle" />
+						<Icon col="0" i="quote-left" size={14} verticalAlignment="middle" />
 						<label
 							col="1"
 							class="subtle quote-text"
@@ -345,7 +337,7 @@
 						/>
 						<IconButton
 							col="2"
-							icon={xmark}
+							icon="xmark"
 							size={14}
 							label={text('Composer.remove_quote')}
 							ontap={() => change({ quote: null })}

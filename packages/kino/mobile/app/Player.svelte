@@ -5,13 +5,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Video from '@axium/mobile/components/Video';
 	import { enterFullscreen, PictureInPicture, useAnyOrientation, useLandscape } from '@axium/mobile/fullscreen.svelte';
-	import arrowLeft from '@axium/mobile/icons/arrow-left';
-	import backwardStep from '@axium/mobile/icons/backward-step';
-	import closedCaptioning from '@axium/mobile/icons/closed-captioning';
-	import forwardStep from '@axium/mobile/icons/forward-step';
-	import plus from '@axium/mobile/icons/plus';
-	import trash from '@axium/mobile/icons/trash';
-	import windowRestore from '@axium/mobile/icons/window-restore';
 	import { VideoPlayback } from '@axium/mobile/playback.svelte';
 	import { attempt, errorMessage, onBack, showMenu, toast } from '@axium/mobile/ui';
 	import * as locales from '@james-pre/locales';
@@ -147,8 +140,8 @@
 				selected: track.id == selected?.id,
 				action: () => (track.available ? subtitles.choose(track) : toast(text('kino.subtitles.unavailable'))),
 			})),
-			store.options.upload && { icon: plus, text: text('kino.subtitles.add'), action: addSubtitles },
-			canDelete && { icon: trash, danger: true, text: text('kino.subtitles.delete'), action: () => subtitles.remove(selected) }
+			store.options.upload && { icon: 'plus', text: text('kino.subtitles.add'), action: addSubtitles },
+			canDelete && { icon: 'trash', danger: true, text: text('kino.subtitles.delete'), action: () => subtitles.remove(selected) }
 		);
 	}
 
@@ -188,7 +181,7 @@
 			<Video {playback} hideControls={picture.active}>
 				{#snippet top()}
 					<gridLayout rows="auto" columns="auto, *, auto" class="top" verticalAlignment="top">
-						<IconButton col="0" icon={arrowLeft} label={text('mobile.back')} ontap={() => goBack()} />
+						<IconButton col="0" icon="arrow-left" label={text('mobile.back')} ontap={() => goBack()} />
 						<stackLayout col="1" verticalAlignment="middle" marginLeft={8}>
 							<label class="name" text={item.title} maxLines={1} />
 							{#if item.subtitle}
@@ -198,7 +191,7 @@
 						{#if picture.supported && playback.ready}
 							<IconButton
 								col="2"
-								icon={windowRestore}
+								icon="window-restore"
 								label={text('mobile.video.picture_in_picture')}
 								ontap={() => picture.enter(playback.width, playback.height)}
 							/>
@@ -212,13 +205,13 @@
 
 				{#snippet actions()}
 					{#if subtitles.list.length || subtitles.audio.length > 1 || store.options.upload}
-						<IconButton icon={closedCaptioning} label={text('kino.subtitles.title')} ontap={showTracks} />
+						<IconButton icon="closed-captioning" label={text('kino.subtitles.title')} ontap={showTracks} />
 					{/if}
 					{#if previous}
-						<IconButton icon={backwardStep} label={text('kino.previous_episode')} ontap={() => change(previous)} />
+						<IconButton icon="backward-step" label={text('kino.previous_episode')} ontap={() => change(previous)} />
 					{/if}
 					{#if next}
-						<IconButton icon={forwardStep} label={text('kino.next_episode')} ontap={() => change(next)} />
+						<IconButton icon="forward-step" label={text('kino.next_episode')} ontap={() => change(next)} />
 					{/if}
 				{/snippet}
 			</Video>

@@ -3,7 +3,6 @@
 	import DeviceSyncSetting from '@axium/mobile/components/DeviceSyncSetting';
 	import Icon from '@axium/mobile/components/Icon';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import { text } from '@james-pre/locales';
 	import { deviceSync } from './deviceSync.svelte';
 
@@ -23,7 +22,7 @@
 			<gridLayout rows="auto, auto" columns="*, auto" class="row" ontap={onimport}>
 				<label row="0" col="0" text={text('contacts.mobile.import')} />
 				<label row="1" col="0" class="subtle" text={text('contacts.mobile.import_hint')} textWrap />
-				<Icon rowSpan="2" col="1" icon={chevronRight} size={14} marginLeft={16} verticalAlignment="middle" />
+				<Icon rowSpan="2" col="1" i="chevron-right" size={14} marginLeft={16} verticalAlignment="middle" />
 			</gridLayout>
 		</stackLayout>
 	</scrollView>

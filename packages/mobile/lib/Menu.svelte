@@ -1,5 +1,4 @@
 <script lang="ts">
-	import check from '@axium/mobile/icons/check';
 	import type { MenuHeader, MenuItem } from '@axium/mobile/ui';
 	import { closeModal } from '@nativescript-community/svelte-native';
 	import { Template } from '@nativescript-community/svelte-native/components';
@@ -38,7 +37,7 @@
 					{#if entry.icon}
 						<Icon
 							col="0"
-							icon={entry.icon}
+							i={entry.icon}
 							size={18}
 							class={entry.danger ? 'danger' : ''}
 							verticalAlignment="middle"
@@ -47,7 +46,7 @@
 					{/if}
 					<label col="1" text={entry.text} verticalAlignment="middle" />
 					{#if entry.selected}
-						<Icon col="2" icon={check} size={16} class="accent" verticalAlignment="middle" />
+						<Icon col="2" i="check" size={16} class="accent" verticalAlignment="middle" />
 					{/if}
 				</gridLayout>
 			{/snippet}

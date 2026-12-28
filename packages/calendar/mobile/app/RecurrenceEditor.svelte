@@ -16,7 +16,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
-	import check from '@axium/mobile/icons/check';
 	import { attempt, pickDate } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 
@@ -73,7 +72,7 @@
 {#snippet choice(label: string, selected: boolean, action: () => unknown)}
 	<gridLayout rows="auto" columns="32, *" class="choice" ontap={() => attempt(action)}>
 		<gridLayout col="0" class={selected ? 'radio selected' : 'radio'} horizontalAlignment="left" verticalAlignment="middle">
-			{#if selected}<Icon icon={check} size={12} horizontalAlignment="center" verticalAlignment="middle" />{/if}
+			{#if selected}<Icon i="check" size={12} horizontalAlignment="center" verticalAlignment="middle" />{/if}
 		</gridLayout>
 		<label col="1" text={label} verticalAlignment="middle" textWrap />
 	</gridLayout>

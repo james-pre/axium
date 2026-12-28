@@ -4,12 +4,6 @@ import { eventToICS } from '@axium/calendar/ics/write';
 import { importedInit, importEvents, readEvents } from '@axium/calendar/client/import';
 import type { SyncStore } from '@axium/client/sync';
 import { pickFiles, readText, saveToDownloads, shareFile, writeCacheFile, type PickedFile } from '@axium/mobile/files';
-import fileExport from '@axium/mobile/icons/file-export';
-import pencil from '@axium/mobile/icons/pencil';
-import star from '@axium/mobile/icons/star';
-import shareNodes from '@axium/mobile/icons/share-nodes';
-import trash from '@axium/mobile/icons/trash';
-import userGroup from '@axium/mobile/icons/user-group';
 import { confirmAction, openLink, showMenu, toast } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 import { screens } from './screens.svelte';
@@ -108,10 +102,10 @@ export function eventMenu(sync: SyncStore, event: ZonedEvent, source: ZonedEvent
 	const canDelete = event.calendar && permissionsFor(event.calendar).manage;
 	return showMenu(
 		{ header: event.summary || text('calendar.mobile.untitled') },
-		{ icon: shareNodes, text: text('generic.share'), action: () => shareFile(eventFile(source).path, calendarType) },
-		{ icon: fileExport, text: text('Event.export'), action: () => exportEvent(source) },
+		{ icon: 'share-nodes', text: text('generic.share'), action: () => shareFile(eventFile(source).path, calendarType) },
+		{ icon: 'file-export', text: text('Event.export'), action: () => exportEvent(source) },
 		canDelete && {
-			icon: trash,
+			icon: 'trash',
 			text: text('Event.delete'),
 			danger: true,
 			action: () => removeEvent(sync, event, source, ondelete),
@@ -123,11 +117,11 @@ export function calendarMenu(sync: SyncStore, calendar: Calendar, isOwn: boolean
 	const { edit, manage } = permissionsFor(calendar);
 	return showMenu(
 		{ header: calendar.name },
-		edit && { icon: pencil, text: text('calendar.edit'), action: () => screens.push({ kind: 'calendar', id: calendar.id }) },
-		isOwn && !calendar.isDefault && { icon: star, text: text('calendar.make_default'), action: () => makeDefault(sync, calendar) },
-		{ icon: userGroup, text: text('generic.share'), action: () => screens.push({ kind: 'sharing', id: calendar.id }) },
+		edit && { icon: 'pencil', text: text('calendar.edit'), action: () => screens.push({ kind: 'calendar', id: calendar.id }) },
+		isOwn && !calendar.isDefault && { icon: 'star', text: text('calendar.make_default'), action: () => makeDefault(sync, calendar) },
+		{ icon: 'user-group', text: text('generic.share'), action: () => screens.push({ kind: 'sharing', id: calendar.id }) },
 		manage && {
-			icon: trash,
+			icon: 'trash',
 			text: text('generic.delete'),
 			danger: true,
 			async action() {

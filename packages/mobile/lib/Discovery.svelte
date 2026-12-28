@@ -4,9 +4,9 @@
 -->
 
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import { fetchAPI } from '@axium/client/requests';
 	import type { UserPublic } from '@axium/core';
-	import type { IconData } from '@axium/mobile/icons';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import Icon from './Icon.svelte';
@@ -21,7 +21,7 @@
 	}: {
 		placeholder: string;
 		/** What else can be picked for some text, such as a role */
-		others?(search: string): { target: string; label: string; icon: IconData }[];
+		others?(search: string): { target: string; label: string; icon: IconName }[];
 		/** Targets to leave out */
 		exclude?: (string | null)[];
 		/** Runs with a user or the target of one of the `others` */
@@ -75,7 +75,7 @@
 			{#each shownOthers as other (other.target)}
 				<gridLayout rows="auto" columns="auto, *" class="result" ontap={() => select(other.target)}>
 					<gridLayout col="0" width={32} height={32} marginRight={12}>
-						<Icon icon={other.icon} size={18} horizontalAlignment="center" verticalAlignment="middle" />
+						<Icon i={other.icon} size={18} horizontalAlignment="center" verticalAlignment="middle" />
 					</gridLayout>
 					<label col="1" text={other.label} verticalAlignment="middle" />
 				</gridLayout>

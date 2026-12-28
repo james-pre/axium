@@ -4,21 +4,11 @@
 -->
 
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { InlineImage } from '@axium/email/common';
 	import { theme } from '@axium/mobile/account';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import WebPage from '@axium/mobile/components/WebPage';
-	import type { IconData } from '@axium/mobile/icons';
-	import bold from '@axium/mobile/icons/bold';
-	import code from '@axium/mobile/icons/code';
-	import heading from '@axium/mobile/icons/heading';
-	import italic from '@axium/mobile/icons/italic';
-	import link from '@axium/mobile/icons/link';
-	import listOl from '@axium/mobile/icons/list-ol';
-	import listUl from '@axium/mobile/icons/list-ul';
-	import quoteLeft from '@axium/mobile/icons/quote-left';
-	import strikethrough from '@axium/mobile/icons/strikethrough';
-	import underline from '@axium/mobile/icons/underline';
 	import { attempt, promptText } from '@axium/mobile/ui';
 	import type { RichTextDocument } from '@axium/rich-text';
 	import { text } from '@james-pre/locales';
@@ -54,17 +44,17 @@
 		[key: string]: unknown;
 	} = $props();
 
-	const formatting: Record<string, { icon: IconData; label: string }> = {
-		bold: { icon: bold, label: text('RichText.bold') },
-		italic: { icon: italic, label: text('RichText.italic') },
-		underline: { icon: underline, label: text('RichText.underline') },
-		strikethrough: { icon: strikethrough, label: text('RichText.strike') },
-		link: { icon: link, label: text('RichText.link') },
-		heading: { icon: heading, label: text('Composer.heading') },
-		'list-ul': { icon: listUl, label: text('Composer.bullet_list') },
-		'list-ol': { icon: listOl, label: text('Composer.ordered_list') },
-		'quote-left': { icon: quoteLeft, label: text('Composer.quote') },
-		code: { icon: code, label: text('RichText.code') },
+	const formatting: Record<string, { icon: IconName; label: string }> = {
+		bold: { icon: 'bold', label: text('RichText.bold') },
+		italic: { icon: 'italic', label: text('RichText.italic') },
+		underline: { icon: 'underline', label: text('RichText.underline') },
+		strikethrough: { icon: 'strikethrough', label: text('RichText.strike') },
+		link: { icon: 'link', label: text('RichText.link') },
+		heading: { icon: 'heading', label: text('Composer.heading') },
+		'list-ul': { icon: 'list-ul', label: text('Composer.bullet_list') },
+		'list-ol': { icon: 'list-ol', label: text('Composer.ordered_list') },
+		'quote-left': { icon: 'quote-left', label: text('Composer.quote') },
+		code: { icon: 'code', label: text('RichText.code') },
 	};
 
 	let page = $state<WebPage>(),

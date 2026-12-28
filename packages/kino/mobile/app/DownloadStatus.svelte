@@ -4,7 +4,6 @@
 	import { downloads } from '@axium/kino/downloads';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, confirmAction, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { duration } from 'utilium/format';
@@ -76,7 +75,7 @@
 		<IconButton
 			rowSpan="3"
 			col="1"
-			icon={xmark}
+			icon="xmark"
 			label={text(download.state == 'failed' ? 'kino.torrent.dismiss' : 'kino.torrent.cancel')}
 			ontap={cancel}
 		/>

@@ -2,7 +2,6 @@
 	import type { ZodPref } from '@axium/core';
 	import * as forms from '@axium/client/forms';
 	import { formContext, infoOf, type FormContext, type FormSchema } from '@axium/client/forms';
-	import flask from '@axium/mobile/icons/regular/flask';
 	import type * as locales from '@james-pre/locales';
 	import { getContext } from 'svelte';
 	import { getByString } from 'utilium';
@@ -64,7 +63,7 @@
 			<gridLayout rows="auto" columns="auto, auto" class="section-label">
 				<label col="0" text={label} textWrap />
 				{#if localeInfo?.experimental}
-					<Icon col="1" icon={flask} size={14} marginLeft={6} verticalAlignment="middle" />
+					<Icon col="1" i="regular/flask" size={14} marginLeft={6} verticalAlignment="middle" />
 				{/if}
 			</gridLayout>
 		{/if}

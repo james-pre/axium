@@ -7,7 +7,6 @@
 	import type { Message } from '@axium/ai/common';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import copy from '@axium/mobile/icons/copy';
 	import { copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import type { EventData, TextView } from '@nativescript/core';
@@ -23,7 +22,7 @@
 
 <Overlay title={text('ai.mobile.select_text')} {onclose} {...rest}>
 	{#snippet actions()}
-		<IconButton icon={copy} label={text('mobile.forms.copy')} ontap={() => copyText(shown)} />
+		<IconButton icon="copy" label={text('mobile.forms.copy')} ontap={() => copyText(shown)} />
 	{/snippet}
 	<textView class="plain text" text={shown} editable={false} onloaded={makeSelectable} />
 </Overlay>

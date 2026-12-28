@@ -1,15 +1,10 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import { fetchAPI } from '@axium/client/requests';
 	import type { User } from '@axium/core';
 	import { Preferences } from '@axium/core/preferences';
 	import Icon from '@axium/mobile/components/Icon';
 	import UserPicture from '@axium/mobile/components/UserPicture';
-	import cloudSlash from '@axium/mobile/icons/regular/cloud-slash';
-	import copy from '@axium/mobile/icons/copy';
-	import pen from '@axium/mobile/icons/pen';
-	import trash from '@axium/mobile/icons/trash';
-	import upload from '@axium/mobile/icons/upload';
-	import type { IconData } from '@axium/mobile/icons';
 	import { pickPhoto } from '@axium/mobile/photo';
 	import { removePicture, uploadPicture, userPicture } from '@axium/mobile/pictures';
 	import ZodForm from '@axium/mobile/components/ZodForm';
@@ -119,8 +114,8 @@
 	function changePicture(): Promise<void> {
 		return showMenu(
 			{ header: text('mobile.account.picture') },
-			{ icon: upload, text: text('page.account.pfp.update'), action: uploadNewPicture },
-			{ icon: trash, text: text('page.account.pfp.remove'), danger: true, action: removeCurrentPicture }
+			{ icon: 'upload', text: text('page.account.pfp.update'), action: uploadNewPicture },
+			{ icon: 'trash', text: text('page.account.pfp.remove'), danger: true, action: removeCurrentPicture }
 		);
 	}
 
@@ -139,12 +134,12 @@
 	}
 </script>
 
-{#snippet item(label: string, value: string, icon: IconData, ontap: (() => unknown) | null)}
+{#snippet item(label: string, value: string, icon: IconName, ontap: (() => unknown) | null)}
 	<gridLayout rows="auto, auto" columns="*, auto" class="item" ontap={() => ontap && attempt(ontap)}>
 		<label row="0" col="0" class="subtle" text={label} />
 		<label row="1" col="0" text={value} textWrap />
 		{#if ontap}
-			<Icon row="0" rowSpan="2" col="1" {icon} size={16} verticalAlignment="middle" />
+			<Icon row="0" rowSpan="2" col="1" i={icon} size={16} verticalAlignment="middle" />
 		{/if}
 	</gridLayout>
 {/snippet}
@@ -162,7 +157,7 @@
 			<stackLayout class="account">
 				{#if offline}
 					<gridLayout columns="auto, *" class="offline" ontap={load}>
-						<Icon col="0" icon={cloudSlash} size={20} class="subtle" verticalAlignment="middle" />
+						<Icon col="0" i="regular/cloud-slash" size={20} class="subtle" verticalAlignment="middle" />
 						<label col="1" class="subtle" text={text('mobile.account.offline')} textWrap />
 					</gridLayout>
 				{/if}
@@ -174,9 +169,9 @@
 
 				<label class="heading" text={text('page.account.personal_info')} />
 				<stackLayout class="card">
-					{@render item(text('generic.user_display_name'), user.name, pen, readonly ? null : editName)}
-					{@render item(text('generic.username'), user.username, pen, readonly ? null : editUsername)}
-					{@render item(text('page.account.user_id'), user.id, copy, copyId)}
+					{@render item(text('generic.user_display_name'), user.name, 'pen', readonly ? null : editName)}
+					{@render item(text('generic.username'), user.username, 'pen', readonly ? null : editUsername)}
+					{@render item(text('page.account.user_id'), user.id, 'copy', copyId)}
 				</stackLayout>
 
 				<label class="heading" text={text('page.account.preferences')} />

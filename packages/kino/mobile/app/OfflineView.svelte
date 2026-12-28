@@ -5,12 +5,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import arrowRotateRight from '@axium/mobile/icons/arrow-rotate-right';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import chevronUp from '@axium/mobile/icons/chevron-up';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import film from '@axium/mobile/icons/film';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { SvelteSet } from 'svelte/reactivity';
@@ -35,14 +29,14 @@
 		void attempt(() =>
 			showMenu(
 				{ header: name },
-				{ icon: film, text: text('kino.offline.open'), action: open },
+				{ icon: 'film', text: text('kino.offline.open'), action: open },
 				items.some(item => item.state == 'failed') && {
-					icon: arrowRotateRight,
+					icon: 'arrow-rotate-right',
 					text: text('kino.offline.retry'),
 					action: () => offline.retry(items),
 				},
 				{
-					icon: trash,
+					icon: 'trash',
 					danger: true,
 					text: text('kino.offline.remove'),
 					action: () => removeNamed(items, name),
@@ -73,7 +67,7 @@
 {#snippet button(item: OfflineItem)}
 	<IconButton
 		col="2"
-		icon={item.state == 'failed' ? arrowRotateRight : trash}
+		icon={item.state == 'failed' ? 'arrow-rotate-right' : 'trash'}
 		size={16}
 		label={text(item.state == 'failed' ? 'kino.offline.retry' : 'kino.offline.remove')}
 		ontap={() => attempt(() => (item.state == 'failed' ? offline.retry([item]) : removeNamed([item], item.title)))}
@@ -84,7 +78,7 @@
 	{#snippet actions()}
 		{#if offline.items.length}
 			<IconButton
-				icon={trash}
+				icon="trash"
 				label={text('kino.offline.remove_all')}
 				ontap={() =>
 					attempt(() => remove(offline.items, text('kino.offline.remove_all_confirm'), text('kino.offline.remove_action')))}
@@ -131,9 +125,9 @@
 					</stackLayout>
 					{#if isShow}
 						<stackLayout col="2" orientation="horizontal" verticalAlignment="middle">
-							<Icon icon={isOpen ? chevronUp : chevronDown} size={14} class="subtle" verticalAlignment="middle" />
+							<Icon i={isOpen ? 'chevron-up' : 'chevron-down'} size={14} class="subtle" verticalAlignment="middle" />
 							<IconButton
-								icon={ellipsis}
+								icon="ellipsis-vertical"
 								size={18}
 								label={text('mobile.more')}
 								ontap={() => openMenu(items, title, () => openGroup(group))}

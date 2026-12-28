@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { AccountInfo } from '@axium/mobile/account';
 	import AppHeader from '@axium/mobile/components/AppHeader';
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
@@ -6,14 +7,6 @@
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import NavigationBar from '@axium/mobile/components/NavigationBar';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import arrowsRotate from '@axium/mobile/icons/arrows-rotate';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import folders from '@axium/mobile/icons/folders';
-	import gearComplex from '@axium/mobile/icons/gear-complex';
-	import plus from '@axium/mobile/icons/plus';
-	import trash from '@axium/mobile/icons/trash';
-	import trashCanXmark from '@axium/mobile/icons/trash-can-xmark';
-	import userGroup from '@axium/mobile/icons/user-group';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import { attempt, confirmAction, errorMessage, onBack, toast } from '@axium/mobile/ui';
@@ -38,7 +31,13 @@
 
 	const tabs = ['files', 'trash', 'shared', 'synced', 'settings'] as const;
 
-	const tabIcons = { files: folders, trash, shared: userGroup, synced: arrowsRotate, settings: gearComplex };
+	const tabIcons = {
+		files: 'folders',
+		trash: 'trash',
+		shared: 'user-group',
+		synced: 'arrows-rotate',
+		settings: 'gear-complex',
+	} satisfies Record<string, IconName>;
 
 	let tab = $state<(typeof tabs)[number]>('files'),
 		/** The folders opened in the current tab, outermost first */
@@ -149,7 +148,7 @@
 				verticalAlignment="middle"
 				ontap={() => attempt(() => itemMenu(folder, account, () => trail.pop()))}
 			>
-				<Icon icon={ellipsis} size={20} />
+				<Icon i="ellipsis-vertical" size={20} />
 			</gridLayout>
 		{/if}
 	</AppHeader>
@@ -228,9 +227,9 @@
 		{/if}
 
 		{#if tab == 'files' || trail.length}
-			<FloatingButton icon={plus} accessibilityLabel={text('storage.Add.text')} ontap={() => addMenu(folder?.id ?? null)} />
+			<FloatingButton icon="plus" accessibilityLabel={text('storage.Add.text')} ontap={() => addMenu(folder?.id ?? null)} />
 		{:else if tab == 'trash' && trashed.length}
-			<FloatingButton icon={trashCanXmark} danger accessibilityLabel={text('page.files.trash_page.clear')} ontap={clearTrash} />
+			<FloatingButton icon="trash-can-xmark" danger accessibilityLabel={text('page.files.trash_page.clear')} ontap={clearTrash} />
 		{/if}
 
 		{#if previewing}

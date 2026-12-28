@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import type { IconName } from '@axium/client/icons';
 	import { SvelteMap } from 'svelte/reactivity';
 
 	/** Calls the user opened or closed, by ID */
@@ -12,12 +13,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import Select from '@axium/mobile/components/Select';
-	import ban from '@axium/mobile/icons/ban';
-	import check from '@axium/mobile/icons/check';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import chevronUp from '@axium/mobile/icons/chevron-up';
-	import hand from '@axium/mobile/icons/hand';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { text } from '@james-pre/locales';
 	import RemoteImage from './RemoteImage.svelte';
 
@@ -40,7 +35,7 @@
 		[key: string]: unknown;
 	} = $props();
 
-	const icons = { done: check, error: xmark, cancelled: ban, awaiting: hand };
+	const icons = { done: 'check', error: 'xmark', cancelled: 'ban', awaiting: 'hand' } satisfies Record<string, IconName>;
 
 	const status = $derived(result?.status ?? 'pending');
 	const isOpen = $derived(toggled.get(call.id) ?? status == 'awaiting');
@@ -73,7 +68,7 @@
 		{#if status == 'pending'}
 			<ProgressRing col="0" size={14} verticalAlignment="middle" />
 		{:else}
-			<Icon col="0" icon={icons[status]} size={14} class={status == 'error' ? 'danger' : ''} verticalAlignment="middle" />
+			<Icon col="0" i={icons[status]} size={14} class={status == 'error' ? 'danger' : ''} verticalAlignment="middle" />
 		{/if}
 		<label
 			col="1"
@@ -82,7 +77,7 @@
 			verticalAlignment="middle"
 		/>
 		<label col="2" class="subtle" text={preview?.replace(/\s+/g, ' ') ?? ''} maxLines={1} verticalAlignment="middle" />
-		<Icon col="3" icon={isOpen ? chevronUp : chevronDown} size={12} class="subtle" verticalAlignment="middle" marginLeft={10} />
+		<Icon col="3" i={isOpen ? 'chevron-up' : 'chevron-down'} size={12} class="subtle" verticalAlignment="middle" marginLeft={10} />
 	</gridLayout>
 
 	{#if isOpen}

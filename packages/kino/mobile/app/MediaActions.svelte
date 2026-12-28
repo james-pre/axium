@@ -3,8 +3,6 @@
 	import { extensionForType } from '@axium/kino/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import { downloadInBackground } from '@axium/mobile/files';
-	import download from '@axium/mobile/icons/download';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import ByteSize from '@james-pre/byte-size';
@@ -54,12 +52,12 @@
 		<OfflineButton {target} {name} margin="8 8 0 8" />
 		<gridLayout rows="auto" columns="auto, auto, *" class="secondary-actions">
 			<gridLayout col="0" rows="auto" columns="auto, auto" class="action" ontap={() => attempt(() => downloadFile(upload))}>
-				<Icon col="0" icon={download} size={18} verticalAlignment="middle" marginRight={10} />
+				<Icon col="0" i="download" size={18} verticalAlignment="middle" marginRight={10} />
 				<label col="1" text={text('kino.download')} verticalAlignment="middle" />
 			</gridLayout>
 			{#if store.user?.isAdmin}
 				<gridLayout col="1" rows="auto" columns="auto, auto" class="action" ontap={() => attempt(remove)}>
-					<Icon col="0" icon={trash} size={18} class="danger" verticalAlignment="middle" marginRight={10} />
+					<Icon col="0" i="trash" size={18} class="danger" verticalAlignment="middle" marginRight={10} />
 					<label col="1" class="danger-text" text={text('kino.delete')} verticalAlignment="middle" />
 				</gridLayout>
 			{/if}

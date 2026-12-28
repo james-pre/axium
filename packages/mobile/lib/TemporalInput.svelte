@@ -3,9 +3,6 @@
 	import * as forms from '@axium/client/forms';
 	import { durationUnits, monthNames, parseTemporal, temporalKind, timeText, type DurationUnit } from '@axium/client/forms';
 	import { timeZoneOptions, unitName } from '@axium/mobile/forms';
-	import calendar from '@axium/mobile/icons/regular/calendar';
-	import clock from '@axium/mobile/icons/regular/clock';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { pickDate, pickDateTime, pickTime } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import Icon from './Icon.svelte';
@@ -235,13 +232,19 @@
 {:else}
 	<stackLayout class="TemporalInput">
 		<gridLayout rows="auto" columns="auto, *, auto" class="Select" opacity={readonly ? 0.5 : 1} ontap={() => !readonly && pick()}>
-			<Icon col="0" icon={kind == 'PlainTime' ? clock : calendar} size={16} verticalAlignment="middle" marginRight={12} />
+			<Icon
+				col="0"
+				i={kind == 'PlainTime' ? 'regular/clock' : 'regular/calendar'}
+				size={16}
+				verticalAlignment="middle"
+				marginRight={12}
+			/>
 			<label col="1" text={shown || hint || ''} class={shown ? '' : 'subtle'} verticalAlignment="middle" />
 			{#if kind == 'Instant'}
 				<label col="2" class="subtle" text={shortZoneName(deviceZone)} verticalAlignment="middle" />
 			{:else if parsed && optional && !readonly}
 				<stackLayout col="2" class="clear" ontap={() => onchange(null)}>
-					<Icon icon={xmark} size={14} />
+					<Icon i="xmark" size={14} />
 				</stackLayout>
 			{/if}
 		</gridLayout>

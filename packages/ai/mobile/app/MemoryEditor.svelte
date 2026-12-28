@@ -3,7 +3,6 @@
 	import Field from '@axium/mobile/components/Field';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, focusField } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { untrack } from 'svelte';
@@ -70,7 +69,7 @@
 <Overlay title={text(existing ? 'ai.memory.edit' : 'ai.memory.title')} onclose={close} {...rest}>
 	{#snippet actions()}
 		{#if existing}
-			<IconButton icon={trash} class="danger" label={text('ai.memory.delete')} ontap={() => remove(existing.id)} />
+			<IconButton icon="trash" class="danger" label={text('ai.memory.delete')} ontap={() => remove(existing.id)} />
 		{/if}
 		<button
 			class="save"

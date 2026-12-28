@@ -1,27 +1,11 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { SyncStore } from '@axium/client/sync';
 	import { format } from '@axium/contacts/client';
 	import type { Contact, Init } from '@axium/contacts/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import type { IconData } from '@axium/mobile/icons';
-	import cakeCandles from '@axium/mobile/icons/cake-candles';
-	import check from '@axium/mobile/icons/check';
-	import copy from '@axium/mobile/icons/copy';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import linkSimple from '@axium/mobile/icons/link-simple';
-	import pencil from '@axium/mobile/icons/pencil';
-	import phone from '@axium/mobile/icons/phone';
-	import buildings from '@axium/mobile/icons/regular/buildings';
-	import calendarDay from '@axium/mobile/icons/regular/calendar-day';
-	import camera from '@axium/mobile/icons/regular/camera';
-	import circleNodes from '@axium/mobile/icons/regular/circle-nodes';
-	import envelope from '@axium/mobile/icons/regular/envelope';
-	import inputText from '@axium/mobile/icons/regular/input-text';
-	import locationDot from '@axium/mobile/icons/regular/location-dot';
-	import message from '@axium/mobile/icons/regular/message';
-	import note from '@axium/mobile/icons/regular/note';
 	import { attempt, copyText, openLink, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -56,7 +40,7 @@
 		isDefault?: boolean;
 		open?(): unknown;
 		/** Another way to use the detail, shown at the end of its row */
-		other?: { icon: IconData; label: string; action(): unknown };
+		other?: { icon: IconName; label: string; action(): unknown };
 		/** Makes the detail the one that is used first */
 		setDefault?(): unknown;
 	}
@@ -71,54 +55,56 @@
 		};
 	}
 
+	const allSections = $derived([
+		{ icon: 'regular/buildings', details: [{ text: format.job(contact) }, { text: contact.department ?? '' }] },
+		{
+			icon: 'phone',
+			details: contact.phones.map((item, i) => ({
+				...item,
+				text: formatPhone(item),
+				open: () => openLink('tel:' + dialedNumber(item)),
+				other: {
+					icon: 'regular/message',
+					label: text('contacts.mobile.message'),
+					action: () => openLink('smsto:' + dialedNumber(item)),
+				},
+				setDefault: defaultSetter('phones', i),
+			})),
+		},
+		{
+			icon: 'regular/envelope',
+			details: contact.emails.map((item, i) => ({
+				...item,
+				text: item.email,
+				open: () => openLink('mailto:' + item.email),
+				setDefault: defaultSetter('emails', i),
+			})),
+		},
+		{
+			icon: 'regular/location-dot',
+			details: contact.addresses.map((item, i) => ({
+				...item,
+				text: format.address(item),
+				open: () => openLink(mapLink(item)),
+				setDefault: defaultSetter('addresses', i),
+			})),
+		},
+		{ icon: 'cake-candles', details: [{ text: format.birthDate(contact) }] },
+		{
+			icon: 'regular/circle-nodes',
+			details: contact.relationships.flatMap(({ to, label }) => {
+				const related = store.contacts.find(other => other.id == to);
+				return related ? { text: format.name(related), label, open: () => onopen(to) } : [];
+			}),
+		},
+		{ icon: 'regular/calendar-day', details: contact.dates.map(date => ({ text: format.date(date), label: date.label })) },
+		{ icon: 'link-simple', details: contact.urls.map(url => ({ text: url, open: () => openLink(url) })) },
+		{ icon: 'regular/input-text', details: contact.custom.map(({ value, label }) => ({ text: value, label })) },
+		{ icon: 'regular/note', details: [{ text: contact.notes ?? '' }] },
+	] satisfies { icon: IconName; details: object[] }[]);
+
 	const sections = $derived(
-		[
-			{ icon: buildings, details: [{ text: format.job(contact) }, { text: contact.department ?? '' }] },
-			{
-				icon: phone,
-				details: contact.phones.map((item, i) => ({
-					...item,
-					text: formatPhone(item),
-					open: () => openLink('tel:' + dialedNumber(item)),
-					other: {
-						icon: message,
-						label: text('contacts.mobile.message'),
-						action: () => openLink('smsto:' + dialedNumber(item)),
-					},
-					setDefault: defaultSetter('phones', i),
-				})),
-			},
-			{
-				icon: envelope,
-				details: contact.emails.map((item, i) => ({
-					...item,
-					text: item.email,
-					open: () => openLink('mailto:' + item.email),
-					setDefault: defaultSetter('emails', i),
-				})),
-			},
-			{
-				icon: locationDot,
-				details: contact.addresses.map((item, i) => ({
-					...item,
-					text: format.address(item),
-					open: () => openLink(mapLink(item)),
-					setDefault: defaultSetter('addresses', i),
-				})),
-			},
-			{ icon: cakeCandles, details: [{ text: format.birthDate(contact) }] },
-			{
-				icon: circleNodes,
-				details: contact.relationships.flatMap(({ to, label }) => {
-					const related = store.contacts.find(other => other.id == to);
-					return related ? { text: format.name(related), label, open: () => onopen(to) } : [];
-				}),
-			},
-			{ icon: calendarDay, details: contact.dates.map(date => ({ text: format.date(date), label: date.label })) },
-			{ icon: linkSimple, details: contact.urls.map(url => ({ text: url, open: () => openLink(url) })) },
-			{ icon: inputText, details: contact.custom.map(({ value, label }) => ({ text: value, label })) },
-			{ icon: note, details: [{ text: contact.notes ?? '' }] },
-		]
+		allSections
 			.map(({ icon, details }) => ({ icon, details: (details as Detail[]).filter(detail => detail.text) }))
 			.filter(section => section.details.length)
 	);
@@ -126,16 +112,20 @@
 	function detailMenu(detail: Detail): Promise<void> {
 		return showMenu(
 			{ header: detail.text },
-			{ icon: copy, text: text('mobile.forms.copy'), action: () => copyText(detail.text) },
-			detail.setDefault && { icon: check, text: text('contacts.mobile.set_default'), action: detail.setDefault }
+			{ icon: 'copy', text: text('mobile.forms.copy'), action: () => copyText(detail.text) },
+			detail.setDefault && { icon: 'check', text: text('contacts.mobile.set_default'), action: detail.setDefault }
 		);
 	}
 </script>
 
 <Overlay {onclose} {...rest}>
 	{#snippet actions()}
-		<IconButton icon={pencil} label={text('contacts.edit')} ontap={onedit} />
-		<IconButton icon={ellipsis} label={text('mobile.more')} ontap={() => contactMenu(contact, { sync, onedit, ondelete: onclose })} />
+		<IconButton icon="pencil" label={text('contacts.edit')} ontap={onedit} />
+		<IconButton
+			icon="ellipsis-vertical"
+			label={text('mobile.more')}
+			ontap={() => contactMenu(contact, { sync, onedit, ondelete: onclose })}
+		/>
 	{/snippet}
 
 	<scrollView>
@@ -149,7 +139,7 @@
 				<ContactPicture {contact} size={128} />
 				{#if !contact.linkedUserId}
 					<gridLayout class="camera" horizontalAlignment="right" verticalAlignment="bottom">
-						<Icon icon={camera} size={18} horizontalAlignment="center" verticalAlignment="middle" />
+						<Icon i="regular/camera" size={18} horizontalAlignment="center" verticalAlignment="middle" />
 					</gridLayout>
 				{/if}
 			</gridLayout>
@@ -169,13 +159,7 @@
 							accessibilityRole={AccessibilityRole.Button}
 						>
 							<gridLayout class="reach-icon">
-								<Icon
-									icon={action.icon!}
-									size={22}
-									class="accent"
-									horizontalAlignment="center"
-									verticalAlignment="middle"
-								/>
+								<Icon i={action.icon!} size={22} class="accent" horizontalAlignment="center" verticalAlignment="middle" />
 							</gridLayout>
 							<label class="subtle" text={action.text} horizontalAlignment="center" />
 						</stackLayout>
@@ -197,7 +181,7 @@
 								{#if !i}
 									<Icon
 										col="0"
-										icon={section.icon}
+										i={section.icon}
 										size={18}
 										horizontalAlignment="left"
 										verticalAlignment="top"

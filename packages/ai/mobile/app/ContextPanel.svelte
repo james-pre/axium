@@ -4,8 +4,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import chevronUp from '@axium/mobile/icons/chevron-up';
 	import { errorMessage } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { store } from './store.svelte';
@@ -102,7 +100,7 @@
 			{#if usage.prompt}
 				<gridLayout columns="*, auto" class="prompt-bar" ontap={() => (showPrompt = !showPrompt)}>
 					<label col="0" text={text('ai.context.system_prompt')} />
-					<Icon col="1" icon={showPrompt ? chevronUp : chevronDown} size={14} verticalAlignment="middle" />
+					<Icon col="1" i={showPrompt ? 'chevron-up' : 'chevron-down'} size={14} verticalAlignment="middle" />
 				</gridLayout>
 				{#if showPrompt}
 					<label class="prompt" text={usage.prompt} textWrap />

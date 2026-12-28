@@ -1,14 +1,10 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { AccountInfo } from '@axium/mobile/account';
 	import AppHeader from '@axium/mobile/components/AppHeader';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import NavigationBar from '@axium/mobile/components/NavigationBar';
-	import chartSimple from '@axium/mobile/icons/chart-simple';
-	import film from '@axium/mobile/icons/film';
-	import house from '@axium/mobile/icons/house';
-	import magnifyingGlass from '@axium/mobile/icons/magnifying-glass';
-	import tv from '@axium/mobile/icons/tv';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { attempt, onBack, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -33,7 +29,7 @@
 	const tabs = ['home', 'movies', 'tv', 'stats'] as const;
 	type Tab = (typeof tabs)[number];
 
-	const tabIcons = { home: house, movies: film, tv, stats: chartSimple };
+	const tabIcons = { home: 'house', movies: 'film', tv: 'tv', stats: 'chart-simple' } satisfies Record<string, IconName>;
 
 	const titles = {
 		home: text('app_name.kino'),
@@ -90,7 +86,7 @@
 	<gridLayout row="0" rows="auto, auto, *" visibility={screens.length ? 'hidden' : 'visible'}>
 		<AppHeader row="0" title={titles[tab]} {account}>
 			<IconButton
-				icon={magnifyingGlass}
+				icon="magnifying-glass"
 				label={text('kino.search.label')}
 				ontap={() => screens.push({ kind: 'search' })}
 				marginRight={8}

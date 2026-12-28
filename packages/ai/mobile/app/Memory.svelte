@@ -5,10 +5,6 @@
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
-	import comment from '@axium/mobile/icons/message';
-	import pen from '@axium/mobile/icons/pen';
-	import plus from '@axium/mobile/icons/plus';
-	import trash from '@axium/mobile/icons/trash';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { attempt, clearFloatingButton, confirmAction, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -72,15 +68,15 @@
 	function openMenu({ id, conversationId }: Node): Promise<void> {
 		return showMenu(
 			{ header: id },
-			{ icon: pen, text: text('ai.memory.edit'), action: () => openScreen({ kind: 'memory', id }) },
+			{ icon: 'pen', text: text('ai.memory.edit'), action: () => openScreen({ kind: 'memory', id }) },
 			!!conversationId &&
 				!!findConversation(conversationId) && {
-					icon: comment,
+					icon: 'message',
 					text: text('ai.memory.from_conversation'),
 					action: () => openScreen({ kind: 'chat', id: conversationId }),
 				},
 			{
-				icon: trash,
+				icon: 'trash',
 				text: text('ai.memory.delete'),
 				danger: true,
 				async action() {
@@ -172,7 +168,7 @@
 			</listView>
 		</pullToRefresh>
 		{#if list.memories.length < list.limit}
-			<FloatingButton icon={plus} accessibilityLabel={text('ai.memory.add')} ontap={() => openScreen({ kind: 'memory', id: null })} />
+			<FloatingButton icon="plus" accessibilityLabel={text('ai.memory.add')} ontap={() => openScreen({ kind: 'memory', id: null })} />
 		{/if}
 	{:else}
 		<LoadStatus error={loader.error} onretry={load} />

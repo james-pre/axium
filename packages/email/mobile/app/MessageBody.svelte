@@ -5,8 +5,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import WebPage from '@axium/mobile/components/WebPage';
-	import ellipsis from '@axium/mobile/icons/ellipsis';
-	import image from '@axium/mobile/icons/image';
 	import { attempt, openLink } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, type EventData, type Label, type View } from '@nativescript/core';
@@ -92,7 +90,7 @@
 	{#if blockedImages}
 		<stackLayout class="blocked">
 			<gridLayout columns="auto, *">
-				<Icon col="0" icon={image} size={16} verticalAlignment="top" marginTop={2} />
+				<Icon col="0" i="image" size={16} verticalAlignment="top" marginTop={2} />
 				<label col="1" class="subtle blocked-text" text={text('MessageBody.images_blocked')} textWrap />
 			</gridLayout>
 			<label class="link" text={text('MessageBody.show_images')} ontap={() => (imagesAllowed = true)} />
@@ -126,7 +124,7 @@
 			accessibilityLabel={text('MessageBody.trimmed')}
 			ontap={() => (showQuoted = !showQuoted)}
 		>
-			<Icon icon={ellipsis} size={16} />
+			<Icon i="ellipsis" size={16} />
 		</gridLayout>
 	{/if}
 </stackLayout>

@@ -1,7 +1,5 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
-	import plus from '@axium/mobile/icons/plus';
 	import { onIntent, openApp } from '@axium/mobile/intents';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -44,7 +42,7 @@
 				</label>
 			{/if}
 			<label row="1" col="0" colSpan="2" class="subtle" text={debug ? app.package : app.description} textWrap />
-			<Icon row="0" rowSpan="2" col="2" icon={app.version ? chevronRight : plus} size={16} verticalAlignment="middle" />
+			<Icon row="0" rowSpan="2" col="2" i={app.version ? 'chevron-right' : 'plus'} size={16} verticalAlignment="middle" />
 		</gridLayout>
 	{:else}
 		<label text={text('mobile.home.no_apps')} textWrap />

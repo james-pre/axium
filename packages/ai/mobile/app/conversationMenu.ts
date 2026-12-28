@@ -1,8 +1,5 @@
 import { updateConversation } from '@axium/ai/client/sync';
 import type { Conversation } from '@axium/ai/common';
-import eyeSlash from '@axium/mobile/icons/eye-slash';
-import pen from '@axium/mobile/icons/pen';
-import trash from '@axium/mobile/icons/trash';
 import { confirmAction, promptText, toast, type MenuItem } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
 import { removeConversation, sync } from './store.svelte';
@@ -11,7 +8,7 @@ import { removeConversation, sync } from './store.svelte';
 export function conversationActions({ id, title, tainted }: Conversation): (MenuItem | false)[] {
 	return [
 		{
-			icon: pen,
+			icon: 'pen',
 			text: text('generic.rename'),
 			async action() {
 				const changed = (await promptText(text('generic.rename'), title, text('ai.save')))?.trim();
@@ -19,7 +16,7 @@ export function conversationActions({ id, title, tainted }: Conversation): (Menu
 			},
 		},
 		!tainted && {
-			icon: eyeSlash,
+			icon: 'eye-slash',
 			text: text('ai.exclude_memory'),
 			async action() {
 				await updateConversation(sync, id, { tainted: true });
@@ -27,7 +24,7 @@ export function conversationActions({ id, title, tainted }: Conversation): (Menu
 			},
 		},
 		{
-			icon: trash,
+			icon: 'trash',
 			text: text('generic.delete'),
 			danger: true,
 			async action() {

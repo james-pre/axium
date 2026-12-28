@@ -1,10 +1,6 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
 	import { showForm } from '@axium/mobile/forms';
-	import arrowUpRight from '@axium/mobile/icons/arrow-up-right-from-square';
-	import eyeSlash from '@axium/mobile/icons/eye-slash';
-	import folder from '@axium/mobile/icons/folder';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, toast } from '@axium/mobile/ui';
 	import { getRecursiveMetadata, updateItemMetadata, updateSync } from '@axium/storage/client';
 	import { StorageSyncSettings, type StorageSyncInfo } from '@axium/storage/common';
@@ -79,23 +75,14 @@
 						class={sync.item.trashedAt ? 'sync trashed' : 'sync'}
 						ontap={() => attempt(() => editSettings(sync))}
 					>
-						<Icon
-							row="0"
-							rowSpan="2"
-							col="0"
-							icon={folder}
-							size={22}
-							class="accent"
-							verticalAlignment="middle"
-							marginRight={16}
-						/>
+						<Icon row="0" rowSpan="2" col="0" i="folder" size={22} class="accent" verticalAlignment="middle" marginRight={16} />
 						<stackLayout row="0" col="1" orientation="horizontal">
 							<label text={sync.item.name} />
 							{#if sync.hidden}
-								<Icon icon={eyeSlash} size={12} verticalAlignment="middle" marginLeft={8} />
+								<Icon i="eye-slash" size={12} verticalAlignment="middle" marginLeft={8} />
 							{/if}
 							{#if sync.item.trashedAt}
-								<Icon icon={trash} size={12} verticalAlignment="middle" marginLeft={8} />
+								<Icon i="trash" size={12} verticalAlignment="middle" marginLeft={8} />
 							{/if}
 						</stackLayout>
 						<label row="1" col="1" class="subtle" text={summary(sync)} />
@@ -110,7 +97,7 @@
 						/>
 						{#if !sync.item.trashedAt}
 							<gridLayout row="0" col="2" class="open" horizontalAlignment="right" ontap={() => onopen(sync)}>
-								<Icon icon={arrowUpRight} size={14} />
+								<Icon i="arrow-up-right-from-square" size={14} />
 							</gridLayout>
 						{/if}
 					</gridLayout>

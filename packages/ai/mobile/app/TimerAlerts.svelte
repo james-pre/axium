@@ -1,6 +1,5 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import bell from '@axium/mobile/icons/bell';
 	import { text } from '@james-pre/locales';
 	import timers, { finished } from './timers.svelte';
 
@@ -11,7 +10,7 @@
 	<stackLayout class="alerts" verticalAlignment="top" {...props}>
 		{#each finished.values() as timer (timer.id)}
 			<gridLayout rows="auto" columns="auto, *, auto" class="alert">
-				<Icon col="0" icon={bell} size={22} class="accent" verticalAlignment="middle" marginRight={16} />
+				<Icon col="0" i="bell" size={22} class="accent" verticalAlignment="middle" marginRight={16} />
 				<stackLayout col="1" verticalAlignment="middle">
 					<label class="name" text={timer.label ?? text('ai.timer.title')} textWrap />
 					<label text={timer.message ?? text('ai.timer.done')} textWrap />

@@ -5,10 +5,7 @@
 -->
 
 <script lang="ts">
-	import arrowRotateLeft from '@axium/mobile/icons/arrow-rotate-left';
-	import arrowRotateRight from '@axium/mobile/icons/arrow-rotate-right';
-	import pause from '@axium/mobile/icons/pause';
-	import play from '@axium/mobile/icons/play';
+	import type { IconName } from '@axium/client/icons';
 	import { skipDuration, VideoPlayback } from '@axium/mobile/playback.svelte';
 	import { text } from '@james-pre/locales';
 	import {
@@ -137,7 +134,7 @@
 	});
 </script>
 
-{#snippet round(col: number, icon: typeof play, size: number, label: string, ontap: () => void, amount?: number)}
+{#snippet round(col: number, icon: IconName, size: number, label: string, ontap: () => void, amount?: number)}
 	<gridLayout
 		{col}
 		class="round"
@@ -151,7 +148,7 @@
 		accessibilityLabel={label}
 		{ontap}
 	>
-		<Icon {icon} size={amount ? 28 : 26} horizontalAlignment="center" verticalAlignment="middle" />
+		<Icon i={icon} size={amount ? 28 : 26} horizontalAlignment="center" verticalAlignment="middle" />
 		{#if amount}
 			<label class="amount" text={String(amount)} horizontalAlignment="center" verticalAlignment="middle" />
 		{/if}
@@ -185,7 +182,7 @@
 		<gridLayout rows="auto" columns="auto, 124, auto" horizontalAlignment="center" verticalAlignment="middle">
 			{@render round(
 				0,
-				arrowRotateLeft,
+				'arrow-rotate-left',
 				52,
 				text('mobile.video.skip_back', { seconds: skipDuration.seconds }),
 				() => skip(-skipDuration.seconds),
@@ -193,14 +190,14 @@
 			)}
 			{@render round(
 				1,
-				playback.ended ? arrowRotateRight : playback.playing ? pause : play,
+				playback.ended ? 'arrow-rotate-right' : playback.playing ? 'pause' : 'play',
 				68,
 				text(playback.playing ? 'mobile.video.pause' : 'mobile.video.play'),
 				() => playback.toggle()
 			)}
 			{@render round(
 				2,
-				arrowRotateRight,
+				'arrow-rotate-right',
 				52,
 				text('mobile.video.skip_forward', { seconds: skipDuration.seconds }),
 				() => skip(skipDuration.seconds),

@@ -3,8 +3,6 @@
 	import type { ImageSize, ImageType } from '@axium/kino/common';
 	import Icon from '@axium/mobile/components/Icon';
 	import SavedImage from '@axium/mobile/components/SavedImage';
-	import film from '@axium/mobile/icons/film';
-	import photoFilm from '@axium/mobile/icons/photo-film';
 	import type { Snippet } from 'svelte';
 
 	const {
@@ -32,7 +30,7 @@
 </script>
 
 <gridLayout {...rest} class="Poster" {width} {height} borderRadius={radius}>
-	<Icon icon={type == 'poster' ? film : photoFilm} size={28} class="subtle" horizontalAlignment="center" verticalAlignment="middle" />
+	<Icon i={type == 'poster' ? 'film' : 'photo-film'} size={28} class="subtle" horizontalAlignment="center" verticalAlignment="middle" />
 	<SavedImage url={imageURL(path, type, size)} stretch="aspectFill" borderRadius={radius} />
 	{@render children?.()}
 </gridLayout>

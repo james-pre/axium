@@ -22,16 +22,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import MarkdownBlock from '@axium/mobile/components/MarkdownBlock';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
-	import arrowDown from '@axium/mobile/icons/arrow-down';
-	import arrowRotateRight from '@axium/mobile/icons/arrow-rotate-right';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import chevronUp from '@axium/mobile/icons/chevron-up';
-	import compress from '@axium/mobile/icons/compress';
-	import copy from '@axium/mobile/icons/copy';
-	import ellipsis from '@axium/mobile/icons/ellipsis';
-	import server from '@axium/mobile/icons/server';
-	import stop from '@axium/mobile/icons/stop';
-	import volume from '@axium/mobile/icons/volume-high';
 	import { parseMarkdown, type Block } from '@axium/mobile/markdown';
 	import { attempt, copyText } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -197,7 +187,7 @@
 				>
 					{#if isSystem}
 						<stackLayout orientation="horizontal" horizontalAlignment="center" class="subtle sender">
-							<Icon icon={server} size={12} verticalAlignment="middle" />
+							<Icon i="server" size={12} verticalAlignment="middle" />
 							<label text={text('ai.system_message.label')} />
 						</stackLayout>
 					{/if}
@@ -208,7 +198,7 @@
 							horizontalAlignment="right"
 							ontap={() => attempt(() => fileMenu(message.conversationId, file.path))}
 						>
-							<Icon col="0" icon={iconForFile(file.path)} size={14} verticalAlignment="middle" />
+							<Icon col="0" i={iconForFile(file.path)} size={14} verticalAlignment="middle" />
 							<label col="1" class="attachment-name" text={file.name} maxLines={1} />
 							<label col="2" class="subtle attachment-size" text={file.size.toLocaleString()} />
 						</gridLayout>
@@ -233,7 +223,7 @@
 					<gridLayout columns="auto, *, auto" class="reasoning-bar" ontap={() => toggle(message.id)}>
 						<label col="0" class="subtle" text={text(isThinking ? 'ai.thinking' : 'ai.reasoning')} />
 						<label col="1" class="subtle latest" text={isOpen ? '' : (latestReasoning(message.reasoning) ?? '')} maxLines={1} />
-						<Icon col="2" icon={isOpen ? chevronUp : chevronDown} size={12} class="subtle" verticalAlignment="middle" />
+						<Icon col="2" i={isOpen ? 'chevron-up' : 'chevron-down'} size={12} class="subtle" verticalAlignment="middle" />
 					</gridLayout>
 					{#if isOpen}
 						<label class="reasoning-text" text={message.reasoning ?? ''} textWrap onlongPress={() => onselect(message)} />
@@ -289,7 +279,7 @@
 					<stackLayout orientation="horizontal">
 						{#if message.content}
 							<IconButton
-								icon={copy}
+								icon="copy"
 								size={15}
 								class="subtle"
 								label={text('mobile.forms.copy')}
@@ -298,7 +288,7 @@
 						{/if}
 						{#if message.content && voice.state.available.speech}
 							<IconButton
-								icon={isSpeaking ? stop : volume}
+								icon={isSpeaking ? 'stop' : 'volume-high'}
 								size={15}
 								class="subtle"
 								label={text(isSpeaking ? 'ai.voice.stop_speaking' : 'ai.voice.speak')}
@@ -307,7 +297,7 @@
 						{/if}
 						{#if row.isRetryable}
 							<IconButton
-								icon={arrowRotateRight}
+								icon="arrow-rotate-right"
 								size={15}
 								class="subtle"
 								label={text('ai.retry')}
@@ -315,7 +305,7 @@
 							/>
 						{/if}
 						{#if message.content}
-							<IconButton icon={ellipsis} size={15} class="subtle" label={text('mobile.more')} ontap={() => openMenu(row)} />
+							<IconButton icon="ellipsis" size={15} class="subtle" label={text('mobile.more')} ontap={() => openMenu(row)} />
 						{/if}
 						{#if message.status == 'cancelled'}
 							<label class="subtle speed" text={text('ai.stopped')} verticalAlignment="middle" />
@@ -340,13 +330,13 @@
 				<stackLayout class="row reply summary">
 					{#if message.status == 'pending'}
 						<stackLayout orientation="horizontal" class="subtle">
-							<Icon icon={compress} size={13} verticalAlignment="middle" marginRight={8} />
+							<Icon i="compress" size={13} verticalAlignment="middle" marginRight={8} />
 							<label text={text('ai.compact.running')} />
 						</stackLayout>
 						<ProgressBar marginTop={10} />
 					{:else if message.status == 'done'}
 						<gridLayout columns="auto, *, auto, auto" ontap={() => toggle(message.id)}>
-							<Icon col="0" icon={compress} size={13} class="subtle" verticalAlignment="middle" marginRight={8} />
+							<Icon col="0" i="compress" size={13} class="subtle" verticalAlignment="middle" marginRight={8} />
 							<label
 								col="1"
 								class="subtle"
@@ -359,7 +349,7 @@
 								text={freed ? text('ai.compact.freed', { tokens: numbers.format(freed) }) : ''}
 								margin="0 10"
 							/>
-							<Icon col="3" icon={isOpen ? chevronUp : chevronDown} size={12} class="subtle" verticalAlignment="middle" />
+							<Icon col="3" i={isOpen ? 'chevron-up' : 'chevron-down'} size={12} class="subtle" verticalAlignment="middle" />
 						</gridLayout>
 						{#if isOpen}
 							{#if message.compaction?.instructions}
@@ -399,7 +389,7 @@
 			accessibilityLabel={text('ai.mobile.scroll_to_end')}
 			ontap={scrollToEnd}
 		>
-			<Icon icon={arrowDown} size={16} horizontalAlignment="center" verticalAlignment="middle" />
+			<Icon i="arrow-down" size={16} horizontalAlignment="center" verticalAlignment="middle" />
 		</gridLayout>
 	{/if}
 </gridLayout>

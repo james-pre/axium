@@ -8,19 +8,6 @@
 	import Icon from '@axium/mobile/components/Icon';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import { showForm } from '@axium/mobile/forms';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import plus from '@axium/mobile/icons/plus';
-	import subtaskIcon from '@axium/mobile/icons/arrow-turn-down-right';
-	import gear from '@axium/mobile/icons/gear';
-	import hashtag from '@axium/mobile/icons/hashtag';
-	import link from '@axium/mobile/icons/link-horizontal';
-	import pen from '@axium/mobile/icons/pen';
-	import circle from '@axium/mobile/icons/regular/circle';
-	import deleteCompletedIcon from '@axium/mobile/icons/regular/trash-can-check';
-	import share from '@axium/mobile/icons/share-nodes';
-	import trash from '@axium/mobile/icons/trash';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { attempt, confirmAction, copyText, onBack, shareText, showMenu, toast } from '@axium/mobile/ui';
 	import {
@@ -170,12 +157,20 @@
 		const hasCompleted = !!current?.tasks.some(task => task.completed);
 		return showMenu(
 			{ header: current?.name ?? text('app_name.tasks') },
-			current && { icon: pen, text: text('tasks.mobile.rename_list'), action: () => renameList(current) },
-			current && { icon: share, text: text('generic.share'), action: () => shareText(exportTasks(current.tasks), current.name) },
-			current && { icon: link, text: text('tasks.copy_link'), action: () => copyText(new URL(`/tasks/${current.id}`, prefix).href) },
+			current && { icon: 'pen', text: text('tasks.mobile.rename_list'), action: () => renameList(current) },
+			current && {
+				icon: 'share-nodes',
+				text: text('generic.share'),
+				action: () => shareText(exportTasks(current.tasks), current.name),
+			},
+			current && {
+				icon: 'link-horizontal',
+				text: text('tasks.copy_link'),
+				action: () => copyText(new URL(`/tasks/${current.id}`, prefix).href),
+			},
 			current &&
 				hasCompleted && {
-					icon: circle,
+					icon: 'regular/circle',
 					text: text('tasks.mark_all_pending'),
 					action: async () => {
 						await listAction(sync, current, 'mark_all_pending');
@@ -184,16 +179,16 @@
 				},
 			current &&
 				hasCompleted && {
-					icon: deleteCompletedIcon,
+					icon: 'regular/trash-can-check',
 					text: text('tasks.delete_completed'),
 					action: async () => {
 						await listAction(sync, current, 'delete_completed');
 						toast(text('tasks.toast_delete_completed'));
 					},
 				},
-			debug && current && { icon: hashtag, text: text('tasks.copy_id'), action: () => copyText(current.id) },
-			{ icon: gear, text: text('generic.preferences'), action: editPreferences },
-			current && { icon: trash, text: text('tasks.mobile.delete_list'), danger: true, action: () => removeList(current) }
+			debug && current && { icon: 'hashtag', text: text('tasks.copy_id'), action: () => copyText(current.id) },
+			{ icon: 'gear', text: text('generic.preferences'), action: editPreferences },
+			current && { icon: 'trash', text: text('tasks.mobile.delete_list'), danger: true, action: () => removeList(current) }
 		);
 	}
 
@@ -202,13 +197,13 @@
 		return showMenu(
 			{ header: task.summary || text('tasks.mobile.untitled') },
 			{
-				icon: subtaskIcon,
+				icon: 'arrow-turn-down-right',
 				text: text('tasks.add_subtask'),
 				action: async () => edit(await addTask(sync, task.listId, { summary: '', parentId: task.id }), true),
 			},
-			debug && { icon: hashtag, text: text('tasks.copy_id'), action: () => copyText(task.id) },
+			debug && { icon: 'hashtag', text: text('tasks.copy_id'), action: () => copyText(task.id) },
 			{
-				icon: trash,
+				icon: 'trash',
 				text: text('generic.delete'),
 				danger: true,
 				action: async () => {
@@ -224,7 +219,7 @@
 <gridLayout rows="auto, auto, *" class="Tasks">
 	<AppHeader row="0" title={text('app_name.tasks')} {account} {sync} refresh={loader.run}>
 		<gridLayout class="header-action" verticalAlignment="middle" ontap={() => attempt(menu)}>
-			<Icon icon={ellipsis} size={20} />
+			<Icon i="ellipsis-vertical" size={20} />
 		</gridLayout>
 	</AppHeader>
 
@@ -234,7 +229,7 @@
 				<label text={tab.name} class={tab.id == store.selected ? 'tab selected' : 'tab'} ontap={() => (store.selected = tab.id)} />
 			{/each}
 			<gridLayout rows="auto" columns="auto, auto" class="tab" ontap={() => attempt(newList)}>
-				<Icon col="0" icon={plus} size={14} verticalAlignment="middle" />
+				<Icon col="0" i="plus" size={14} verticalAlignment="middle" />
 				<label col="1" text={text('tasks.new_list')} marginLeft={6} />
 			</gridLayout>
 		</stackLayout>
@@ -261,7 +256,7 @@
 						{:else}
 							<gridLayout rows="auto" columns="*, auto" class="completed-heading" ontap={() => (expanded = !expanded)}>
 								<label col="0" text={text('tasks.completed_heading', { count: row.count })} />
-								<Icon col="1" icon={row.expanded ? chevronDown : chevronRight} size={14} verticalAlignment="middle" />
+								<Icon col="1" i={row.expanded ? 'chevron-down' : 'chevron-right'} size={14} verticalAlignment="middle" />
 							</gridLayout>
 						{/if}
 					{/each}
@@ -278,7 +273,7 @@
 		{/if}
 
 		{#if list}
-			<FloatingButton icon={plus} ontap={newTask} />
+			<FloatingButton icon="plus" ontap={newTask} />
 		{/if}
 	</gridLayout>
 </gridLayout>

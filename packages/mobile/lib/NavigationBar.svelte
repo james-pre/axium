@@ -4,7 +4,7 @@
 -->
 
 <script lang="ts" generics="Destination extends string">
-	import type { IconData } from '@axium/mobile/icons';
+	import type { IconName } from '@axium/client/icons';
 	import type { AndroidOverflowInsetData, EventData, Page, View } from '@nativescript/core';
 	import { AccessibilityRole } from '@nativescript/core';
 	import Icon from './Icon.svelte';
@@ -15,7 +15,7 @@
 		onselect,
 		...rest
 	}: {
-		destinations: { id: Destination; icon: IconData; /** Read by screen readers */ label: string }[];
+		destinations: { id: Destination; icon: IconName; /** Read by screen readers */ label: string }[];
 		selected: Destination;
 		/** Runs when a destination is tapped, including the selected one */
 		onselect(id: Destination): void;
@@ -59,7 +59,7 @@
 			ontap={() => onselect(destination.id)}
 		>
 			<gridLayout rows="auto" class="indicator" horizontalAlignment="center">
-				<Icon icon={destination.icon} size={22} class={destination.id == selected ? 'accent' : ''} horizontalAlignment="center" />
+				<Icon i={destination.icon} size={22} class={destination.id == selected ? 'accent' : ''} horizontalAlignment="center" />
 			</gridLayout>
 		</gridLayout>
 	{/each}

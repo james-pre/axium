@@ -1,6 +1,5 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import type { Snippet } from 'svelte';
 
 	const { title, onmore, children }: { title: string; /** Opens the full list */ onmore?(): void; children: Snippet } = $props();
@@ -10,7 +9,7 @@
 	<gridLayout rows="auto" columns="auto, auto, *" class="carousel-heading" ontap={() => onmore?.()}>
 		<label col="0" class="carousel-title" text={title} />
 		{#if onmore}
-			<Icon col="1" icon={chevronRight} size={13} class="accent" verticalAlignment="middle" marginLeft={8} />
+			<Icon col="1" i="chevron-right" size={13} class="accent" verticalAlignment="middle" marginLeft={8} />
 		{/if}
 	</gridLayout>
 	<scrollView orientation="horizontal" scrollBarIndicatorVisible={false}>

@@ -1,11 +1,7 @@
 <script lang="ts">
 	import type { Phase } from '@axium/ai/client/voice';
+	import type { IconName } from '@axium/client/icons';
 	import Icon from '@axium/mobile/components/Icon';
-	import type { IconData } from '@axium/mobile/icons';
-	import ellipsis from '@axium/mobile/icons/ellipsis';
-	import microphone from '@axium/mobile/icons/microphone';
-	import volume from '@axium/mobile/icons/volume-high';
-	import waveform from '@axium/mobile/icons/waveform-lines';
 	import { onBack } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -23,12 +19,12 @@
 
 	const { conversation } = voice.state;
 
-	const icons: Record<Phase, IconData> = {
-		idle: microphone,
-		listening: waveform,
-		transcribing: ellipsis,
-		responding: ellipsis,
-		speaking: volume,
+	const icons: Record<Phase, IconName> = {
+		idle: 'microphone',
+		listening: 'waveform-lines',
+		transcribing: 'ellipsis',
+		responding: 'ellipsis',
+		speaking: 'volume-high',
 	};
 
 	function press(): void {
@@ -68,7 +64,7 @@
 			accessibilityLabel={text(`ai.voice.action.${conversation.phase}`)}
 			ontap={press}
 		>
-			<Icon icon={icons[conversation.phase]} size={30} horizontalAlignment="center" verticalAlignment="middle" />
+			<Icon i={icons[conversation.phase]} size={30} horizontalAlignment="center" verticalAlignment="middle" />
 		</gridLayout>
 	</gridLayout>
 	<label

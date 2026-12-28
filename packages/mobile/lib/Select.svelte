@@ -1,5 +1,4 @@
 <script lang="ts" generics="T">
-	import chevron from '@axium/mobile/icons/chevron-down';
 	import { showMenu, type MenuEntry } from '@axium/mobile/ui';
 	import Icon from './Icon.svelte';
 
@@ -51,5 +50,5 @@
 	ontap={() => isEnabled && open()}
 >
 	<label col="0" text={selected?.label ?? ''} marginRight={compact ? 8 : 0} />
-	<Icon col="1" icon={chevron} size={14} verticalAlignment="middle" />
+	<Icon col="1" i="chevron-down" size={14} verticalAlignment="middle" />
 </gridLayout>

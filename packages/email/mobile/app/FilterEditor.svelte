@@ -5,7 +5,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
-	import check from '@axium/mobile/icons/check';
 	import { confirmAction } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { store, updateSettings } from './store.svelte';
@@ -53,7 +52,7 @@
 
 <Overlay title={text(id ? 'email.settings.filter_edit' : 'email.settings.filter_add')} onclose={close} {...rest}>
 	{#snippet actions()}
-		<IconButton icon={check} class="accent" label={text('email.settings.save')} ontap={save} />
+		<IconButton icon="check" class="accent" label={text('email.settings.save')} ontap={save} />
 	{/snippet}
 
 	<scrollView>

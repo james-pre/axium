@@ -1,7 +1,5 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import circleCheck from '@axium/mobile/icons/regular/circle-check';
-	import circle from '@axium/mobile/icons/regular/circle';
 	import { attempt } from '@axium/mobile/ui';
 	import type { Task } from '@axium/tasks/common';
 	import { text } from '@james-pre/locales';
@@ -44,7 +42,7 @@
 		verticalAlignment={active ? 'top' : 'middle'}
 		ontap={mirror ? undefined : ontoggle}
 	>
-		<Icon icon={task.completed ? circleCheck : circle} size={22} class={task.completed ? 'accent' : ''} />
+		<Icon i={task.completed ? 'regular/circle-check' : 'regular/circle'} size={22} class={task.completed ? 'accent' : ''} />
 	</gridLayout>
 	{#if active}
 		<TaskEditor col="1" {task} {isNew} {ondone} />

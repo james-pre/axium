@@ -4,17 +4,11 @@
 -->
 
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { KinoOfflineTarget } from '@axium/kino/common';
 	import { offline, offlineStatus, offlineText } from '@axium/kino/offline';
 	import Icon from '@axium/mobile/components/Icon';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
-	import arrowRotateRight from '@axium/mobile/icons/arrow-rotate-right';
-	import circleArrowDown from '@axium/mobile/icons/circle-arrow-down';
-	import circleCheck from '@axium/mobile/icons/circle-check';
-	import circleExclamation from '@axium/mobile/icons/circle-exclamation';
-	import clock from '@axium/mobile/icons/clock';
-	import sliders from '@axium/mobile/icons/sliders';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
@@ -34,7 +28,12 @@
 		return status.state == 'ready' && !isPart ? text('kino.offline.some', { count: status.total }) : offlineText(status);
 	});
 
-	const icons = { ready: circleCheck, failed: circleExclamation, waiting: clock, downloading: circleArrowDown };
+	const icons = {
+		ready: 'circle-check',
+		failed: 'circle-exclamation',
+		waiting: 'clock',
+		downloading: 'circle-arrow-down',
+	} satisfies Record<string, IconName>;
 
 	async function add(): Promise<void> {
 		if (isPreparing) return;
@@ -62,13 +61,13 @@
 		return showMenu(
 			{ header: status.detail ?? label },
 			status.state == 'failed' && {
-				icon: arrowRotateRight,
+				icon: 'arrow-rotate-right',
 				text: text('kino.offline.retry'),
 				action: () => offline.retry(items),
 			},
-			!isPart && { icon: circleArrowDown, text: text('kino.offline.add_rest'), action: add },
-			{ icon: sliders, text: text('kino.offline.manage'), action: () => screens.push({ kind: 'offline' }) },
-			{ icon: trash, danger: true, text: text('kino.offline.remove'), action: remove }
+			!isPart && { icon: 'circle-arrow-down', text: text('kino.offline.add_rest'), action: add },
+			{ icon: 'sliders', text: text('kino.offline.manage'), action: () => screens.push({ kind: 'offline' }) },
+			{ icon: 'trash', danger: true, text: text('kino.offline.remove'), action: remove }
 		);
 	}
 </script>
@@ -89,7 +88,7 @@
 	{:else}
 		<Icon
 			col="0"
-			icon={status ? icons[status.state] : circleArrowDown}
+			i={status ? icons[status.state] : 'circle-arrow-down'}
 			size={18}
 			class={status?.state == 'failed' ? 'danger' : status?.state == 'ready' ? 'accent' : ''}
 			verticalAlignment="middle"

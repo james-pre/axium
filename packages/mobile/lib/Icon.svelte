@@ -1,13 +1,14 @@
 <script lang="ts">
-	import { iconImage, type IconData } from '@axium/mobile/icons';
+	import type { IconName } from '@axium/client/icons';
+	import { iconImage } from '@axium/mobile/icons';
 
 	const {
-		icon,
+		i,
 		size = 20,
 		class: className = '',
 		...rest
 	}: {
-		icon: IconData;
+		i: IconName;
 		/** Width and height, in device-independent pixels */
 		size?: number;
 		class?: string;
@@ -15,4 +16,4 @@
 	} = $props();
 </script>
 
-<image {...rest} class="Icon {className}" src={iconImage(icon, size)} width={size} height={size} />
+<image {...rest} class="Icon {className}" src={iconImage(i, size)} width={size} height={size} />

@@ -5,8 +5,6 @@
 	import FloatingButton from '@axium/mobile/components/FloatingButton';
 	import IconButton from '@axium/mobile/components/IconButton';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
-	import gear from '@axium/mobile/icons/gear';
-	import plus from '@axium/mobile/icons/plus';
 	import { Loader } from '@axium/mobile/loader.svelte';
 	import { syncWhileOpen } from '@axium/mobile/sync';
 	import { attempt } from '@axium/mobile/ui';
@@ -52,7 +50,7 @@
 <gridLayout class="Contacts">
 	<gridLayout rows="auto, auto, *">
 		<AppHeader row="0" title={text('app_name.contacts')} {account} {sync} refresh={loader.run}>
-			<IconButton icon={gear} label={text('contacts.mobile.settings')} ontap={() => screens.push({ kind: 'settings' })} />
+			<IconButton icon="gear" label={text('contacts.mobile.settings')} ontap={() => screens.push({ kind: 'settings' })} />
 		</AppHeader>
 
 		{#if store.ready}
@@ -84,7 +82,7 @@
 		{#if store.ready}
 			<FloatingButton
 				row="2"
-				icon={plus}
+				icon="plus"
 				accessibilityLabel={text('contacts.new_button')}
 				ontap={() => screens.push({ kind: 'editor', id: null })}
 			/>

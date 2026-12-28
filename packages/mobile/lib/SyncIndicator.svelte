@@ -1,10 +1,6 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { SyncStatus, SyncStore } from '@axium/client/sync';
-	import type { IconData } from '@axium/mobile/icons';
-	import cloudArrowDown from '@axium/mobile/icons/regular/cloud-arrow-down';
-	import cloudArrowUp from '@axium/mobile/icons/regular/cloud-arrow-up';
-	import cloudCheck from '@axium/mobile/icons/regular/cloud-check';
-	import cloudSlash from '@axium/mobile/icons/regular/cloud-slash';
 	import { attempt } from '@axium/mobile/ui';
 	import { onDestroy } from 'svelte';
 	import Icon from './Icon.svelte';
@@ -21,11 +17,11 @@
 	} = $props();
 
 	const icons = {
-		synced: cloudCheck,
-		offline: cloudSlash,
-		downloading: cloudArrowDown,
-		uploading: cloudArrowUp,
-	} satisfies Record<SyncStatus, IconData>;
+		synced: 'regular/cloud-check',
+		offline: 'regular/cloud-slash',
+		downloading: 'regular/cloud-arrow-down',
+		uploading: 'regular/cloud-arrow-up',
+	} satisfies Record<SyncStatus, IconName>;
 
 	let status = $state(store.status),
 		pending = $state(store.pendingCount);
@@ -37,7 +33,7 @@
 	{#if status == 'offline' && pending}
 		<label col="0" class="subtle pending" text={String(pending)} verticalAlignment="middle" />
 	{/if}
-	<Icon col="1" icon={icons[status]} size={20} class={status == 'offline' ? 'subtle' : ''} />
+	<Icon col="1" i={icons[status]} size={20} class={status == 'offline' ? 'subtle' : ''} />
 </gridLayout>
 
 <style>

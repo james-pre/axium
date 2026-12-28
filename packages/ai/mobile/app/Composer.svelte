@@ -7,20 +7,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import ProgressRing from '@axium/mobile/components/ProgressRing';
 	import { pickFiles, pickPhotos, takePhoto } from '@axium/mobile/files';
-	import arrowUp from '@axium/mobile/icons/arrow-up';
-	import camera from '@axium/mobile/icons/camera';
-	import check from '@axium/mobile/icons/check';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import image from '@axium/mobile/icons/image';
-	import lightbulb from '@axium/mobile/icons/lightbulb';
-	import microphone from '@axium/mobile/icons/microphone';
-	import paperclip from '@axium/mobile/icons/paperclip';
-	import pen from '@axium/mobile/icons/pen';
-	import plus from '@axium/mobile/icons/plus';
-	import server from '@axium/mobile/icons/server';
-	import stop from '@axium/mobile/icons/stop';
-	import waveform from '@axium/mobile/icons/waveform-lines';
-	import xmark from '@axium/mobile/icons/xmark';
 	import type { SharedContent } from '@axium/mobile/sharing';
 	import { attempt, errorMessage, focusField, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -205,11 +191,11 @@
 	function add(): Promise<void> {
 		const attach = conversationId && !editing ? conversationId : null;
 		return showMenu(
-			attach && { icon: camera, text: text('ai.mobile.take_photo'), action: async () => uploads.add(await takePhoto(), attach) },
-			attach && { icon: image, text: text('ai.mobile.add_photos'), action: async () => uploads.add(await pickPhotos(), attach) },
-			attach && { icon: paperclip, text: text('ai.attachments.add'), action: async () => uploads.add(await pickFiles(), attach) },
+			attach && { icon: 'camera', text: text('ai.mobile.take_photo'), action: async () => uploads.add(await takePhoto(), attach) },
+			attach && { icon: 'image', text: text('ai.mobile.add_photos'), action: async () => uploads.add(await pickPhotos(), attach) },
+			attach && { icon: 'paperclip', text: text('ai.attachments.add'), action: async () => uploads.add(await pickFiles(), attach) },
 			isAdmin && {
-				icon: server,
+				icon: 'server',
 				text: text('ai.system_message.toggle'),
 				selected: asSystem,
 				action: () => (asSystem = !asSystem),
@@ -245,7 +231,7 @@
 	{:else}
 		{#if editing || asSystem}
 			<gridLayout columns="auto, *, auto" class="mode">
-				<Icon col="0" icon={editing ? pen : server} size={13} class="accent" verticalAlignment="middle" />
+				<Icon col="0" i={editing ? 'pen' : 'server'} size={13} class="accent" verticalAlignment="middle" />
 				<label
 					col="1"
 					class="mode-label"
@@ -254,7 +240,7 @@
 				/>
 				<IconButton
 					col="2"
-					icon={xmark}
+					icon="xmark"
 					size={14}
 					label={text('generic.cancel')}
 					ontap={() => (editing ? oncanceledit() : (asSystem = false))}
@@ -268,7 +254,7 @@
 					{#each uploads.items as upload (upload.id)}
 						<gridLayout columns="auto, auto, auto, auto" class="upload">
 							{#if upload.attachment}
-								<Icon col="0" icon={iconForFile(upload.name)} size={14} verticalAlignment="middle" />
+								<Icon col="0" i={iconForFile(upload.name)} size={14} verticalAlignment="middle" />
 							{:else}
 								<ProgressRing col="0" value={upload.progress} size={14} verticalAlignment="middle" />
 							{/if}
@@ -276,7 +262,7 @@
 							<label col="2" class="subtle upload-size" text={upload.size.toLocaleString()} verticalAlignment="middle" />
 							<IconButton
 								col="3"
-								icon={xmark}
+								icon="xmark"
 								size={12}
 								label={text('ai.attachments.remove')}
 								ontap={() => uploads.remove(upload)}
@@ -303,7 +289,7 @@
 
 		<gridLayout columns="auto, *, auto" class="controls">
 			{#if (conversationId && !editing) || isAdmin}
-				<IconButton col="0" icon={plus} label={text('ai.mobile.add')} ontap={add} />
+				<IconButton col="0" icon="plus" label={text('ai.mobile.add')} ontap={add} />
 			{/if}
 
 			<flexboxLayout col="1" alignItems="center" visibility={recording ? 'collapse' : 'visible'}>
@@ -315,7 +301,7 @@
 					ontap={() => attempt(chooseModel)}
 				/>
 				<gridLayout columns="auto" class="chevron" flexShrink={0} ontap={() => attempt(chooseModel)}>
-					<Icon icon={chevronDown} size={10} class="subtle" verticalAlignment="middle" />
+					<Icon i="chevron-down" size={10} class="subtle" verticalAlignment="middle" />
 				</gridLayout>
 				<gridLayout
 					flexShrink={0}
@@ -326,7 +312,7 @@
 					accessibilityLabel={text('ai.reasoning')}
 					ontap={() => attempt(chooseReasoning)}
 				>
-					<Icon col="0" icon={lightbulb} size={14} class={choices.enabled ? 'accent' : ''} verticalAlignment="middle" />
+					<Icon col="0" i="lightbulb" size={14} class={choices.enabled ? 'accent' : ''} verticalAlignment="middle" />
 					{#if choices.options.length && choices.value != 'default'}
 						<label col="1" class="reasoning" text={reasoningLabel ?? ''} verticalAlignment="middle" />
 					{/if}
@@ -335,15 +321,15 @@
 
 			<stackLayout col="2" orientation="horizontal">
 				{#if recording}
-					<IconButton icon={xmark} label={text('ai.voice.cancel')} ontap={cancelDictation} />
-					<IconButton icon={check} class="accent" label={text('ai.voice.finish')} ontap={finishDictation} />
+					<IconButton icon="xmark" label={text('ai.voice.cancel')} ontap={cancelDictation} />
+					<IconButton icon="check" class="accent" label={text('ai.voice.finish')} ontap={finishDictation} />
 				{:else if transcribing}
 					<ProgressRing size={20} margin="10 12" verticalAlignment="middle" />
 				{:else if voice.state.available.dictation && !editing}
 					{#if voice.state.available.speech && !content.trim()}
-						<IconButton icon={waveform} label={text('ai.voice.conversation')} ontap={() => voice.startConversation()} />
+						<IconButton icon="waveform-lines" label={text('ai.voice.conversation')} ontap={() => voice.startConversation()} />
 					{/if}
-					<IconButton icon={microphone} label={text('ai.voice.dictate')} ontap={startDictation} />
+					<IconButton icon="microphone" label={text('ai.voice.dictate')} ontap={startDictation} />
 				{/if}
 				<gridLayout
 					class={generating || canSend ? 'send' : 'send disabled'}
@@ -356,7 +342,7 @@
 					{#if sending}
 						<ProgressRing size={18} horizontalAlignment="center" verticalAlignment="middle" />
 					{:else}
-						<Icon icon={generating ? stop : arrowUp} size={18} horizontalAlignment="center" verticalAlignment="middle" />
+						<Icon i={generating ? 'stop' : 'arrow-up'} size={18} horizontalAlignment="center" verticalAlignment="middle" />
 					{/if}
 				</gridLayout>
 			</stackLayout>

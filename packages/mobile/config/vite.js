@@ -2,7 +2,6 @@ import { svelteConfig } from '@nativescript/vite/svelte';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, mergeConfig } from 'vite';
-import { axiumIcons } from './icons.js';
 import { nativeTheme } from './theme.js';
 import { webPages } from './webPage.js';
 
@@ -41,7 +40,7 @@ function isCoreAlias(alias) {
  */
 function axiumViteConfig({ mode }) {
 	const config = mergeConfig(svelteConfig({ mode }), {
-		plugins: [axiumPolyfills(), axiumIcons(), webPages()],
+		plugins: [axiumPolyfills(), webPages()],
 		resolve: { preserveSymlinks: false },
 		css: { postcss: { plugins: [nativeTheme()] } },
 	});

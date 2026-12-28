@@ -2,15 +2,6 @@ import type { SyncStore } from '@axium/client/sync';
 import { format } from '@axium/contacts/client';
 import { toVCard, type Address, type Contact } from '@axium/contacts';
 import { saveToDownloads, shareFile, writeCacheFile } from '@axium/mobile/files';
-import fileExport from '@axium/mobile/icons/file-export';
-import pencil from '@axium/mobile/icons/pencil';
-import phone from '@axium/mobile/icons/phone';
-import envelope from '@axium/mobile/icons/regular/envelope';
-import locationDot from '@axium/mobile/icons/regular/location-dot';
-import message from '@axium/mobile/icons/regular/message';
-import shareNodes from '@axium/mobile/icons/share-nodes';
-import trash from '@axium/mobile/icons/trash';
-import upload from '@axium/mobile/icons/upload';
 import { pickPhoto } from '@axium/mobile/photo';
 import { confirmAction, openLink, showMenu, toast, type MenuItem } from '@axium/mobile/ui';
 import { text } from '@james-pre/locales';
@@ -31,27 +22,34 @@ export function reachActions(contact: Contact): (MenuItem & { id: string })[] {
 	const email = byDefault(contact.emails);
 	const address = byDefault(contact.addresses);
 
-	return [
+	const actions: ((MenuItem & { id: string }) | undefined)[] = [
 		number && {
 			id: 'call',
-			icon: phone,
+			icon: 'phone',
 			text: text('contacts.mobile.call'),
 			action: () => openLink('tel:' + dialedNumber(number)),
 		},
 		number && {
 			id: 'message',
-			icon: message,
+			icon: 'regular/message',
 			text: text('contacts.mobile.message'),
 			action: () => openLink('smsto:' + dialedNumber(number)),
 		},
-		email && { id: 'email', icon: envelope, text: text('contacts.list.email'), action: () => openLink('mailto:' + email.email) },
+		email && {
+			id: 'email',
+			icon: 'regular/envelope',
+			text: text('contacts.list.email'),
+			action: () => openLink('mailto:' + email.email),
+		},
 		address && {
 			id: 'directions',
-			icon: locationDot,
+			icon: 'regular/location-dot',
 			text: text('contacts.mobile.directions'),
 			action: () => openLink(mapLink(address)),
 		},
-	].filter(action => !!action);
+	];
+
+	return actions.filter(action => !!action);
 }
 
 function vCardFile(contact: Contact): { path: string; name: string } {
@@ -77,11 +75,11 @@ export function contactMenu(contact: Contact, { sync, onedit, ondelete, reach }:
 	return showMenu(
 		{ header: format.name(contact) || text('contacts.mobile.unnamed') },
 		...(reach ? reachActions(contact) : []),
-		{ icon: pencil, text: text('contacts.edit'), action: onedit },
-		{ icon: shareNodes, text: text('contacts.mobile.share'), action: () => shareFile(vCardFile(contact).path, vCardType) },
-		{ icon: fileExport, text: text('contacts.export'), action: () => exportContact(contact) },
+		{ icon: 'pencil', text: text('contacts.edit'), action: onedit },
+		{ icon: 'share-nodes', text: text('contacts.mobile.share'), action: () => shareFile(vCardFile(contact).path, vCardType) },
+		{ icon: 'file-export', text: text('contacts.export'), action: () => exportContact(contact) },
 		{
-			icon: trash,
+			icon: 'trash',
 			text: text('contacts.delete'),
 			danger: true,
 			async action() {
@@ -106,9 +104,9 @@ export async function changePicture(sync: SyncStore, contact: Contact): Promise<
 	if (!contact.hasPicture) return await replace();
 
 	await showMenu(
-		{ icon: upload, text: text('contacts.image.update'), action: replace },
+		{ icon: 'upload', text: text('contacts.image.update'), action: replace },
 		{
-			icon: trash,
+			icon: 'trash',
 			text: text('contacts.image.remove'),
 			danger: true,
 			async action() {

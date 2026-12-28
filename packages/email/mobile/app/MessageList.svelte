@@ -17,12 +17,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import LoadStatus from '@axium/mobile/components/LoadStatus';
 	import SearchField from '@axium/mobile/components/SearchField';
-	import bars from '@axium/mobile/icons/bars';
-	import checkDouble from '@axium/mobile/icons/check-double';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import pen from '@axium/mobile/icons/pen';
-	import trash from '@axium/mobile/icons/trash';
-	import xmark from '@axium/mobile/icons/xmark';
 	import type { Loader } from '@axium/mobile/loader.svelte';
 	import { attempt, clearFloatingButton, haptic, onBack, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
@@ -121,19 +115,19 @@
 <gridLayout rows="auto, auto, *" {...rest}>
 	{#if selected.length}
 		<gridLayout row="0" columns="auto, *, auto, auto, auto" class="selection">
-			<IconButton col="0" icon={xmark} label={text('email.clear_selection')} ontap={() => selection.clear()} />
+			<IconButton col="0" icon="xmark" label={text('email.clear_selection')} ontap={() => selection.clear()} />
 			<label col="1" class="selected" text={text('email.selected', { count: selected.length })} verticalAlignment="middle" />
 			<IconButton
 				col="2"
-				icon={checkDouble}
+				icon="check-double"
 				label={text('email.select_all')}
 				ontap={() => emails.forEach(({ id }) => selection.add(id))}
 			/>
-			<IconButton col="3" icon={trash} label={text('generic.delete')} ontap={remove} />
+			<IconButton col="3" icon="trash" label={text('generic.delete')} ontap={remove} />
 			{#if view != 'drafts'}
 				<IconButton
 					col="4"
-					icon={ellipsis}
+					icon="ellipsis-vertical"
 					label={text('mobile.more')}
 					ontap={() => showMenu(...messageActions(selected, affectedIds(selected), () => selection.clear()))}
 				/>
@@ -141,7 +135,7 @@
 		</gridLayout>
 	{:else}
 		<gridLayout row="0" columns="auto, *" class="header">
-			<IconButton col="0" icon={bars} label={text('email.mobile.menu')} ontap={chooseView} />
+			<IconButton col="0" icon="bars" label={text('email.mobile.menu')} ontap={chooseView} />
 			<AppHeader col="1" title={mailboxTitle} {account} {sync} refresh={loader.run} ontitle={chooseView} paddingLeft={4} />
 		</gridLayout>
 	{/if}
@@ -194,7 +188,7 @@
 	{/if}
 
 	{#if !selection.size}
-		<FloatingButton row="2" icon={pen} accessibilityLabel={text('email.compose')} ontap={compose} />
+		<FloatingButton row="2" icon="pen" accessibilityLabel={text('email.compose')} ontap={compose} />
 	{/if}
 </gridLayout>
 

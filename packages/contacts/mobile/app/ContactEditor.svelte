@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { SyncStore } from '@axium/client/sync';
 	import { format } from '@axium/contacts/client';
 	import { Init, type Address, type Contact, type Custom, type Email, type Phone, type SigDate } from '@axium/contacts/common';
@@ -8,22 +9,6 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
-	import type { IconData } from '@axium/mobile/icons';
-	import cakeCandles from '@axium/mobile/icons/cake-candles';
-	import chevronDown from '@axium/mobile/icons/chevron-down';
-	import chevronUp from '@axium/mobile/icons/chevron-up';
-	import linkSimple from '@axium/mobile/icons/link-simple';
-	import phoneIcon from '@axium/mobile/icons/phone';
-	import plus from '@axium/mobile/icons/plus';
-	import buildings from '@axium/mobile/icons/regular/buildings';
-	import calendarDay from '@axium/mobile/icons/regular/calendar-day';
-	import circleNodes from '@axium/mobile/icons/regular/circle-nodes';
-	import envelope from '@axium/mobile/icons/regular/envelope';
-	import inputText from '@axium/mobile/icons/regular/input-text';
-	import locationDot from '@axium/mobile/icons/regular/location-dot';
-	import noteIcon from '@axium/mobile/icons/regular/note';
-	import user from '@axium/mobile/icons/user';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, confirmAction, focusField } from '@axium/mobile/ui';
 	import { countryName, text, zod } from '@james-pre/locales';
 	import { type Snippet } from 'svelte';
@@ -197,15 +182,15 @@
 	/>
 {/snippet}
 
-{#snippet section(icon: IconData, content: Snippet, toggle?: { open: boolean; action(): void })}
+{#snippet section(icon: IconName, content: Snippet, toggle?: { open: boolean; action(): void })}
 	<gridLayout rows="auto" columns="40, *" class="section">
-		<Icon col="0" {icon} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={16} />
+		<Icon col="0" i={icon} size={18} horizontalAlignment="left" verticalAlignment="top" marginTop={16} />
 		<stackLayout col="1">{@render content()}</stackLayout>
 		{#if toggle}
 			<IconButton
 				col="1"
 				horizontalAlignment="right"
-				icon={toggle.open ? chevronUp : chevronDown}
+				icon={toggle.open ? 'chevron-up' : 'chevron-down'}
 				label={text(toggle.open ? 'contacts.init.show_less' : 'contacts.init.show_more')}
 				size={16}
 				verticalAlignment="top"
@@ -221,7 +206,7 @@
 		<stackLayout col="0">{@render content()}</stackLayout>
 		<IconButton
 			col="1"
-			icon={xmark}
+			icon="xmark"
 			label={text('contacts.mobile.remove')}
 			size={16}
 			verticalAlignment="top"
@@ -233,12 +218,12 @@
 
 {#snippet add(label: string, action: () => unknown)}
 	<gridLayout rows="auto" columns="auto, *" class="add" ontap={() => attempt(action)}>
-		<Icon col="0" icon={plus} size={14} class="accent" verticalAlignment="middle" />
+		<Icon col="0" i="plus" size={14} class="accent" verticalAlignment="middle" />
 		<label col="1" text={label} verticalAlignment="middle" />
 	</gridLayout>
 {/snippet}
 
-<Overlay title={contact ? text('contacts.edit') : text('contacts.new_button')} icon={xmark} onclose={close} {...rest}>
+<Overlay title={contact ? text('contacts.edit') : text('contacts.new_button')} icon="xmark" onclose={close} {...rest}>
 	{#snippet actions()}
 		<button class="save" text={text('contacts.init.save')} isEnabled={!saving} opacity={saving ? 0.5 : 1} ontap={save} />
 	{/snippet}
@@ -258,14 +243,14 @@
 					{#if moreNames || texts.suffix}{@render field('suffix')}{/if}
 					{#if moreNames || texts.nickname}{@render field('nickname')}{/if}
 				{/snippet}
-				{@render section(user, names, { open: moreNames, action: () => (moreNames = !moreNames) })}
+				{@render section('user', names, { open: moreNames, action: () => (moreNames = !moreNames) })}
 
 				{#snippet job()}
 					{@render field('company')}
 					{@render field('jobTitle')}
 					{#if moreJob || texts.department}{@render field('department')}{/if}
 				{/snippet}
-				{@render section(buildings, job, { open: moreJob, action: () => (moreJob = !moreJob) })}
+				{@render section('regular/buildings', job, { open: moreJob, action: () => (moreJob = !moreJob) })}
 
 				{#snippet phoneFields()}
 					{#each phones as phone, i (phone)}
@@ -277,7 +262,7 @@
 					{/each}
 					{@render add(text('contacts.init.add.phones'), () => phones.push({ written: '', saved: null, label: null }))}
 				{/snippet}
-				{@render section(phoneIcon, phoneFields)}
+				{@render section('phone', phoneFields)}
 
 				{#snippet emailFields()}
 					{#each emails as email, i (email)}
@@ -289,7 +274,7 @@
 					{/each}
 					{@render add(text('contacts.init.add.emails'), () => emails.push({}))}
 				{/snippet}
-				{@render section(envelope, emailFields)}
+				{@render section('regular/envelope', emailFields)}
 
 				{#snippet addressFields()}
 					{#each addresses as address, i (address)}
@@ -327,13 +312,13 @@
 						addresses.push({ country: deviceCountry() as Address['country'] })
 					)}
 				{/snippet}
-				{@render section(locationDot, addressFields)}
+				{@render section('regular/location-dot', addressFields)}
 
 				{#snippet birthdayFields()}
 					<label class="subtle field-label" text={text('contacts.mobile.birthday')} />
 					<DateFields marginRight={40} bind:day={birthday.day} bind:month={birthday.month} bind:year={birthday.year} />
 				{/snippet}
-				{@render section(cakeCandles, birthdayFields)}
+				{@render section('cake-candles', birthdayFields)}
 
 				{#if detailed}
 					{#snippet relationshipFields()}
@@ -350,7 +335,7 @@
 						{/each}
 						{@render add(text('contacts.init.add.relationships'), () => (picking = true))}
 					{/snippet}
-					{@render section(circleNodes, relationshipFields)}
+					{@render section('regular/circle-nodes', relationshipFields)}
 
 					{#snippet dateFields()}
 						{#each dates as date, i (date)}
@@ -362,7 +347,7 @@
 						{/each}
 						{@render add(text('contacts.init.add.dates'), () => dates.push({}))}
 					{/snippet}
-					{@render section(calendarDay, dateFields)}
+					{@render section('regular/calendar-day', dateFields)}
 
 					{#snippet urlFields()}
 						{#each urls as item, i (item)}
@@ -373,7 +358,7 @@
 						{/each}
 						{@render add(text('contacts.init.add.urls'), () => urls.push({ url: '' }))}
 					{/snippet}
-					{@render section(linkSimple, urlFields)}
+					{@render section('link-simple', urlFields)}
 
 					{#snippet customFields()}
 						{#each custom as item, i (item)}
@@ -385,13 +370,13 @@
 						{/each}
 						{@render add(text('contacts.init.add.custom'), () => custom.push({}))}
 					{/snippet}
-					{@render section(inputText, customFields)}
+					{@render section('regular/input-text', customFields)}
 				{/if}
 
 				{#snippet notes()}
 					<textView class="field spaced" bind:text={texts.notes} hint={labelOf('notes')} />
 				{/snippet}
-				{@render section(noteIcon, notes)}
+				{@render section('regular/note', notes)}
 
 				<button
 					class="secondary"

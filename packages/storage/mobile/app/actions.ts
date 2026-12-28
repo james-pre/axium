@@ -2,16 +2,7 @@ import { NetworkError, prefix } from '@axium/client/requests';
 import type { AccountInfo } from '@axium/mobile/account';
 import { downloadFile, openFile, pickFiles, saveToDownloads, type PickedFile } from '@axium/mobile/files';
 import { showForm } from '@axium/mobile/forms';
-import { iconForMime } from '@axium/mobile/icons';
-import download from '@axium/mobile/icons/download';
-import folderArrowUp from '@axium/mobile/icons/folder-arrow-up';
-import hashtag from '@axium/mobile/icons/hashtag';
-import linkHorizontal from '@axium/mobile/icons/link-horizontal';
-import pencil from '@axium/mobile/icons/pencil';
-import rotateLeft from '@axium/mobile/icons/rotate-left';
-import trash from '@axium/mobile/icons/trash';
-import trashCanXmark from '@axium/mobile/icons/trash-can-xmark';
-import uploadIcon from '@axium/mobile/icons/upload';
+import { forMime } from '@axium/core/icons';
 import type { SharedContent } from '@axium/mobile/sharing';
 import { confirmAction, copyText, promptText, showMenu, showMessage, toast, type MenuEntry } from '@axium/mobile/ui';
 import { createDirectory, createItem } from '@axium/storage/client';
@@ -171,9 +162,9 @@ async function newTextFile(parentId: string | null): Promise<void> {
 export function addMenu(parentId: string | null): Promise<void> {
 	return showMenu(
 		{ header: text('storage.Add.text') },
-		{ icon: uploadIcon, text: text('storage.Add.upload'), action: async () => uploadFiles(await pickFiles(), parentId) },
-		{ icon: iconForMime('inode/directory'), text: text('storage.Add.new_folder'), action: () => newFolder(parentId) },
-		{ icon: iconForMime('text/plain'), text: text('storage.Add.plain_text'), action: () => newTextFile(parentId) }
+		{ icon: 'upload', text: text('storage.Add.upload'), action: async () => uploadFiles(await pickFiles(), parentId) },
+		{ icon: forMime('inode/directory'), text: text('storage.Add.new_folder'), action: () => newFolder(parentId) },
+		{ icon: forMime('text/plain'), text: text('storage.Add.plain_text'), action: () => newTextFile(parentId) }
 	);
 }
 
@@ -204,7 +195,7 @@ function itemActions(item: StorageItemMetadata, account: AccountInfo, onremove?:
 	if (item.trashedAt)
 		return [
 			{
-				icon: rotateLeft,
+				icon: 'rotate-left',
 				text: text('page.files.trash_page.restore'),
 				async action() {
 					await updateItem(item, { trash: false });
@@ -213,7 +204,7 @@ function itemActions(item: StorageItemMetadata, account: AccountInfo, onremove?:
 				},
 			},
 			{
-				icon: trashCanXmark,
+				icon: 'trash-can-xmark',
 				text: text('page.files.trash_page.delete'),
 				danger: true,
 				async action() {
@@ -227,13 +218,13 @@ function itemActions(item: StorageItemMetadata, account: AccountInfo, onremove?:
 		];
 
 	return [
-		{ icon: pencil, text: text('storage.generic.rename'), action: () => rename(item) },
-		{ icon: folderArrowUp, text: text('storage.generic.move'), action: () => move(item) },
-		{ icon: download, text: text('storage.generic.download'), action: () => downloadItem(item) },
-		{ icon: linkHorizontal, text: text('storage.List.copy_link'), action: () => copyText(new URL(shortPath(item.id), prefix).href) },
-		account.preferences.debug && { icon: hashtag, text: text('storage.generic.copy_id'), action: () => copyText(item.id) },
+		{ icon: 'pencil', text: text('storage.generic.rename'), action: () => rename(item) },
+		{ icon: 'folder-arrow-up', text: text('storage.generic.move'), action: () => move(item) },
+		{ icon: 'download', text: text('storage.generic.download'), action: () => downloadItem(item) },
+		{ icon: 'link-horizontal', text: text('storage.List.copy_link'), action: () => copyText(new URL(shortPath(item.id), prefix).href) },
+		account.preferences.debug && { icon: 'hashtag', text: text('storage.generic.copy_id'), action: () => copyText(item.id) },
 		{
-			icon: trash,
+			icon: 'trash',
 			text: text('storage.generic.trash'),
 			danger: true,
 			async action() {

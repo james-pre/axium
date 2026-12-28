@@ -5,6 +5,7 @@
 
 <script lang="ts">
 	import { addToACL, removeFromACL, updateACL } from '@axium/client/access';
+	import type { IconName } from '@axium/client/icons';
 	import { userInfo } from '@axium/client/user';
 	import {
 		checkAndMatchACL,
@@ -19,12 +20,6 @@
 		type AccessTarget,
 		type UserPublic,
 	} from '@axium/core';
-	import type { IconData } from '@axium/mobile/icons';
-	import at from '@axium/mobile/icons/at';
-	import ellipsis from '@axium/mobile/icons/ellipsis-vertical';
-	import globe from '@axium/mobile/icons/globe';
-	import hashtag from '@axium/mobile/icons/hashtag';
-	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import Discovery from './Discovery.svelte';
@@ -75,10 +70,10 @@
 		return granted.map(permissionText).join(', ') || text('AccessControlDialog.no_access');
 	}
 
-	function described(control: AccessControl): { label: string; icon: IconData } {
-		if (control.role) return { label: control.role, icon: at };
-		if (control.tag) return { label: control.tag, icon: hashtag };
-		return { label: text('AccessControlDialog.public_target'), icon: globe };
+	function described(control: AccessControl): { label: string; icon: IconName } {
+		if (control.role) return { label: control.role, icon: 'at' };
+		if (control.tag) return { label: control.tag, icon: 'hashtag' };
+		return { label: text('AccessControlDialog.public_target'), icon: 'globe' };
 	}
 
 	async function add(target: AccessTarget, user?: UserPublic): Promise<void> {
@@ -123,7 +118,7 @@
 					customizing = { control, permissions };
 				},
 			},
-			{ icon: trash, text: text('AccessControlDialog.remove'), danger: true, action: () => remove(control) }
+			{ icon: 'trash', text: text('AccessControlDialog.remove'), danger: true, action: () => remove(control) }
 		);
 	}
 
@@ -150,7 +145,7 @@
 					margin="0 20 8 20"
 					placeholder={text('AccessControlDialog.placeholder')}
 					exclude={[item.userId, ...item.acl.map(getTarget)]}
-					others={role => [{ target: '@' + role, label: role, icon: at }]}
+					others={role => [{ target: '@' + role, label: role, icon: 'at' }]}
 					onselect={(target, user) => add(target as AccessTarget, user)}
 				/>
 			{/if}
@@ -170,7 +165,7 @@
 						{@render person(control.user?.name ?? text('generic.unknown'), control.userId, summary(control))}
 					{:else}
 						<gridLayout col="0" class="target" verticalAlignment="middle">
-							<Icon {icon} size={18} horizontalAlignment="center" verticalAlignment="middle" />
+							<Icon i={icon} size={18} horizontalAlignment="center" verticalAlignment="middle" />
 						</gridLayout>
 						<stackLayout col="1" verticalAlignment="middle">
 							<label text={label} />
@@ -180,7 +175,7 @@
 					{#if editable}
 						<IconButton
 							col="2"
-							icon={ellipsis}
+							icon="ellipsis-vertical"
 							label={text('mobile.more')}
 							ontap={() => openMenu(control, control.userId ? (control.user?.name ?? '') : label)}
 						/>
@@ -215,7 +210,7 @@
 			{#if editable && !item.acl.some(control => getTarget(control) === null)}
 				<gridLayout rows="auto" columns="auto, *" class="entry" ontap={() => attempt(() => add(null))}>
 					<gridLayout col="0" class="target">
-						<Icon icon={globe} size={18} class="accent" horizontalAlignment="center" verticalAlignment="middle" />
+						<Icon i="globe" size={18} class="accent" horizontalAlignment="center" verticalAlignment="middle" />
 					</gridLayout>
 					<label col="1" class="add-public" text={text('AccessControlDialog.add_public')} verticalAlignment="middle" />
 				</gridLayout>

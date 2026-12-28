@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { IconData } from '@axium/mobile/icons';
+	import type { IconName } from '@axium/client/icons';
 	import { attempt } from '@axium/mobile/ui';
 	import { AccessibilityRole } from '@nativescript/core';
 	import Icon from './Icon.svelte';
@@ -10,7 +10,7 @@
 		ontap,
 		...rest
 	}: {
-		icon: IconData;
+		icon: IconName;
 		danger?: boolean;
 		ontap(): unknown;
 		[key: string]: unknown;
@@ -26,7 +26,7 @@
 	{...rest}
 	ontap={() => attempt(ontap)}
 >
-	<Icon {icon} size={24} class={danger ? 'danger' : 'accent'} horizontalAlignment="center" verticalAlignment="middle" />
+	<Icon i={icon} size={24} class={danger ? 'danger' : 'accent'} horizontalAlignment="center" verticalAlignment="middle" />
 </gridLayout>
 
 <style>

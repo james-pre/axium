@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { fetchAPI } from '@axium/client/requests';
 	import type { Session } from '@axium/core';
-	import pen from '@axium/mobile/icons/pen';
-	import logoutIcon from '@axium/mobile/icons/right-from-bracket';
 	import { attempt, confirmAction, promptText, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { withElevation } from './passkey';
@@ -42,8 +40,8 @@
 	function manage(session: Session): Promise<void> {
 		return showMenu(
 			{ header: sessionName(session) },
-			{ icon: pen, text: text('generic.rename'), action: () => rename(session) },
-			{ icon: logoutIcon, text: text('generic.logout'), danger: true, action: () => logout(session) }
+			{ icon: 'pen', text: text('generic.rename'), action: () => rename(session) },
+			{ icon: 'right-from-bracket', text: text('generic.logout'), danger: true, action: () => logout(session) }
 		);
 	}
 

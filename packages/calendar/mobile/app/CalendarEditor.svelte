@@ -4,7 +4,6 @@
 	import type { SyncStore } from '@axium/client/sync';
 	import ColorPicker from '@axium/mobile/components/ColorPicker';
 	import Overlay from '@axium/mobile/components/Overlay';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, focusField } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { calendarColor, currentUser } from './store.svelte';
@@ -38,7 +37,7 @@
 	}
 </script>
 
-<Overlay title={text(calendar ? 'calendar.edit' : 'calendar.mobile.new_calendar')} icon={xmark} {onclose} {...rest}>
+<Overlay title={text(calendar ? 'calendar.edit' : 'calendar.mobile.new_calendar')} icon="xmark" {onclose} {...rest}>
 	{#snippet actions()}
 		<button
 			class="save"

@@ -1,7 +1,5 @@
 <script lang="ts">
 	import Icon from '@axium/mobile/components/Icon';
-	import calendar from '@axium/mobile/icons/regular/calendar';
-	import xmark from '@axium/mobile/icons/xmark';
 	import { formatDue, isOverdue, type Task } from '@axium/tasks/common';
 
 	const {
@@ -23,12 +21,12 @@
 
 <gridLayout rows="auto" columns="auto, auto" class={overdue ? 'DueChip overdue' : 'DueChip'} horizontalAlignment="left" {...rest}>
 	<gridLayout col="0" rows="auto" columns="auto, auto" class="pick" {ontap}>
-		<Icon col="0" icon={calendar} size={12} class={overdue ? 'danger' : ''} verticalAlignment="middle" />
+		<Icon col="0" i="regular/calendar" size={12} class={overdue ? 'danger' : ''} verticalAlignment="middle" />
 		<label col="1" text={formatDue(task, timeZone)} marginLeft={4} verticalAlignment="middle" />
 	</gridLayout>
 	{#if onclear}
 		<gridLayout col="1" class="clear" verticalAlignment="middle" ontap={onclear}>
-			<Icon icon={xmark} size={10} class={overdue ? 'danger' : ''} verticalAlignment="middle" />
+			<Icon i="xmark" size={10} class={overdue ? 'danger' : ''} verticalAlignment="middle" />
 		</gridLayout>
 	{/if}
 </gridLayout>

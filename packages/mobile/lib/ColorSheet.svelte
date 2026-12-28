@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { builtinColors, encodeColor } from '@axium/core/color';
 	import { backgroundColor } from '@axium/mobile/color';
-	import check from '@axium/mobile/icons/check';
-	import pencil from '@axium/mobile/icons/pencil';
 	import { text } from '@james-pre/locales';
 	import { closeModal } from '@nativescript-community/svelte-native';
 	import Icon from './Icon.svelte';
@@ -26,7 +24,7 @@
 			{#each colors as color}
 				<gridLayout class="choice" style="background-color: {backgroundColor(color)}" ontap={() => closeModal(color)}>
 					{#if color == value}
-						<Icon icon={check} size={20} horizontalAlignment="center" verticalAlignment="middle" />
+						<Icon i="check" size={20} horizontalAlignment="center" verticalAlignment="middle" />
 					{/if}
 				</gridLayout>
 			{/each}
@@ -35,7 +33,7 @@
 				style={isBuiltin ? '' : `background-color: ${backgroundColor(value)}`}
 				ontap={() => (customizing = true)}
 			>
-				<Icon icon={pencil} size={18} horizontalAlignment="center" verticalAlignment="middle" />
+				<Icon i="pencil" size={18} horizontalAlignment="center" verticalAlignment="middle" />
 			</gridLayout>
 		</wrapLayout>
 		{#if customizing}
