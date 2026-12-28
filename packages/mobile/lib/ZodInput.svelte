@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { zIsTemporal, type ZodPref } from '@axium/core';
+	import { isZodByteSize } from '@james-pre/byte-size/zod';
 	import feature from '@axium/core/features';
 	import * as forms from '@axium/client/forms';
 	import { formContext, isSchemaPart, partText, splitTemplate, type Field, type FormContext } from '@axium/client/forms';
@@ -16,6 +17,7 @@
 	import { Dialogs, Utils } from '@nativescript/core';
 	import { getContext, setContext } from 'svelte';
 	import { getByString, setByString } from 'utilium';
+	import ByteSizeInput from './ByteSizeInput.svelte';
 	import Icon from './Icon.svelte';
 	import Select from './Select.svelte';
 	import TemporalInput from './TemporalInput.svelte';
@@ -199,6 +201,12 @@
 				onchange();
 			}}
 		/>
+		{@render fieldError()}
+	</stackLayout>
+{:else if isZodByteSize(schema)}
+	<stackLayout class="ZodInput">
+		{@render fieldLabel()}
+		<ByteSizeInput {value} {readonly} title={labelText} hint={placeholder} onchange={set} />
 		{@render fieldError()}
 	</stackLayout>
 {:else if schema.type == 'string' && localeInfo?.secret}

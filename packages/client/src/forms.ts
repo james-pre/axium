@@ -1,5 +1,7 @@
 import { innerSchema, schemaFields, timeZones, zIsTemporal, type SecretInfo, type ZodPref, type ZodTemporalSchema } from '@axium/core';
 import feature from '@axium/core/features';
+import type { ByteUnit } from '@james-pre/byte-size';
+import { isZodByteSize } from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import { text, type ReplacementOptions } from '@james-pre/locales';
 import { getByString, setByString } from 'utilium';
@@ -161,11 +163,12 @@ export interface Field {
 	defaultValue?: unknown;
 }
 
-/** Temporal values are compared as strings, since comparing them with `==` throws */
+const withoutSpaces = (value: unknown) => String(value).replaceAll(' ', '');
+
+/** Temporal values and byte sizes are compared as strings, since `==` throws or compares objects */
 export function fieldValuesEqual(schema: ZodPref, a: unknown, b: unknown): boolean {
-	if (!zIsTemporal(schema)) return a == b;
-	// eslint-disable-next-line @typescript-eslint/no-base-to-string
-	return a !== null && a !== undefined && b !== null && b !== undefined && String(a) == String(b);
+	if (!zIsTemporal(schema) && !isZodByteSize(schema)) return a == b;
+	return a !== null && a !== undefined && b !== null && b !== undefined && withoutSpaces(a) == withoutSpaces(b);
 }
 
 export function removeField(root: any, path: string): void {
@@ -294,6 +297,21 @@ export function replaceTemplatePart(parts: readonly unknown[], template: unknown
 export function partText(part: z.core.$ZodType, literal: string): string {
 	const prefix = locales.zod.get(part)?.prefix;
 	return prefix ? text(`${prefix}.${literal}`, { $default: literal }) : literal;
+}
+
+/* Byte sizes */
+
+/** The amount and unit in the text of a byte size, where the amount is empty when there is no size */
+export function splitByteSize(value: unknown): { amount: string; unit: ByteUnit } {
+	// eslint-disable-next-line @typescript-eslint/no-base-to-string
+	const [, amount, unit] = /^(.*?)\s*([a-z]*)$/i.exec(String(value ?? ''))!;
+	return { amount, unit: unit && Number(amount) ? (unit as ByteUnit) : 'MiB' };
+}
+
+/** The units a byte size can be entered in, including the one it already uses */
+export function byteUnits(current: ByteUnit): ByteUnit[] {
+	const units: ByteUnit[] = ['B', 'KB', 'KiB', 'MB', 'MiB', 'GB', 'GiB', 'TB', 'TiB'];
+	return units.includes(current) ? units : [...units, current];
 }
 
 /* Temporal */

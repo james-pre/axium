@@ -9,6 +9,8 @@
 	import type { Attachment } from 'svelte/attachments';
 	import type { HTMLInputAttributes } from 'svelte/elements';
 	import { getByString, pick, setByString } from 'utilium';
+	import { isZodByteSize } from '@james-pre/byte-size/zod';
+	import ByteSizeInput from './ByteSizeInput.svelte';
 	import Icon from './Icon.svelte';
 	import Switch from './Switch.svelte';
 	import Secret from './Secret.svelte';
@@ -200,6 +202,24 @@
 			required={!optional}
 			{readonly}
 			invalid={!!error}
+			onchange={(next, event) => {
+				value = next;
+				onchange(event);
+			}}
+		/>
+	</div>
+{:else if isZodByteSize(schema)}
+	<div class={['ZodInput', noLabel && 'no-label']}>
+		{@render labelFor(id)}
+		{#if error}<span class="ZodInput-error">{error}</span>{/if}
+		<ByteSizeInput
+			{id}
+			{schema}
+			{value}
+			required={!optional}
+			{readonly}
+			invalid={!!error}
+			{placeholder}
 			onchange={(next, event) => {
 				value = next;
 				onchange(event);
@@ -467,7 +487,8 @@
 
 		input,
 		textarea,
-		:global(.TemporalInput) {
+		:global(.TemporalInput),
+		:global(.ByteSizeInput) {
 			anchor-name: --zod-input;
 		}
 	}
