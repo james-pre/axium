@@ -5,6 +5,7 @@ import type {} from '@axium/core/plugins';
 import { addServerToClient } from '@axium/core/socket';
 import { UploadConfig } from '@axium/core/uploads';
 import { RichTextDocument, toEmailText, type RichTextNode } from '@axium/rich-text';
+import byteSize from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
 import * as z from 'zod';
@@ -26,7 +27,7 @@ export const Attachment = z.object({
 	emailId: z.uuid(),
 	filename: z.string().max(255),
 	contentType: z.string().max(255),
-	size: z.coerce.bigint().nonnegative(),
+	size: byteSize(),
 	/** Identifies an attachment shown in the body, which refers to it as `cid:<contentId>` */
 	contentId: z.string().max(998).nullish(),
 	/** Whether the attachment is part of the body instead of being listed */
@@ -47,8 +48,7 @@ export interface AttachmentInit extends z.input<typeof AttachmentInit> {}
 /** An accepted attachment, whose content is then uploaded in chunks */
 export const AttachmentUpload = z.object({
 	token: z.string(),
-	/** Maximum size of a chunk in MB */
-	max_transfer_size: z.number().positive(),
+	max_transfer_size: byteSize(),
 });
 export interface AttachmentUpload extends z.infer<typeof AttachmentUpload> {}
 
@@ -472,8 +472,8 @@ export const EmailConfig = z
 		inbound: z.object({
 			enabled: z.boolean(),
 			port: z.int().min(1).max(65535),
-			/** Max inbound message size in KB */
-			max_size: z.number().min(0),
+			/** Max inbound message size */
+			max_size: byteSize().strict().min('1 KiB').nullish().register(locales.zod, { placeholder: 'generic.no_limit' }),
 			/** Override the web SSL certificate for STARTTLS */
 			ssl_key: z.string().optional(),
 			ssl_cert: z.string().optional(),
@@ -491,10 +491,10 @@ export const EmailConfig = z
 		/** How long messages stay in trash and spam before they are permanently deleted. Set to zero to keep them */
 		trash_duration: zt.duration().min({ seconds: 0 }),
 		limits: z.object({
-			/** Maximum size of a user's mailbox in MB. Set to zero for no limit */
-			user_size: z.number().min(0),
-			/** Maximum size of the attachments of a message being sent in KB */
-			attachments_size: z.number().min(1),
+			/** Maximum size of a user's mailbox */
+			user_size: byteSize().strict().nullish().register(locales.zod, { placeholder: 'generic.no_limit' }),
+			/** Maximum size of the attachments of a message being sent */
+			attachments_size: byteSize().strict().min('1 KiB'),
 		}),
 		uploads: UploadConfig,
 		/** Accounts on other mail servers that users connect */
@@ -502,8 +502,8 @@ export const EmailConfig = z
 			.object({
 				/** How many a user can connect */
 				user_max: z.int().min(0),
-				/** Maximum size of the messages imported for a user in MB. Set to zero for no limit */
-				user_size: z.number().min(0),
+				/** Maximum size of the messages imported for a user */
+				user_size: byteSize().strict().nullish().register(locales.zod, { placeholder: 'generic.no_limit' }),
 				/** Maximum number of accounts that are connected at once */
 				max_connections: z.int().min(1),
 				/** How often everything other than the inbox is checked */

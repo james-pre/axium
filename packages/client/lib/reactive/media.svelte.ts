@@ -1,3 +1,4 @@
+import type ByteSize from '@james-pre/byte-size';
 import type { IAudioMetadata, IPicture } from 'music-metadata';
 import { parseBuffer, parseWebStream, selectCover } from 'music-metadata';
 import type { SvelteMediaTimeRange } from 'svelte/elements';
@@ -11,7 +12,7 @@ type MetadataSource = ReadableStream<Uint8Array> | Uint8Array;
 export interface MediaProps {
 	src: string;
 	metadataSource?: MetadataSource | Promise<MetadataSource>;
-	size: number | bigint;
+	size: number | bigint | ByteSize;
 	type: string;
 	name?: string;
 	autoplay?: boolean;

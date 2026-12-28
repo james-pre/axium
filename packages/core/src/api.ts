@@ -54,7 +54,7 @@ export const ServerConfigInfo = z.object({
 export interface ServerConfigInfo extends z.infer<typeof ServerConfigInfo> {}
 
 export const ServerConfigUpdate = z.object({
-	/** New values keyed by dot-separated path, where null removes an optional value */
+	/** New values keyed by dot-separated path, where null removes an optional value that can't be null */
 	changes: z.record(z.string(), z.unknown()),
 });
 export interface ServerConfigUpdate extends z.infer<typeof ServerConfigUpdate> {}

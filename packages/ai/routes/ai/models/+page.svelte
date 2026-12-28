@@ -3,7 +3,6 @@
 	import { withUpdates } from '@axium/ai/live';
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
-	import { bytes } from 'utilium/format';
 	import { rolesServedBy } from '@axium/ai/client/models';
 	import AddModel from './AddModel.svelte';
 	import MemoryMeter from './MemoryMeter.svelte';
@@ -73,7 +72,7 @@
 				</div>
 				<div class="meta">
 					<div class="status"><ModelStatus {model} /></div>
-					<span class="subtle size">{bytes(model.size)}</span>
+					<span class="subtle size">{model.size.toLocaleString()}</span>
 				</div>
 				<div class="actions">
 					{#if isAdmin}

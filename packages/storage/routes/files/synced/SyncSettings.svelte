@@ -6,7 +6,7 @@
 	import { getRecursiveMetadata, updateItemMetadata, updateSync } from '@axium/storage/client';
 	import { StorageSyncSettings, type StorageSyncInfo } from '@axium/storage/common';
 	import { newlyExcluded, SyncRules } from '@axium/storage/rules';
-	import { bytes as formatBytes, dateRange } from 'utilium/format';
+	import { dateRange } from 'utilium/format';
 	import { prettifyError } from 'zod';
 
 	let { sync = $bindable(), dialog = $bindable() }: { sync: StorageSyncInfo; dialog?: HTMLDialogElement } = $props();
@@ -61,7 +61,9 @@
 	<div class="sync-settings">
 		<header>
 			<h2>{sync.item.name}</h2>
-			<p class="subtle">{text('page.files.synced.usage', { size: formatBytes(sync.usage.size), count: sync.usage.items })}</p>
+			<p class="subtle">
+				{text('page.files.synced.usage', { size: sync.usage.size.toLocaleString(), count: sync.usage.items })}
+			</p>
 		</header>
 
 		<section>

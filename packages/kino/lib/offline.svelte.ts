@@ -1,6 +1,7 @@
 import { findOfflineMedia, isPartOf, saveDetails, type OfflineBackend, type OfflineItem, type OfflineMedia } from '@axium/kino/client';
 import type { KinoOfflineTarget } from '@axium/kino/common';
 import { text } from '@james-pre/locales';
+import ByteSize from '@james-pre/byte-size';
 import * as io from 'ioium';
 
 /** How much of a movie, episode, season or show is on this device */
@@ -10,8 +11,7 @@ export interface OfflineStatus {
 	progress: number;
 	ready: number;
 	total: number;
-	/** In bytes */
-	size: number;
+	size: ByteSize;
 	detail?: string;
 }
 
@@ -23,16 +23,12 @@ export interface OfflineGroup {
 	items: OfflineItem[];
 }
 
-function sum(values: number[]): number {
-	return values.reduce((total, value) => total + value, 0);
-}
-
 export function offlineStatus(items: OfflineItem[]): OfflineStatus {
-	const size = sum(items.map(item => item.size));
+	const size = ByteSize.sum(items.map(item => item.size));
 	const state = (['downloading', 'waiting', 'failed'] as const).find(state => items.some(item => item.state == state)) ?? 'ready';
 	return {
 		state,
-		progress: size ? sum(items.map(item => item.saved)) / size : 0,
+		progress: size.bytes ? Number(ByteSize.sum(items.map(item => item.saved))) / Number(size) : 0,
 		ready: items.filter(item => item.state == 'ready').length,
 		total: items.length,
 		size,
@@ -54,8 +50,10 @@ export function offlineText({ state, detail, ready, total, progress }: OfflineSt
 /** The movies and episodes the user keeps on this device */
 class OfflineLibrary {
 	items = $state.raw<OfflineItem[]>([]);
-	/** How much more fits on this device, in bytes */
-	free = $state<number>();
+	/** How much more fits on this device */
+	free = $state<ByteSize>();
+	/** How much space all of it takes up on this device */
+	readonly used = $derived(ByteSize.sum(this.items.map(item => item.saved)));
 	/** Whether media can be kept on this device */
 	supported = $state(false);
 
@@ -114,8 +112,10 @@ class OfflineLibrary {
 	async add(media: OfflineMedia[]): Promise<void> {
 		const backend = this.backend!;
 		await this.measure();
-		const unfinished = sum(this.items.filter(item => item.state != 'failed').map(item => item.size - item.saved));
-		if (sum(media.map(({ size }) => size)) + unfinished > this.free!) throw new Error(text('kino.offline.no_space'));
+		const kept = this.items.filter(item => item.state != 'failed');
+		const needed = ByteSize.sum([...kept, ...media].map(({ size }) => size));
+		const available = this.free!.add(ByteSize.sum(kept.map(({ saved }) => saved)));
+		if (needed > available) throw new Error(text('kino.offline.no_space'));
 
 		for (const { target } of media) await saveDetails(target, url => backend.saveImage(url));
 		await backend.add(media);

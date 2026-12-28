@@ -18,6 +18,7 @@
 	import { getContext, untrack } from 'svelte';
 	import { emailApp, type EmailApp } from '../../context.js';
 	import { isTyping } from '../../keyboard.js';
+	import { deepClone } from 'utilium';
 
 	const { data } = $props();
 
@@ -153,7 +154,7 @@
 	<div class="thread">
 		{#each thread as email, i (email.id)}
 			{#if email.folder == 'drafts'}
-				<button type="button" class="reset draft" onclick={() => app.composer()?.editDraft($state.snapshot(email) as Email)}>
+				<button type="button" class="reset draft" onclick={() => app.composer()?.editDraft(deepClone(email))}>
 					<Icon i="pen" --size="14px" />
 					<strong>{text('email.draft')}</strong>
 					<span class="subtle">{email.snippet ?? ''}</span>

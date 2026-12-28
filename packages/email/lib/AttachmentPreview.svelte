@@ -9,7 +9,7 @@
 
 	const kind = $derived(previewKind(attachment));
 	const source = $derived(attachmentURL(attachment, true));
-	const media = $derived({ name: attachment.filename, size: attachment.size, type: attachment.contentType });
+	const media = $derived({ name: attachment.filename, size: attachment.size.bytes, type: attachment.contentType });
 
 	async function loadText(url: string): Promise<string> {
 		const response = await fetch(url);

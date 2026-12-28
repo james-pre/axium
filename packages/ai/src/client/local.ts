@@ -2,12 +2,12 @@ import * as ai from '../common.js';
 import * as hub from '../hub.js';
 import * as llama from '../node/llama.js';
 import * as models from '../node/models.js';
-import { config, fromRecord, settings, toRecord, updateConfig } from './config.js';
+import { config, settings, updateConfig } from './config.js';
 
 llama.useSettings(settings);
 
 function records(): models.Registered[] {
-	return config.models.map(toRecord).sort((a, b) => a.name.localeCompare(b.name));
+	return config.models.toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
 models.useRegistry({
@@ -18,7 +18,7 @@ models.useRegistry({
 			models: current.models.map(model => (model.id == id ? { ...model, ...capabilities } : model)),
 		}));
 		const saved = config.models.find(model => model.id == id);
-		return saved ? Promise.resolve(toRecord(saved)) : Promise.reject(new ReferenceError(`Model "${id}" not found`));
+		return saved ? Promise.resolve(saved) : Promise.reject(new ReferenceError(`Model "${id}" not found`));
 	},
 });
 
@@ -86,7 +86,7 @@ export async function add(init: ai.ModelInit): Promise<ai.Model> {
 		learned: null,
 	};
 
-	updateConfig(current => ({ models: [...current.models, fromRecord(record)] }));
+	updateConfig(current => ({ models: [...current.models, record] }));
 
 	try {
 		await models.syncPreset();

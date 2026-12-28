@@ -11,7 +11,6 @@
 	import { attempt, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
-	import { bytes } from 'utilium/format';
 	import { modelActions } from './modelActions';
 	import ModelStatus from './ModelStatus.svelte';
 	import { loadModels, store } from './store.svelte';
@@ -47,7 +46,7 @@
 
 	function memoryText(use?: ai.MemoryUse): string {
 		if (!use) return text('ai.unknown');
-		return text('ai.ram.split', { device: bytes(use.device), host: bytes(use.host) });
+		return text('ai.ram.split', { device: use.device.toLocaleString(), host: use.host.toLocaleString() });
 	}
 
 	function modalities(names?: ai.Modality[]): string {
@@ -64,7 +63,7 @@
 		const roles = rolesServedBy(id, all, store.setup!.models.roles).map(role => text(`ai.role.name.${role}`));
 		const loadedContext = model.memory?.context;
 		return [
-			[text('ai.detail.size'), bytes(model.size)],
+			[text('ai.detail.size'), model.size.toLocaleString()],
 			[text('ai.detail.added'), model.created.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })],
 			[
 				text('ai.detail.context'),

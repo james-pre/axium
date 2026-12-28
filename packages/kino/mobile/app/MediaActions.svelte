@@ -7,7 +7,7 @@
 	import trash from '@axium/mobile/icons/trash';
 	import { attempt, confirmAction, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { bytes } from 'utilium/format';
+	import ByteSize from '@james-pre/byte-size';
 	import AddToLibrary from './AddToLibrary.svelte';
 	import FailedRemux from './FailedRemux.svelte';
 	import OfflineButton from './OfflineButton.svelte';
@@ -66,7 +66,10 @@
 		</gridLayout>
 		<label
 			class="subtle uploaded"
-			text={text('kino.mobile.uploaded_detail', { date: upload.uploadedAt.toLocaleDateString(), size: bytes(upload.size) })}
+			text={text('kino.mobile.uploaded_detail', {
+				date: upload.uploadedAt.toLocaleDateString(),
+				size: ByteSize.format(upload.size),
+			})}
 			textWrap
 		/>
 		{#if store.user?.isAdmin}

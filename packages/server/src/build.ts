@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import nodeAdapter from '@sveltejs/adapter-node';
 import { sveltekit, type Config as SvelteKitConfig } from '@sveltejs/kit/vite';
 import { devNull } from 'node:os';
@@ -77,8 +78,8 @@ export interface BuildOptions {
 export interface BuildStats {
 	/** Build time in milliseconds */
 	time: number;
-	/** Bundle size in bytes */
-	size: bigint;
+	/** Bundle size */
+	size: ByteSize;
 }
 
 export async function build(options: BuildOptions = {}): Promise<BuildStats> {
@@ -106,5 +107,5 @@ export async function build(options: BuildOptions = {}): Promise<BuildStats> {
 
 	await builder.buildApp();
 
-	return { time: Math.round(performance.now() - startTime), size };
+	return { time: Math.round(performance.now() - startTime), size: ByteSize.from(size) };
 }

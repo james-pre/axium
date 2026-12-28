@@ -15,7 +15,6 @@
 	import { text } from '@james-pre/locales';
 	import { closeModal } from '@nativescript-community/svelte-native';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { bytes } from 'utilium/format';
 
 	const { userId }: { userId: string } = $props();
 
@@ -76,7 +75,7 @@
 							{#if selected.has(item.id)}
 								<Icon col="2" icon={check} size={16} class="accent" verticalAlignment="middle" />
 							{:else if !isFolder(item)}
-								<label col="2" class="subtle" text={bytes(item.size)} verticalAlignment="middle" />
+								<label col="2" class="subtle" text={item.size.toLocaleString()} verticalAlignment="middle" />
 							{/if}
 						</gridLayout>
 					{/each}

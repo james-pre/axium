@@ -7,6 +7,7 @@
 		"@axium/client": "*",
 		"@axium/mobile": "*",
 		"@axium/storage": "*",
+		"@james-pre/byte-size": "^1.1.0",
 		"@james-pre/locales": "^1.0.2",
 		"@nativescript-community/svelte-native": "5.0.0-rc.1",
 		"@nativescript/core": "~9.2.1",

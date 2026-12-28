@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import type { User } from '@axium/core';
 import { getConfig } from '@axium/core/plugins';
 import { hostname } from '@axium/server/config';
@@ -167,11 +168,12 @@ export async function deliver(
 }
 
 export async function addAttachment(db: Kysely<Schema>, emailId: string, attachment: IncomingAttachment): Promise<Attachment> {
-	return await db
+	const added = await db
 		.insertInto('email_attachments')
 		.values({ ...attachment, emailId, size: BigInt(attachment.content.byteLength) })
 		.returning(['id', 'emailId', 'filename', 'contentType', 'size', 'contentId', 'inline'])
 		.executeTakeFirstOrThrow();
+	return { ...added, size: ByteSize.from(added.size) };
 }
 
 /** Copy attachments between messages without loading their content */

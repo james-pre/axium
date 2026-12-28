@@ -90,7 +90,7 @@
 				"interval": "How often everything is checked",
 				"max_connections": "Accounts connected at once",
 				"user_max": "Accounts per user",
-				"user_size": "Imported messages per user (MB)"
+				"user_size": "Imported messages per user"
 			},
 			"inbound": {
 				"$title": "Receiving",
@@ -100,7 +100,7 @@
 					"username": "Only to this admin"
 				},
 				"max_clients": "Simultaneous connections",
-				"max_size": "Largest message (KB)",
+				"max_size": "Largest message",
 				"port": "SMTP port",
 				"spoofed": "Messages with a forged sender",
 				"ssl_cert": "TLS certificate file",
@@ -108,8 +108,8 @@
 			},
 			"limits": {
 				"$title": "Limits",
-				"attachments_size": "Attachments of a message (KB)",
-				"user_size": "Mailbox size (MB)"
+				"attachments_size": "Attachments of a message",
+				"user_size": "Mailbox size"
 			},
 			"trash_duration": "How long messages stay in trash and spam",
 			"uploads": {

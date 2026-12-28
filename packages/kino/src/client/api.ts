@@ -1,5 +1,6 @@
 import { fetchAPI, origin, prefix, token } from '@axium/client/requests';
 import { uploadChunked, type ProgressHandler } from '@axium/client/uploads';
+import type ByteSize from '@james-pre/byte-size';
 import type * as kt from 'kinotool';
 import { prettifyError } from 'zod';
 import type {
@@ -227,7 +228,7 @@ export interface UploadOptions {
 async function _upload(
 	endpoint: URL,
 	token: string,
-	maxTransferSize: number,
+	maxTransferSize: ByteSize,
 	file: UploadFile,
 	options: UploadOptions
 ): Promise<KinoUpload> {

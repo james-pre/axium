@@ -97,10 +97,9 @@ addRoute({
 			withError('Could not fetch usage and/or limits')
 		);
 
-		if (limits.user_size && (usage.usedBytes + BigInt(size) - item.size) / 1_000_000n >= limits.user_size)
-			error(413, 'Not enough space');
+		if (limits.user_size && usage.used.bytes + BigInt(size) - item.size.bytes > limits.user_size.bytes) error(413, 'Not enough space');
 
-		if (limits.item_size && size > limits.item_size * 1_000_000) error(413, 'File size exceeds maximum size');
+		if (limits.item_size && size > limits.item_size.bytes) error(413, 'File size exceeds maximum size');
 
 		const content = await request.bytes();
 

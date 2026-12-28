@@ -2,7 +2,6 @@ import { userInfo } from '@axium/client';
 import { createReadStream, createWriteStream, utimesSync, type TimeLike } from 'node:fs';
 import { Readable, Writable } from 'node:stream';
 import { styleText } from 'node:util';
-import { bytes as formatBytes } from 'utilium/format';
 import type { StorageItemMetadata } from './common.js';
 
 const executables = ['application/x-pie-executable', 'application/x-sharedlib', 'application/vnd.microsoft.portable-executable'];
@@ -48,7 +47,7 @@ export async function* formatItems(
 		nameWidth = 0;
 
 	for (const item of items) {
-		item.__size = item.type == 'inode/directory' ? '-' : humanReadable ? formatBytes(item.size) : item.size.toString();
+		item.__size = item.type == 'inode/directory' ? '-' : humanReadable ? item.size.toLocaleString() : item.size.bytes.toString();
 		item.__owner = (await userInfo(item.userId).catch(() => ({ name: 'Unknown' }))).name;
 
 		sizeWidth = Math.max(sizeWidth, item.__size.length);

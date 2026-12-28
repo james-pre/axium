@@ -1,13 +1,12 @@
 import { text } from '@james-pre/locales';
 import { Utils } from '@nativescript/core';
-import { bytes } from 'utilium/format';
+import type ByteSize from '@james-pre/byte-size';
 import { launchIntent, notificationManager, pendingActivity, smallIcon } from './notifications';
 
 const channelId = 'transfers';
 
 export interface Transfer {
-	/** Both are in bytes */
-	update(transferred: number, total: number): void;
+	update(transferred: ByteSize, total: ByteSize): void;
 	end(): void;
 }
 
@@ -39,8 +38,11 @@ export function showTransfer(title: string, cancel: () => void): Transfer {
 		update: (transferred, total) =>
 			TransferService.update(
 				context,
-				transferred / (total || 1),
-				text('mobile.transfers.progress', { transferred: bytes(transferred), total: bytes(total) })
+				Number(transferred) / (Number(total) || 1),
+				text('mobile.transfers.progress', {
+					transferred: transferred.toLocaleString(),
+					total: total.toLocaleString(),
+				})
 			),
 		end: () => TransferService.end(context),
 	};

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { loadedModels, memoryBars, type MemorySegment } from '@axium/ai/client/models';
 	import type * as ai from '@axium/ai/common';
+	import type ByteSize from '@james-pre/byte-size';
 	import { text } from '@james-pre/locales';
-	import { bytes } from 'utilium/format';
 
 	const { memory, models }: { memory: ai.DRAM; models: ai.Model[] } = $props();
 
@@ -17,9 +17,9 @@
 	}
 
 	/** Column widths for the used parts and what is free, in proportion to their sizes */
-	function columns(segments: MemorySegment[], used: number, total: number): string {
-		const sizes = [...segments.map(segment => segment.size), Math.max(total - used, 0)];
-		return sizes.map(size => `${Math.max((size / total) * 1000, 0.001).toFixed(3)}*`).join(', ');
+	function columns(segments: MemorySegment[], used: ByteSize, total: ByteSize): string {
+		const sizes = [...segments.map(segment => Number(segment.size)), Math.max(Number(total) - Number(used), 0)];
+		return sizes.map(size => `${Math.max((size / Number(total)) * 1000, 0.001).toFixed(3)}*`).join(', ');
 	}
 </script>
 
@@ -28,7 +28,7 @@
 		<stackLayout class="device">
 			<gridLayout columns="*, auto">
 				<label col="0" text={name} maxLines={1} />
-				<label col="1" class="subtle" text="{bytes(used)} / {bytes(total)}" />
+				<label col="1" class="subtle" text="{used.toLocaleString()} / {total.toLocaleString()}" />
 			</gridLayout>
 			<gridLayout class="bar" columns={columns(segments, used, total)}>
 				{#each segments as segment, index}

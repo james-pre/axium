@@ -9,7 +9,7 @@
 	import { confirm } from '@axium/client/dialogs';
 	import { toast } from '@axium/client/toast';
 	import type { KinoOfflineTarget } from '@axium/kino/common';
-	import { bytes } from 'utilium/format';
+	import ByteSize from '@james-pre/byte-size';
 	import { offline, offlineStatus, offlineText } from './offline.svelte.js';
 
 	const { target, name }: { target: KinoOfflineTarget; name: string } = $props();
@@ -26,7 +26,7 @@
 		try {
 			const media = await offline.findMissing(target);
 			if (!media.length) return void toast('info', text('kino.offline.nothing'));
-			const size = bytes(media.reduce((total, { size }) => total + size, 0));
+			const size = media.reduce((total, { size }) => total.add(size), ByteSize.from(0)).toLocaleString();
 			const message = text('kino.offline.confirm', { count: media.length, size });
 			if (!isPart && !(await confirm(message, { confirmText: text('kino.offline.confirm_action') }))) return;
 			await offline.add(media);

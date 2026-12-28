@@ -85,7 +85,7 @@ addRoute({
 				if (item.type == 'inode/directory') error(409, 'Directories do not have content');
 				if (item.trashedAt) error(410, 'Trashed items can not be changed');
 
-				if (limits.item_size && size > limits.item_size * 1_000_000) error(413, 'Item size exceeds maximum size: ' + item.id);
+				if (limits.item_size && size > limits.item_size.bytes) error(413, 'Item size exceeds maximum size: ' + item.id);
 			}
 
 			if (userId == item.userId) continue;
@@ -97,10 +97,7 @@ addRoute({
 			error(403, 'Missing permission for item: ' + item.id);
 		}
 
-		if (
-			limits.user_size &&
-			(usage.usedBytes + size - items.reduce((sum, item) => sum + item.size, 0n)) / 1_000_000n >= limits.user_size
-		)
+		if (limits.user_size && usage.used.bytes + size - items.reduce((sum, item) => sum + item.size, 0n) > limits.user_size.bytes)
 			error(413, 'Not enough space');
 
 		const tx = await database.startTransaction().execute();

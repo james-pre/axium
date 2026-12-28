@@ -1,5 +1,6 @@
 import { database } from '@axium/server/database';
 import type { FetchMessageObject } from 'imapflow';
+import ByteSize from '@james-pre/byte-size';
 import { sql } from 'kysely';
 import { createHash } from 'node:crypto';
 import { deliveryOptions } from '../filters.js';
@@ -22,8 +23,7 @@ export const metadataQuery = {
 
 export interface Metadata extends NewRemote {
 	received: Date;
-	/** In bytes */
-	size: number;
+	size: ByteSize;
 }
 
 export function flagsOf({ flags }: FetchMessageObject): Flags {
@@ -38,7 +38,7 @@ export function toMetadata(message: FetchMessageObject): Metadata {
 
 	return {
 		uid,
-		size,
+		size: ByteSize.from(size),
 		received: received.getTime() > 0 && received < now ? received : now,
 		digest: new Uint8Array(createHash('sha256').update(`${size}\n${text.trim()}`, 'latin1').digest()),
 		messageId: /^message-id:\s*(<[^<>\s]{1,996}>)/im.exec(text)?.[1] ?? null,
@@ -159,11 +159,11 @@ export async function importMessage(
 	return await limited(async () => {
 		const parsed = await parseMessage(content);
 		const { data } = parsed;
-		const attachments = content.byteLength < message.size ? [] : parsed.attachments;
+		const attachments = content.byteLength < message.size.bytes ? [] : parsed.attachments;
 
 		if (await adopt(mailbox, message, parsed)) return false;
 
-		data.size = message.size;
+		data.size = Number(message.size);
 		data.received = message.received;
 		data.accountId = account.id;
 		if (mailbox.role != 'sent' && mailbox.role != 'drafts') {

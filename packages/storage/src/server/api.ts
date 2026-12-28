@@ -1,4 +1,5 @@
-import { getConfig, type AsyncResult, type Result } from '@axium/core';
+import type { AsyncResult, Result } from '@axium/core';
+import { getConfig } from '@axium/core/plugins';
 import * as acl from '@axium/server/acl';
 import { authRequestForItem, checkAuthForUser, requireSession } from '@axium/server/auth';
 import { database, type Schema } from '@axium/server/database';

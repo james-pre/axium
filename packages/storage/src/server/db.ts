@@ -5,6 +5,7 @@ import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import * as jobs from '@axium/server/jobs';
 import { withError } from '@axium/server/requests';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
+import ByteSize from '@james-pre/byte-size';
 import type {
 	AliasedRawBuilder,
 	ExpressionBuilder,
@@ -40,6 +41,7 @@ export function parseItem<T extends SelectedItem>(item: T): Omit<T, keyof Schema
 		...item,
 		dataURL: `/raw/storage/${item.id}`,
 		hash: item.hash?.toHex?.(),
+		size: ByteSize.from(item.size),
 	};
 }
 
@@ -48,7 +50,7 @@ addSyncObjectType('storage', { parse: parseItem });
 addTargetFilter('storage', (eb, table) => eb(`${table}.plugin`, 'is', null));
 
 /**
- * Returns the current usage of the storage for a user in bytes.
+ * Returns the current usage of the storage for a user.
  */
 export async function getUserStats(userId: string): Promise<StorageStats> {
 	const result = await database
@@ -57,7 +59,7 @@ export async function getUserStats(userId: string): Promise<StorageStats> {
 		.select(eb => [
 			eb.fn.countAll<number>().as('itemCount'),
 			eb.fn.countAll<number>().filterWhere('type', '!=', 'inode/directory').as('fileCount'),
-			eb.fn.sum('size').as('usedBytes'),
+			eb.fn.sum('size').as('used'),
 			eb.fn.max('modifiedAt').as('lastModified'),
 			eb.fn.max('trashedAt').as('lastTrashed'),
 		])
@@ -65,7 +67,7 @@ export async function getUserStats(userId: string): Promise<StorageStats> {
 
 	return {
 		...result,
-		usedBytes: BigInt(result.usedBytes || 0n),
+		used: ByteSize.from(result.used ?? 0),
 		itemCount: Number(result.itemCount),
 	};
 }
@@ -224,11 +226,11 @@ export async function getParents(itemId: string): Promise<{ id: string; name: st
 	return rows;
 }
 
-export async function getTotalUse(): Promise<bigint> {
+export async function getTotalUse(): Promise<ByteSize> {
 	const { size } = await database
 		.selectFrom('storage')
 		.select(eb => eb.fn.sum('size').as('size'))
 		.executeTakeFirstOrThrow();
 
-	return BigInt(size || 0n);
+	return ByteSize.from(size ?? 0);
 }

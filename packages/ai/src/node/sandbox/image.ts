@@ -8,6 +8,7 @@ import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import * as disk from './disk.js';
 import { guestFiles } from './guest.js';
@@ -36,8 +37,7 @@ export interface BuildOptions {
 	setup: string;
 	/** Where images are kept */
 	dir: string;
-	/** In MiB */
-	memory: number;
+	memory: ByteSize;
 	cpus: number;
 	/** Builds even when the image exists, replacing it once the new one is ready */
 	replace?: boolean;
@@ -266,11 +266,11 @@ export async function removeTree(path: string): Promise<void> {
 	await rm(path, { recursive: true, force: true });
 }
 
-/** The most output kept from build steps, in bytes */
-const maxBuildOutput = 64 * 1024;
+/** The most output kept from build steps */
+const maxBuildOutput = ByteSize.from('64 KiB');
 
-/** The space the root filesystem may use, in bytes; the image is sparse, so unused space takes none */
-const rootSize = 32 * 1024 ** 3;
+/** The space the root filesystem may use; the image is sparse, so unused space takes none */
+const rootSize = ByteSize.from('32 GiB');
 
 /** How long a build step may take */
 const buildTimeout = Temporal.Duration.from({ minutes: 30 });

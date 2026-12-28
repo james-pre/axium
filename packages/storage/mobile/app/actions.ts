@@ -16,6 +16,7 @@ import type { SharedContent } from '@axium/mobile/sharing';
 import { confirmAction, copyText, promptText, showMenu, showMessage, toast, type MenuEntry } from '@axium/mobile/ui';
 import { createDirectory, createItem } from '@axium/storage/client';
 import { shortPath, type StorageItemMetadata } from '@axium/storage/common';
+import ByteSize from '@james-pre/byte-size';
 import { text } from '@james-pre/locales';
 import { showModal } from '@nativescript-community/svelte-native';
 import type { ComponentProps } from 'svelte';
@@ -119,8 +120,8 @@ async function uploadFiles(files: UploadedFile[], parentId: string | null): Prom
 			files.length == 1
 				? text('storage.generic.uploading_one', { name: files[0].name })
 				: text('storage.generic.uploading_many', { count: files.length }),
-		uploaded,
-		total,
+		uploaded: ByteSize.from(uploaded),
+		total: ByteSize.from(total),
 	};
 
 	try {
@@ -134,7 +135,7 @@ async function uploadFiles(files: UploadedFile[], parentId: string | null): Prom
 					name: file.name,
 					size: file.size,
 					type: file.type,
-					onProgress: progress => (store.upload!.uploaded = uploaded + progress),
+					onProgress: progress => (store.upload!.uploaded = ByteSize.from(uploaded + progress)),
 				})
 			);
 			saveItem(item);

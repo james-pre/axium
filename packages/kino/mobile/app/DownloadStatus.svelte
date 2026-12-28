@@ -7,7 +7,7 @@
 	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt, confirmAction, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { bytes, duration } from 'utilium/format';
+	import { duration } from 'utilium/format';
 	import { store } from './store.svelte';
 
 	const { download }: { download: KinoDownload } = $props();
@@ -19,8 +19,11 @@
 
 	const detail = $derived(
 		[
-			text('mobile.transfers.progress', { transferred: bytes(download.downloaded), total: bytes(download.size) }),
-			text('kino.mobile.rate', { rate: bytes(Math.round(download.downloadRate)) }),
+			text('mobile.transfers.progress', {
+				transferred: download.downloaded.toLocaleString(),
+				total: download.size.toLocaleString(),
+			}),
+			text('kino.mobile.rate', { rate: download.downloadRate.toLocaleString() }),
 			download.remaining !== null && text('kino.mobile.remaining', { remaining: duration(download.remaining) }),
 		]
 			.filter(Boolean)
@@ -37,7 +40,7 @@
 		return showMenu(
 			{ header: text('kino.torrent.pick_title') },
 			...(download.choices ?? []).map(({ index, path, size }) => ({
-				text: `${path.slice(path.lastIndexOf('/') + 1)}, ${bytes(size)}`,
+				text: `${path.slice(path.lastIndexOf('/') + 1)}, ${size.toLocaleString()}`,
 				action: async () => {
 					const selected = await selectDownloadFile(download.hash, index);
 					downloads.set(selected.hash, selected);

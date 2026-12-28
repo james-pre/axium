@@ -1,6 +1,7 @@
 import { getConfig } from '@axium/core';
 import { parseSearch } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
+import ByteSize from '@james-pre/byte-size';
 import * as io from 'ioium/node';
 import mime from 'mime';
 import * as fs from 'node:fs';
@@ -57,23 +58,16 @@ export function computeCacheSize(files: Iterable<CacheEntry> = getCacheFiles()):
 	return sum;
 }
 
-/** The cache's current size in bytes */
-export function getCacheSize(): bigint {
+/** The cache's current size */
+export function getCacheSize(): ByteSize {
 	cacheSize ??= computeCacheSize();
-	return cacheSize;
-}
-
-/** The maximum cache size in bytes, or false when the cache is unlimited */
-export function maxCacheBytes(): bigint | false {
-	const { max_size } = getConfig('@axium/kino').images.cache;
-	return max_size ? BigInt(Math.floor(max_size * 1024 * 1024)) : false;
+	return ByteSize.from(cacheSize);
 }
 
 export function pruneCache() {
 	const { cache } = getConfig('@axium/kino').images;
 
-	const max = maxCacheBytes();
-	if (!max) return;
+	if (!cache.max_size) return;
 
 	const files = Array.from(getCacheFiles());
 
@@ -83,7 +77,7 @@ export function pruneCache() {
 	files.sort(([, sizeA, timeA], [, sizeB, timeB]) => Number(timeA - timeB || sizeB - sizeA));
 
 	for (const [file, size] of files) {
-		if (cacheSize < max) return;
+		if (cacheSize < cache.max_size.bytes) return;
 
 		try {
 			fs.unlinkSync(join(cache.directory, file));
@@ -151,8 +145,7 @@ addRoute({
 				cacheSize ??= computeCacheSize();
 				if (cache.largest_only) for (const cachedSize of cachedSizes) removeFromCache(file, cachedSize);
 				cacheSize += BigInt(data.byteLength);
-				const max = maxCacheBytes();
-				if (max && cacheSize > max) pruneCache();
+				if (cache.max_size && cacheSize > cache.max_size.bytes) pruneCache();
 			} catch (e) {
 				io.warn('Kino: failed to cache image: ' + io.errorText(e));
 			}

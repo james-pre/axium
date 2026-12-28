@@ -40,6 +40,7 @@
 	"dependencies": {
 		"@axium/client": "*",
 		"@axium/core": "*",
+		"@james-pre/byte-size": "^1.1.0",
 		"@james-pre/locales": "^1.0.2",
 		"@nativescript-community/svelte-native": "5.0.0-rc.1",
 		"@nativescript-community/ui-pulltorefresh": "^2.5.11",

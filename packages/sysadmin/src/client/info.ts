@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -61,7 +62,7 @@ function gpus(): GPU[] {
 		// VRAM totals are exposed by some drivers (e.g. amdgpu) in bytes.
 		const vramTotal = read(`/sys/class/drm/${card}/device/mem_info_vram_total`);
 		const vramUsed = read(`/sys/class/drm/${card}/device/mem_info_vram_used`);
-		const vram = vramTotal && vramUsed ? { total: BigInt(vramTotal), used: BigInt(vramUsed) } : undefined;
+		const vram = vramTotal && vramUsed ? { total: ByteSize.from(vramTotal), used: ByteSize.from(vramUsed) } : undefined;
 
 		result.push({ model: pciName(id), vram });
 	}
@@ -158,7 +159,7 @@ function devices(): StorageDevice[] {
 		result.push({
 			name,
 			model: read(`/sys/block/${name}/device/model`)?.trim() || name,
-			size: BigInt(sectors) * 512n,
+			size: ByteSize.from(BigInt(sectors) * 512n),
 			interface: diskInterface(name),
 			rotational: read(`/sys/block/${name}/queue/rotational`) === '1',
 			removable: read(`/sys/block/${name}/removable`) === '1',
@@ -261,8 +262,8 @@ function volumes(): StorageVolume[] {
 			filesystem,
 			devices: [...devices].sort((a, b) => a.localeCompare(b)),
 			profile: btrfsInfo?.profile ?? read(`/sys/block/${dev}/md/level`),
-			total: stat.blocks * stat.bsize,
-			used: (stat.blocks - stat.bfree) * stat.bsize,
+			total: ByteSize.from(stat.blocks * stat.bsize),
+			used: ByteSize.from((stat.blocks - stat.bfree) * stat.bsize),
 		});
 	}
 
@@ -321,12 +322,12 @@ function memory(): Memory {
 
 	const memory: Memory = {
 		...memoryHardware(),
-		total,
-		used: total - available,
+		total: ByteSize.from(total),
+		used: ByteSize.from(total - available),
 	};
 
 	const swapTotal = info.SwapTotal ?? 0n;
-	if (swapTotal > 0n) memory.swap = { total: swapTotal, used: swapTotal - (info.SwapFree ?? 0n) };
+	if (swapTotal > 0n) memory.swap = { total: ByteSize.from(swapTotal), used: ByteSize.from(swapTotal - (info.SwapFree ?? 0n)) };
 
 	return memory;
 }

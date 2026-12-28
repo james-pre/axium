@@ -26,7 +26,6 @@
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole, type TextView } from '@nativescript/core';
 	import { onDestroy, tick, untrack } from 'svelte';
-	import { bytes } from 'utilium/format';
 	import { Uploads } from './attachments.svelte';
 	import { iconForFile } from './files';
 	import type { ChatStart } from './screens.svelte';
@@ -274,7 +273,7 @@
 								<ProgressRing col="0" value={upload.progress} size={14} verticalAlignment="middle" />
 							{/if}
 							<label col="1" class="upload-name" text={upload.name} maxLines={1} verticalAlignment="middle" />
-							<label col="2" class="subtle upload-size" text={bytes(upload.size)} verticalAlignment="middle" />
+							<label col="2" class="subtle upload-size" text={upload.size.toLocaleString()} verticalAlignment="middle" />
 							<IconButton
 								col="3"
 								icon={xmark}

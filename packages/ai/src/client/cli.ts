@@ -5,7 +5,7 @@ import { program } from 'commander';
 import * as io from 'ioium/node';
 import { spawn } from 'node:child_process';
 import { styleText } from 'node:util';
-import * as format from 'utilium/format';
+import ByteSize from '@james-pre/byte-size';
 import * as ai from '../common.js';
 import * as llama from '../node/llama.js';
 import * as models from '../node/models.js';
@@ -77,12 +77,14 @@ async function serverModels(): Promise<Pick<ai.Models, 'models' | 'roles'> | und
 
 function printModel(model: ai.Model, serves: ai.Role[]): void {
 	const status = ai.isUsable(model) ? styleText('green', model.status) : styleText('yellow', model.status);
-	const progress = model.progress?.total ? ` ${Math.floor((model.progress.done / model.progress.total) * 100)}%` : '';
+	const progress = model.progress?.total.bytes
+		? ` ${Math.floor((Number(model.progress.done) / Number(model.progress.total)) * 100)}%`
+		: '';
 	console.log(
 		'  ' + styleText('bold', model.name),
 		styleText('dim', model.id),
 		status + progress,
-		styleText('blueBright', format.bytes(model.size)),
+		styleText('blueBright', model.size.toLocaleString()),
 		serves.length ? styleText('cyan', `(${serves.join(', ')})`) : ''
 	);
 }
@@ -127,11 +129,11 @@ async function followDownload(id: string, events: AsyncGenerator<llama.RouterEve
 
 		let done = 0,
 			total = 0;
-		for (const file of Object.values(event.data as Record<string, ai.DownloadProgress>)) {
+		for (const file of Object.values(event.data as Record<string, llama.FileProgress>)) {
 			done += file.done;
 			total += file.total;
 		}
-		if (done < total) io.progress(done, total, undefined, `${format.bytes(done)} of ${format.bytes(total)}`);
+		if (done < total) io.progress(done, total, undefined, `${ByteSize.format(done)}/${ByteSize.format(total)}`);
 	}
 	io.done();
 }
@@ -155,7 +157,7 @@ cli_models
 
 		quantization ??= await io.select(
 			'Quantization',
-			details.quants.map(quant => ({ name: `${quant.tag} (${format.bytes(quant.size)}, ${fit(quant)})`, value: quant.tag }))
+			details.quants.map(quant => ({ name: `${quant.tag} (${quant.size.toLocaleString()}, ${fit(quant)})`, value: quant.tag }))
 		);
 
 		const name = options.name ?? ai.nameFromRepo(details.base ?? details.repo);

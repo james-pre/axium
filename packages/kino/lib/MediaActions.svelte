@@ -4,7 +4,7 @@
 	import { toast } from '@axium/client/toast';
 	import type { User } from '@axium/core';
 	import type { KinoMediaTarget, KinoUpload } from '@axium/kino/common';
-	import { bytes as formatBytes } from 'utilium/format';
+	import ByteSize from '@james-pre/byte-size';
 	import AddToLibrary from './AddToLibrary.svelte';
 	import FailedRemux from './FailedRemux.svelte';
 	import OfflineButton from './OfflineButton.svelte';
@@ -63,7 +63,10 @@
 			</button>
 		{/if}
 		<span class="subtle">
-			{text('kino.uploaded_detail', { date: upload.uploadedAt.toLocaleDateString(), size: formatBytes(upload.size) })}
+			{text('kino.uploaded_detail', {
+				date: upload.uploadedAt.toLocaleDateString(),
+				size: ByteSize.format(upload.size),
+			})}
 		</span>
 		{#if user?.isAdmin}
 			<FailedRemux {target} />

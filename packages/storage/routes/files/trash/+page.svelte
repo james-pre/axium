@@ -5,7 +5,6 @@
 	import { FormDialog, Icon } from '@axium/client/components';
 	import '@axium/client/styles/list';
 	import { toastStatus } from '@axium/client/toast';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { forMime as iconForMime } from '@axium/core/icons';
 	import { clearUserTrash, deleteItem, updateItemMetadata } from '@axium/storage/client';
 	import { formatItemName } from '@axium/storage/client/frontend';
@@ -73,7 +72,7 @@
 				<span class="name">{item.name}</span>
 			{/if}
 			<span class="modified mobile-subtle">{item.modifiedAt.toLocaleString()}</span>
-			<span class="size file-size mobile-subtle">{formatBytes(item.size)}</span>
+			<span class="size file-size mobile-subtle">{item.size.toLocaleString()}</span>
 			<span class="action" onclick={restore}>
 				<Icon i="rotate-left" --size="14px" />
 			</span>

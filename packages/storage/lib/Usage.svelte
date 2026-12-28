@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { text } from '@axium/client';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { Boundary, NumberBar } from '@axium/client/components';
 	import { getUserStats } from '@axium/storage/client';
 	import type { UserStorageInfo } from '@axium/storage/common';
@@ -16,11 +15,9 @@
 		<p>
 			<a href="/files/usage">
 				<NumberBar
-					max={!!usage.limits.user_size && Number(usage.limits.user_size * 1_000_000n)}
-					value={Number(usage.usedBytes)}
-					text="{formatBytes(usage.usedBytes)} {!usage.limits.user_size
-						? ''
-						: '/ ' + formatBytes(usage.limits.user_size * 1_000_000n)}"
+					max={!!usage.limits.user_size && Number(usage.limits.user_size)}
+					value={Number(usage.used)}
+					text="{usage.used.toLocaleString()} {!usage.limits.user_size ? '' : '/ ' + usage.limits.user_size.toLocaleString()}"
 				/>
 			</a>
 		</p>

@@ -150,9 +150,9 @@ addRoute({
 			error(403, 'This token is for another document');
 
 		const item = await getItem(itemId);
-		if (!item.size) return null;
+		if (!item.size.bytes) return null;
 		return new Response(streamRead(join(getConfig('@axium/storage').data, item.id)), {
-			headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(item.size) },
+			headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(item.size.bytes) },
 		});
 	},
 });
@@ -176,8 +176,8 @@ async function save(itemId: string, location: string): Promise<StorageItemMetada
 		withError('Could not fetch usage and/or limits')
 	);
 
-	if (limits.user_size && (usage.usedBytes + size - item.size) / 1_000_000n >= limits.user_size) error(413, 'Not enough space');
-	if (limits.item_size && content.byteLength > limits.item_size * 1_000_000) error(413, 'File size exceeds maximum size');
+	if (limits.user_size && usage.used.bytes + size - item.size.bytes > limits.user_size.bytes) error(413, 'Not enough space');
+	if (limits.item_size && size > limits.item_size.bytes) error(413, 'File size exceeds maximum size');
 
 	const hash = createHash('BLAKE2b512').update(content).digest();
 	return await finishItemUpdate(itemId, size, hash, path => writeFileSync(path, content));

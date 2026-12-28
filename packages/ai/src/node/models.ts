@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import * as io from 'ioium';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { freemem, totalmem } from 'node:os';
@@ -40,6 +41,16 @@ let listed = new Map<string, llama.RouterModel>();
 
 /** Downloads in progress, by source */
 const downloads = new Map<string, ai.DownloadProgress>();
+
+function totalProgress(files: Record<string, llama.FileProgress> = {}): ai.DownloadProgress {
+	let done = 0,
+		total = 0;
+	for (const file of Object.values(files)) {
+		done += file.done;
+		total += file.total;
+	}
+	return { done: ByteSize.from(done), total: ByteSize.from(total) };
+}
 
 /** The request limits of loaded models, by router name */
 const requestLimits = new Map<string, number>();
@@ -86,8 +97,8 @@ export async function refresh(): Promise<void> {
 
 function sumUse(measurement?: llama.RouterMeasurement | null): ai.MemoryUse | undefined {
 	if (!measurement) return;
-	const use: ai.MemoryUse = { device: 0, host: 0 };
-	for (const device of measurement.devices) use[device.kind] += device.model + device.context + device.compute;
+	const use: ai.MemoryUse = { device: ByteSize.from(0), host: ByteSize.from(0) };
+	for (const device of measurement.devices) use[device.kind] = use[device.kind].add(device.model + device.context + device.compute);
 	return use;
 }
 
@@ -116,11 +127,7 @@ export function toModel(record: Registered): ai.Model {
 	if (progress || cachedStatus == 'downloading' || cachedStatus == 'incomplete') {
 		status = cachedStatus == 'incomplete' ? 'incomplete' : 'downloading';
 		if (!progress && cached?.status.progress) {
-			progress = { done: 0, total: 0 };
-			for (const file of Object.values(cached.status.progress)) {
-				progress.done += file.done;
-				progress.total += file.total;
-			}
+			progress = totalProgress(cached.status.progress);
 		}
 	} else if (!preset?.context_length) {
 		status = 'unavailable';
@@ -174,7 +181,7 @@ export async function syncPreset(): Promise<void> {
 }
 
 /** AMD GPUs report memory use through sysfs, in card order */
-function gpuUse(): { total: number; used: number }[] {
+function gpuUse(): { total: ByteSize; used: ByteSize }[] {
 	const gpus = [];
 	try {
 		for (const card of readdirSync('/sys/class/drm').filter(name => /^card\d+$/.test(name))) {
@@ -182,8 +189,8 @@ function gpuUse(): { total: number; used: number }[] {
 			if (!existsSync(join(device, 'mem_info_vram_total'))) continue;
 			gpus.push({
 				index: Number(card.slice(4)),
-				total: Number(readFileSync(join(device, 'mem_info_vram_total'), 'utf8')),
-				used: Number(readFileSync(join(device, 'mem_info_vram_used'), 'utf8')),
+				total: ByteSize.from(readFileSync(join(device, 'mem_info_vram_total'), 'utf8')),
+				used: ByteSize.from(readFileSync(join(device, 'mem_info_vram_used'), 'utf8')),
 			});
 		}
 	} catch {
@@ -212,25 +219,29 @@ export function getMemory(): ai.DRAM {
 	const gpus = gpuUse();
 	const devices: ai.Device[] = [...byIndex.entries()]
 		.sort(([a], [b]) => a - b)
-		.map(([index, { names, total, free }]) => ({
-			name: [...names].sort().join(' / '),
-			total: gpus[index]?.total ?? total,
-			used: gpus[index]?.used ?? (free === undefined ? undefined : total - free),
-		}));
+		.map(([index, { names, total, free }]) => {
+			const used = gpus[index]?.used ?? (free === undefined ? undefined : ByteSize.from(Math.max(total - free, 0)));
+			return {
+				name: [...names].sort().join(' / '),
+				total: gpus[index]?.total ?? ByteSize.from(total),
+				used: used === undefined ? undefined : ByteSize.from(used),
+			};
+		});
 
 	if (!devices.length) {
 		for (const [index, gpu] of gpus.entries()) devices.push({ name: 'GPU ' + index, total: gpu.total, used: gpu.used });
 	}
 
-	return { devices, host: { name: 'RAM', total: totalmem(), used: totalmem() - freemem() } };
+	const total = ByteSize.from(totalmem());
+	return { devices, host: { name: 'RAM', total, used: total.subtract(freemem()) } };
 }
 
-/** Memory model weights could use, in bytes */
+/** Memory model weights could use */
 export function getCapacity(): ai.MemoryUse {
 	const memory = getMemory();
 	return {
-		device: memory.devices.reduce((sum, device) => sum + device.total, 0),
-		host: memory.host.total - (memory.host.used ?? 0),
+		device: ByteSize.sum(memory.devices.map(dev => dev.total)),
+		host: memory.host.total.subtract(memory.host.used ?? 0),
 	};
 }
 
@@ -297,13 +308,7 @@ function throttled(name: string): boolean {
 export function track({ model: name, event, data }: llama.RouterEvent): boolean {
 	switch (event) {
 		case 'download_progress': {
-			const progress: ai.DownloadProgress = { done: 0, total: 0 };
-			const files = (data as { progress?: Record<string, ai.DownloadProgress> } | undefined)?.progress ?? {};
-			for (const file of Object.values(files)) {
-				progress.done += file.done;
-				progress.total += file.total;
-			}
-			downloads.set(name, progress);
+			downloads.set(name, totalProgress(data?.progress));
 			return !throttled(name);
 		}
 		case 'download_finished':

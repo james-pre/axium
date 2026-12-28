@@ -1,9 +1,10 @@
+import ByteSize from '@james-pre/byte-size';
 import { getConfig } from '@axium/core';
 import type { AsyncResult } from '@axium/core/api';
 import { UploadInit } from '@axium/core/uploads';
 import { checkAuthForUser, requireSession } from '@axium/server/auth';
 import { database } from '@axium/server/database';
-import { contentDispositionFor, error, parseBody, parseSearch, withError } from '@axium/server/requests';
+import { contentDispositionFor, error, json, parseBody, parseSearch, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { UploadManager } from '@axium/server/uploads';
 import { createReadStream } from 'node:fs';
@@ -65,7 +66,7 @@ uploads.addEndpoint('/raw/ai/attachments', async upload => {
 		.write(path, Readable.toWeb(createReadStream(upload.file)) as ReadableStream<Uint8Array>)
 		.catch(withError('Could not add the file to the sandbox', 502));
 
-	return Response.json({ name, path, size: Number(upload.init.size) } satisfies ai.Attachment);
+	return json({ name, path, size: ByteSize.from(upload.init.size) } satisfies ai.Attachment);
 });
 
 addRoute({
@@ -94,10 +95,11 @@ addRoute({
 		const target = await authTarget(request, id);
 		requireSandbox(target);
 
-		if (init.size > BigInt(getConfig('@axium/ai').sandbox.disk) * 1024n * 1024n) error(413, 'The file is larger than the sandbox');
+		const { disk, max_transfer_size } = getConfig('@axium/ai').sandbox;
+		if (init.size > disk.bytes) error(413, 'The file is larger than the sandbox');
 
 		const session = await requireSession(request);
-		return { token: uploads.start(init, session, target), max_transfer_size: getConfig('@axium/ai').sandbox.max_transfer_size };
+		return { token: uploads.start(init, session, target), max_transfer_size };
 	},
 });
 
@@ -116,7 +118,7 @@ addRoute({
 		return new Response(Readable.toWeb(download.stream) as ReadableStream, {
 			headers: {
 				'Content-Type': 'application/octet-stream',
-				'Content-Length': String(download.size),
+				'Content-Length': String(download.size.bytes),
 				'Content-Disposition': contentDispositionFor(path.split('/').at(-1) || 'file'),
 			},
 		});

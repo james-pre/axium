@@ -12,7 +12,6 @@
 	import { ClipboardCopy, Icon } from '@axium/client/components';
 	import { forPath } from '@axium/core/icons';
 	import { toast } from '@axium/client/toast';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { markdown } from './markdown.js';
 	import { downloadURL, sandboxLinks } from '@axium/ai/client/sandbox';
 	import voice from './voice.svelte.js';
@@ -124,7 +123,7 @@
 				<a class="attachment" href={downloadURL(message.conversationId, file.path)} download={file.name}>
 					<Icon i={forPath(file.path)} --size="12px" />
 					<span class="name">{file.name}</span>
-					<span class="subtle">{formatBytes(file.size)}</span>
+					<span class="subtle">{file.size.toLocaleString()}</span>
 				</a>
 			{/each}
 		</div>

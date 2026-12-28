@@ -6,7 +6,6 @@
 	import { apps } from '@axium/core/apps';
 	import { attachmentURL, previewKind, saveToFiles } from '@axium/email/client';
 	import type { Attachment } from '@axium/email/common';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { toastStatus } from '@axium/client/toast';
 	import AttachmentPreview from './AttachmentPreview.svelte';
 
@@ -52,7 +51,7 @@
 			<button type="button" class="reset open" title={attachment.filename} onclick={() => open(attachment)}>
 				<Icon i={forMime(attachment.contentType)} />
 				<span class="name">{attachment.filename}</span>
-				<span class="subtle">{formatBytes(attachment.size)}</span>
+				<span class="subtle">{attachment.size.toLocaleString()}</span>
 			</button>
 			{#if onremove}
 				<button type="button" class="reset" title={text('email.remove_attachment')} onclick={() => onremove(attachment)}>

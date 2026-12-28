@@ -10,7 +10,7 @@ import { CommanderError, program } from 'commander';
 import * as io from 'ioium/node';
 import { basename, join } from 'node:path';
 import { styleText } from 'node:util';
-import { bytes as formatBytes } from 'utilium/format';
+import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import $pkg from '../../package.json' with { type: 'json' };
 import { prefix, useUserAgent } from '../requests.js';
@@ -145,12 +145,12 @@ axcCache
 
 			console.log(
 				'',
-				styleText('blue', formatBytes(info.size!)) + ',',
+				styleText('blue', ByteSize.format(info.size!)) + ',',
 				info.fromAPI ? info.entries + ' entries' : info.valid ? styleText('green', 'valid') : styleText('yellow', 'invalid')
 			);
 		}
 
-		console.log('Caching', styleText('blue', formatBytes(size)), 'across', styleText('blueBright', files.toString()), 'files');
+		console.log('Caching', styleText('blue', ByteSize.format(size)), 'across', styleText('blueBright', files.toString()), 'files');
 	});
 
 axcCache.command('clear').description('Clear the local cache').action(cache.clear);

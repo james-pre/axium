@@ -4,6 +4,7 @@
  * Usage: `node launch.js <spec.json>`, or `node launch.js --check` to only load libkrun.
  * @module
  */
+import type ByteSize from '@james-pre/byte-size';
 import { dlopen, getRawPointer } from 'node:ffi';
 import { readFileSync } from 'node:fs';
 
@@ -16,8 +17,7 @@ export interface Spec {
 	disks: { path: string; writable: boolean }[];
 	/** Directories the guest can mount with `mount -t virtiofs <tag>` */
 	shares: Record<string, { path: string; writable: boolean }>;
-	/** In MiB */
-	memory: number;
+	memory: ByteSize;
 	cpus: number;
 	/** A Unix socket guests reach at a vsock port */
 	proxy?: { path: string; port: number };
@@ -70,7 +70,7 @@ function strings(values: string[]): BigUint64Array {
 
 krun.krun_set_log_level(0);
 const context = check(krun.krun_create_ctx(), 'create the VM');
-check(krun.krun_set_vm_config(context, spec.cpus, spec.memory), 'configure the VM');
+check(krun.krun_set_vm_config(context, spec.cpus, Math.floor(spec.memory.total('MiB'))), 'configure the VM');
 
 if ('directory' in spec.root) {
 	check(krun.krun_add_virtiofs3(context, '/dev/root', spec.root.directory, 0n, spec.writableRoot ? 0 : 1), 'add the root filesystem');

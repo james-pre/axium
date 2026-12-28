@@ -12,7 +12,7 @@
 				"base_url": "TMDB image URL",
 				"cache": {
 					"$title": "Image cache",
-					"max_size": "Largest cache (MiB, 0 for no limit)",
+					"max_size": "Largest cache",
 					"directory": "Cache directory",
 					"largest_only": "Only cache the largest size",
 					"max_image_sizes": {

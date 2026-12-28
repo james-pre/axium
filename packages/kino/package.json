@@ -52,6 +52,7 @@
 		"utilium": "^3.0.0"
 	},
 	"dependencies": {
+		"@james-pre/byte-size": "^1.1.0",
 		"commander": "^15.0.0",
 		"ioium": "^1.6.0",
 		"kinotool": "^0.4.0",
@@ -103,7 +104,7 @@
 			"images": {
 				"cache": {
 					"mode": "quality",
-					"max_size": 1000,
+					"max_size": "1 GiB",
 					"largest_only": false,
 					"directory": "/var/cache/axium/kino/images",
 					"max_image_sizes": {

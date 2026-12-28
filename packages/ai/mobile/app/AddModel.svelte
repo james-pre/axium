@@ -10,7 +10,6 @@
 	import { attempt, focusField, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Utils } from '@nativescript/core';
-	import { bytes } from 'utilium/format';
 	import { loadModels } from './store.svelte';
 
 	const {
@@ -126,7 +125,7 @@
 								<label text={option.tag} />
 								<label class={option.fit == 'none' ? 'error fit' : 'subtle fit'} text={text(`ai.fit.${option.fit}`)} />
 							</stackLayout>
-							<label col="2" class="subtle" text={bytes(option.size)} verticalAlignment="middle" />
+							<label col="2" class="subtle" text={option.size.toLocaleString()} verticalAlignment="middle" />
 						</gridLayout>
 					{/each}
 				{/if}

@@ -5,13 +5,11 @@
 	import NumberBar from '@axium/mobile/components/NumberBar';
 	import chevronRight from '@axium/mobile/icons/chevron-right';
 	import { text } from '@james-pre/locales';
-	import { bytes } from 'utilium/format';
 	import { loadUsage, store } from './store.svelte';
 
 	const { account, onlargest, ...rest }: { account: AccountInfo; onlargest(): void; [key: string]: unknown } = $props();
 
-	/** In bytes */
-	const limit = $derived(store.usage ? Number(store.usage.limits.user_size) * 1_000_000 : 0);
+	const limit = $derived(store.usage?.limits.user_size);
 
 	/** Loads the usage again whenever the files change. */
 	$effect(() => {
@@ -25,11 +23,14 @@
 		<label class="heading" text={text('page.files.usage.heading')} />
 		{#if store.usage}
 			<NumberBar
-				max={limit}
-				value={Number(store.usage.usedBytes)}
+				max={Number(limit ?? 0)}
+				value={Number(store.usage.used)}
 				text={limit
-					? text('page.files.usage.bar_text', { used: bytes(store.usage.usedBytes), total: bytes(limit) })
-					: text('page.files.usage.bar_text_unlimited', { used: bytes(store.usage.usedBytes) })}
+					? text('page.files.usage.bar_text', {
+							used: store.usage.used.toLocaleString(),
+							total: limit.toLocaleString(),
+						})
+					: text('page.files.usage.bar_text_unlimited', { used: store.usage.used.toLocaleString() })}
 				margin="8 20"
 			/>
 		{:else}

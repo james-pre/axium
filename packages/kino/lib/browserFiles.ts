@@ -1,6 +1,7 @@
 import { offlineFiles } from '@axium/client/web';
 import { targetDataURL, type OfflineBackend, type OfflineItem, type OfflineMedia } from '@axium/kino/client';
 import type { KinoMediaTarget } from '@axium/kino/common';
+import ByteSize from '@james-pre/byte-size';
 
 function pathOf(target: KinoMediaTarget): string {
 	return new URL(targetDataURL(target)).pathname;
@@ -18,7 +19,7 @@ async function openFiles(): Promise<OfflineBackend> {
 				.list()
 				.filter(({ path }) => path.startsWith('/raw/kino/'))
 				.map((file): OfflineItem => {
-					const item = { ...(file.data as OfflineMedia), size: file.size, saved: file.saved };
+					const item = { ...(file.data as OfflineMedia), size: ByteSize.from(file.size), saved: ByteSize.from(file.saved) };
 					if (file.error) return { ...item, state: 'failed', detail: file.error };
 					if (offlineFiles.isKept(file)) return { ...item, state: 'ready' };
 					const state = isFirst && navigator.onLine ? 'downloading' : 'waiting';
@@ -27,11 +28,11 @@ async function openFiles(): Promise<OfflineBackend> {
 				});
 		},
 		onChange: listener => offlineFiles.onChange(listener),
-		add: media => offlineFiles.add(...media.map(item => ({ path: pathOf(item.target), size: item.size, data: item }))),
+		add: media => offlineFiles.add(...media.map(item => ({ path: pathOf(item.target), size: Number(item.size), data: item }))),
 		remove: targets => offlineFiles.remove(...targets.map(pathOf)),
 		async free() {
 			const { quota = 0, usage = 0 } = await navigator.storage.estimate();
-			return quota - usage;
+			return ByteSize.from(Math.max(quota - usage, 0));
 		},
 		saveImage: url => fetch(url),
 	};

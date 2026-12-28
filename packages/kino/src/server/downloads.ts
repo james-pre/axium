@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { getConfig } from '@axium/core';
 import { database, type Schema } from '@axium/server/database';
 import { io as socketServer } from '@axium/server/socket';
@@ -134,10 +135,10 @@ class LibraryDownload {
 			name: status?.name || null,
 			state,
 			progress: status?.progress ?? 0,
-			size: status?.wanted ?? 0,
-			downloaded: status?.done ?? 0,
-			downloadRate: status?.downloadRate ?? 0,
-			uploadRate: status?.uploadRate ?? 0,
+			size: ByteSize.from(status?.wanted ?? 0),
+			downloaded: ByteSize.from(status?.done ?? 0),
+			downloadRate: ByteSize.from(status?.downloadRate ?? 0),
+			uploadRate: ByteSize.from(status?.uploadRate ?? 0),
 			remaining: state == 'downloading' && status && this.rate ? (status.wanted - status.done) / this.rate : null,
 			peers: status?.peers ?? 0,
 			error: this.row.error,
@@ -192,7 +193,7 @@ class LibraryDownload {
 	}
 
 	protected ask(files: kt.torrent.File[]): Promise<number[]> {
-		this.choices = files.map(({ index, path, size }) => ({ index, path, size }));
+		this.choices = files.map(({ index, path, size }) => ({ index, path, size: ByteSize.from(size) }));
 		const { promise, resolve } = Promise.withResolvers<number[]>();
 		this.chosen = resolve;
 		this.emit();

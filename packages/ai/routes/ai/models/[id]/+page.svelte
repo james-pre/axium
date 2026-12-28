@@ -7,7 +7,6 @@
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon, ZodForm } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
-	import { bytes } from 'utilium/format';
 
 	const { data } = $props();
 
@@ -50,9 +49,9 @@
 		});
 	}
 
-	function memoryText(use?: { device: number; host: number }): string {
+	function memoryText(use?: ai.MemoryUse): string {
 		if (!use) return text('ai.unknown');
-		return text('ai.ram.split', { device: bytes(use.device), host: bytes(use.host) });
+		return text('ai.ram.split', { device: use.device.toLocaleString(), host: use.host.toLocaleString() });
 	}
 </script>
 
@@ -90,7 +89,7 @@
 					</dd>
 
 					<dt>{text('ai.detail.size')}</dt>
-					<dd>{bytes(model.size)}</dd>
+					<dd>{model.size.toLocaleString()}</dd>
 
 					<dt>{text('ai.detail.added')}</dt>
 					<dd>{model.created.toLocaleString()}</dd>

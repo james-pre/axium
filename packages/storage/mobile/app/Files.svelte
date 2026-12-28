@@ -183,7 +183,7 @@
 		{#if store.upload}
 			<stackLayout class="upload">
 				<label class="subtle" text={store.upload.label} />
-				<ProgressBar value={store.upload.uploaded / (store.upload.total || 1)} marginTop={6} />
+				<ProgressBar value={Number(store.upload.uploaded) / (Number(store.upload.total) || 1)} marginTop={6} />
 			</stackLayout>
 		{/if}
 	</stackLayout>

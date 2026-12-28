@@ -3,6 +3,7 @@ import { $API } from '@axium/core/api';
 import { addServerToClient, type ParseFunctions } from '@axium/core/socket';
 import type {} from '@axium/core/plugins';
 import { UploadConfig, UploadInit, UploadName, UploadSize } from '@axium/core/uploads';
+import byteSize from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import * as z from 'zod';
 import * as kt from 'kinotool/tmdb';
@@ -83,8 +84,8 @@ export const KinoConfig = z
 				 * prefer: always used cached images
 				 */
 				mode: ImageCacheMode,
-				/** Max cache size in MiB, 0=unlimited */
-				max_size: z.number().nonnegative(),
+				/** Max cache size */
+				max_size: byteSize().strict().nullish().register(locales.zod, { placeholder: 'generic.no_limit' }),
 				/** The directory to store cached images */
 				directory: z.string().nonempty(),
 				/**
@@ -135,8 +136,7 @@ export const KinoMovieUploadInit = z.object({
 export interface KinoMovieUploadInit extends z.infer<typeof KinoMovieUploadInit> {}
 
 export const KinoMovieUploadResult = z.object({
-	/** Maximum size in MiB per transfer/request */
-	max_transfer_size: z.int().positive(),
+	max_transfer_size: byteSize(),
 	movie: kt.Movie,
 	token: z.base64url(),
 });
@@ -150,8 +150,7 @@ export const KinoTvUploadInit = z.object({
 export interface KinoTvUploadInit extends z.infer<typeof KinoTvUploadInit> {}
 
 export const KinoTvUploadResult = z.object({
-	/** Maximum size in MiB per transfer/request */
-	max_transfer_size: z.int().positive(),
+	max_transfer_size: byteSize(),
 	episode: kt.Episode,
 	token: z.base64url(),
 });
@@ -397,8 +396,7 @@ export type KinoDownloadState = z.infer<typeof KinoDownloadState>;
 export const KinoDownloadChoice = z.object({
 	index: z.int().nonnegative(),
 	path: z.string(),
-	/** In bytes */
-	size: z.number().nonnegative(),
+	size: byteSize(),
 });
 export interface KinoDownloadChoice extends z.infer<typeof KinoDownloadChoice> {}
 
@@ -411,14 +409,13 @@ export const KinoDownload = z.object({
 	state: KinoDownloadState,
 	/** From 0 to 1 */
 	progress: z.number(),
-	/** Size of the files being downloaded, in bytes */
-	size: z.number(),
-	/** In bytes */
-	downloaded: z.number(),
-	/** In bytes per second */
-	downloadRate: z.number(),
-	/** In bytes per second */
-	uploadRate: z.number(),
+	/** Size of the files being downloaded */
+	size: byteSize(),
+	downloaded: byteSize(),
+	/** Per second */
+	downloadRate: byteSize(),
+	/** Per second */
+	uploadRate: byteSize(),
 	/** Estimated time until the download is complete, in seconds */
 	remaining: z.number().nullable(),
 	peers: z.int(),
@@ -447,8 +444,7 @@ export const KinoStatsItem = z.object({
 	id: z.int().positive(),
 	name: z.string(),
 	poster_path: z.string().nullish(),
-	/** In bytes */
-	size: z.number(),
+	size: byteSize(),
 });
 export interface KinoStatsItem extends z.infer<typeof KinoStatsItem> {}
 
@@ -459,10 +455,10 @@ export const KinoStats = z.object({
 		shows: z.int().nonnegative(),
 		episodes: z.int().nonnegative(),
 	}),
-	/** Space taken by the library's files in bytes, including remuxed copies */
-	size: z.object({ movies: z.number(), tv: z.number() }),
-	/** The image cache's size and limit in bytes. The limit is null when the cache is unlimited. */
-	images: z.object({ size: z.number(), limit: z.number().nullable() }),
+	/** Space taken by the library's files, including remuxed copies */
+	size: z.object({ movies: byteSize(), tv: byteSize() }),
+	/** The image cache's size and limit. The limit is null when the cache is unlimited. */
+	images: z.object({ size: byteSize(), limit: byteSize().nullable() }),
 	/** Null when downloads are disabled */
 	downloads: z.object({ active: z.int().nonnegative(), seeding: z.int().nonnegative() }).nullable(),
 	/** How many movies and episodes the requesting user has watched */

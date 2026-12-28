@@ -1,5 +1,7 @@
 import { AndroidApp, SecretStore } from '@axium/core';
 import type { Severity } from '@axium/core/audit';
+import ByteSize from '@james-pre/byte-size';
+import byteSize from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
 import { levelText } from 'logzen/levels.js';
@@ -19,8 +21,8 @@ const audit_severity_levels = ['emergency', 'alert', 'critical', 'error', 'warni
 export const ImageUploadConfig = z.object({
 	/** Whether images can be uploaded */
 	enabled: cfg.bool,
-	/** Max image size in KB. Set to zero for no limit */
-	max_size: z.coerce.number().min(0),
+	/** Max image size */
+	max_size: byteSize().strict().nullish().register(locales.zod, { placeholder: 'generic.no_limit' }),
 	/** Max dimensions on a side. Set to zero for no limit */
 	max_length: z.coerce.number().int().min(0),
 });
@@ -130,7 +132,8 @@ export const ServerConfig = z
 			/** The longest this server keeps relayed messages that have not been delivered */
 			max_ttl: zt.duration().gt({ seconds: 0 }).prefault({ days: 7 }),
 		}),
-		request_size_limit: z.coerce.number().min(0).optional().default(0).register(locales.zod, { danger: true }),
+		/** The largest request body */
+		request_size_limit: byteSize().min('1 KiB').nullish().register(locales.zod, { danger: true, placeholder: 'generic.no_limit' }),
 		/** Where new secrets are stored. Defaults to `systemd` when the system was booted with systemd, otherwise `file`. Overridden by `AXIUM_SECRET_STORE`. */
 		secret_store: SecretStore.optional(),
 		/** Who can use the user discovery API. For example, setting to `admin` means regular users need to type a full email in the ACL dialog and won't be shown results */
@@ -141,7 +144,7 @@ export const ServerConfig = z
 		/** Configuration for user profile pictures */
 		user_pfp: ImageUploadConfig.loose().default({
 			enabled: true,
-			max_size: 500,
+			max_size: ByteSize.from('500 KiB'),
 			max_length: 750,
 		}),
 		verifications: z.looseObject({

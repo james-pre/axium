@@ -223,8 +223,8 @@ addRoute({
 		const file = existsSync(filePath) ? readJSON(filePath, z.record(z.string(), z.any())) : {};
 		const changedSecrets = new Map<string, string>();
 
-		for (const { path, secret } of fields) {
-			const value = changes[path] ?? undefined;
+		for (const { path, schema, secret } of fields) {
+			const value = changes[path] ?? (schema.safeParse(null).data === null ? null : undefined);
 			setByString(updated, path, value);
 
 			if (secret) {

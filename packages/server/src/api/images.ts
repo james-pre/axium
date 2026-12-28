@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { debug } from 'ioium';
 import { sql } from 'kysely';
 import sharp from 'sharp';
@@ -41,9 +42,12 @@ export async function prepareImageUpload(request: Request, cfg: ImageUploadConfi
 
 	if (!width || !height) error(400, 'Invalid image dimensions');
 
-	debug(`Prepared image upload: ${Math.round(size / 1000)}KB @ ${width}x${height}`);
+	debug(`Prepared image upload: ${ByteSize.from(size).toString({ maximumFractionDigits: 1 })} @ ${width}x${height}`);
 
-	if (max_size && size / 1000 > max_size) error(413, `Image must be smaller than ${max_size} KB (got ${Math.round(size / 1000)} KB)`);
+	if (max_size && size > max_size.bytes) {
+		const actual = ByteSize.from(size).toString({ maximumFractionDigits: 1 });
+		error(413, `Image must be smaller than ${max_size.toString()} (got ${actual})`);
+	}
 	if (max_length && (width > max_length || height > max_length)) {
 		error(413, `Image must be smaller than ${max_length}x${max_length} pixels`);
 	}

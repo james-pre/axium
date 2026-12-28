@@ -5,6 +5,7 @@ import type { AccountInfo } from '@axium/mobile/account';
 import { readJSON, writeJSON } from '@axium/mobile/files';
 import { saveImage } from '@axium/mobile/images';
 import { longArray } from '@axium/mobile/native';
+import ByteSize from '@james-pre/byte-size';
 import { text } from '@james-pre/locales';
 import { Application, ApplicationSettings, knownFolders, path, Utils } from '@nativescript/core';
 import * as z from 'zod';
@@ -16,7 +17,7 @@ const KeptMedia = OfflineMedia.extend({
 });
 interface KeptMedia extends z.infer<typeof KeptMedia> {}
 
-type Progress = Pick<OfflineItem, 'state' | 'saved' | 'detail'> & { size?: number };
+type Progress = Pick<OfflineItem, 'state' | 'saved' | 'detail'> & { size?: ByteSize };
 
 const ownerKey = 'offline.owner';
 const wifiKey = 'offline.wifi_only';
@@ -76,7 +77,7 @@ export class DeviceFiles implements OfflineBackend {
 		return this.media.map(({ target, title, show, poster, size, isReady }) => {
 			const item = { target, title, show, poster, size };
 			if (isReady) return { ...item, state: 'ready', saved: size };
-			return { ...item, state: 'waiting', saved: 0, ...this.progress.get(mediaTargetKey(target)) };
+			return { ...item, state: 'waiting', saved: ByteSize.from(0), ...this.progress.get(mediaTargetKey(target)) };
 		});
 	}
 
@@ -106,17 +107,17 @@ export class DeviceFiles implements OfflineBackend {
 			}
 
 			const progress = media.download === null ? undefined : downloads.get(media.download);
-			this.progress.set(key, progress ?? { state: 'failed', saved: 0 });
+			this.progress.set(key, progress ?? { state: 'failed', saved: ByteSize.from(0) });
 			if (progress?.size) media.size = progress.size;
 			if (progress?.state != 'ready') continue;
 
 			const file = this.file(media.target, true);
 			if (!this.file(media.target, false).renameTo(file)) {
-				this.progress.set(key, { state: 'failed', saved: 0 });
+				this.progress.set(key, { state: 'failed', saved: ByteSize.from(0) });
 				continue;
 			}
 			this.manager.remove(longArray(media.download!) as any);
-			Object.assign(media, { isReady: true, download: null, size: file.length() });
+			Object.assign(media, { isReady: true, download: null, size: ByteSize.from(file.length()) });
 		}
 
 		this.save();
@@ -141,8 +142,8 @@ export class DeviceFiles implements OfflineBackend {
 				const total = read(DownloadManager.COLUMN_TOTAL_SIZE_BYTES);
 				downloads.set(read(DownloadManager.COLUMN_ID), {
 					...this.stateOf(read(DownloadManager.COLUMN_STATUS), read(DownloadManager.COLUMN_REASON)),
-					saved,
-					size: total > 0 ? total : undefined,
+					saved: ByteSize.from(saved),
+					size: total > 0 ? ByteSize.from(total) : undefined,
 				});
 			}
 		} finally {
@@ -211,8 +212,8 @@ export class DeviceFiles implements OfflineBackend {
 		return Promise.resolve();
 	}
 
-	free(): Promise<number> {
-		return Promise.resolve(this.folder.getUsableSpace());
+	free(): Promise<ByteSize> {
+		return Promise.resolve(ByteSize.from(this.folder.getUsableSpace()));
 	}
 
 	saveImage = saveImage;

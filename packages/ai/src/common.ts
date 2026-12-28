@@ -3,6 +3,7 @@ import { appPreferences } from '@axium/core/apps';
 import type { PushNotification } from '@axium/core/notifications';
 import { addServerToClient, type ParseFunctions } from '@axium/core/socket';
 import { UploadInit } from '@axium/core/uploads';
+import byteSize from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import { text } from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
@@ -55,8 +56,8 @@ export const LlamaConfig = z.object({
 	port: z.int().min(1).max(65535),
 	/** How many models may be loaded at once, 0 for no limit */
 	models_max: z.int().nonnegative(),
-	/** Device memory to keep free when loading models, in MiB */
-	memory_margin: z.int().nonnegative(),
+	/** Device memory to keep free when loading models */
+	memory_margin: byteSize().strict(),
 	/** Options applied to every model, using llama-server's argument names without dashes */
 	defaults: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
 	/** Used for Hugging Face downloads */
@@ -71,18 +72,18 @@ export const SandboxConfig = z.object({
 	image: z.string().min(1),
 	/** Run as root while building the root filesystem, with access to package registries */
 	setup: z.string().register(locales.zod, { multiline: true }),
-	/** Memory for each sandbox while it runs a command, in MiB */
-	memory: z.int().min(128).max(65_536),
+	/** Memory for each sandbox while it runs a command */
+	memory: byteSize().strict().min('128 MiB').max('64 GiB'),
 	/** Processors for each sandbox while it runs a command */
 	cpus: z.int().min(1).max(64),
-	/** Space for each sandbox's files, in MiB */
-	disk: z.int().min(64).max(1_048_576),
+	/** Space for each sandbox's files */
+	disk: byteSize().strict().min('64 MiB').max('1 TiB'),
 	/** The longest a command may run */
 	timeout: zt.duration().gt({ seconds: 0 }).max({ hours: 1 }),
 	/** The most sandboxes running commands at once */
 	concurrency: z.int().min(1).max(64),
-	/** The largest piece of an attachment sent in one request, in MiB */
-	max_transfer_size: z.int().positive(),
+	/** The largest piece of an attachment sent in one request */
+	max_transfer_size: byteSize().strict().min('1 MiB'),
 });
 export interface SandboxConfig extends z.infer<typeof SandboxConfig> {}
 
@@ -139,10 +140,9 @@ export const reasoningLevels = ['minimal', 'low', 'medium', 'high', 'xhigh', 'ma
 export const ModelStatus = z.literal(['unavailable', 'downloading', 'incomplete', 'unloaded', 'loading', 'loaded', 'sleeping']);
 export type ModelStatus = z.infer<typeof ModelStatus>;
 
-/** Sizes in bytes */
 export const MemoryUse = z.object({
-	device: z.number().nonnegative(),
-	host: z.number().nonnegative(),
+	device: byteSize(),
+	host: byteSize(),
 });
 export interface MemoryUse extends z.infer<typeof MemoryUse> {}
 
@@ -186,10 +186,8 @@ export const ModelOptions = z
 export interface ModelOptions extends z.infer<typeof ModelOptions> {}
 
 export const DownloadProgress = z.object({
-	/** Bytes */
-	done: z.number().nonnegative(),
-	/** Bytes */
-	total: z.number().nonnegative(),
+	done: byteSize(),
+	total: byteSize(),
 });
 export interface DownloadProgress extends z.infer<typeof DownloadProgress> {}
 
@@ -201,8 +199,8 @@ export const ModelInfo = z.object({
 	name: z.string().min(1).max(100),
 	/** `<repository>:<quantization>` */
 	source: z.string(),
-	/** Bytes on disk once downloaded */
-	size: z.coerce.bigint().nonnegative(),
+	/** On disk once downloaded */
+	size: byteSize(),
 	created: z.coerce.date(),
 	/** Reasoning levels the model distinguishes, lowest to highest. Empty when it only has on and off; missing when not known yet. */
 	reasoningLevels: Reasoning.array().nullish(),
@@ -245,10 +243,9 @@ export function defaultReasoning(model: Pick<Model, 'reasoning' | 'templateReaso
 
 export const Device = z.object({
 	name: z.string(),
-	/** Bytes */
-	total: z.number().nonnegative(),
-	/** Bytes in use by anything, when known */
-	used: z.number().nonnegative().optional(),
+	total: byteSize(),
+	/** What anything uses, when known */
+	used: byteSize().optional(),
 });
 export interface Device extends z.infer<typeof Device> {}
 
@@ -363,8 +360,8 @@ export type Fit = z.infer<typeof Fit>;
 export const HubQuant = z.object({
 	tag: QuantTag,
 	files: z.string().array(),
-	/** Bytes, including sidecar files */
-	size: z.coerce.bigint().nonnegative(),
+	/** Including sidecar files */
+	size: byteSize(),
 	fit: Fit,
 });
 export interface HubQuant extends z.infer<typeof HubQuant> {}
@@ -519,8 +516,7 @@ export const Attachment = z.object({
 	name: z.string().min(1).max(255),
 	/** Relative to the sandbox's files */
 	path: z.string().min(1).max(1024),
-	/** In bytes */
-	size: z.int().nonnegative(),
+	size: byteSize(),
 });
 export interface Attachment extends z.infer<typeof Attachment> {}
 
@@ -797,8 +793,7 @@ export interface TemporaryContext extends z.infer<typeof TemporaryContext> {}
 export const SandboxFile = z.object({
 	/** Relative to the sandbox's files */
 	path: z.string(),
-	/** In bytes */
-	size: z.int().nonnegative(),
+	size: byteSize(),
 	modified: zt.instant(),
 });
 export interface SandboxFile extends z.infer<typeof SandboxFile> {}
@@ -888,7 +883,7 @@ const AIAPI = {
 	},
 	'ai/sandbox/:id/attachments': {
 		/** Starts uploading an attachment, finished by sending chunks to `/raw/ai/attachments` */
-		PUT: [UploadInit, z.object({ token: z.string(), max_transfer_size: z.int().positive() })],
+		PUT: [UploadInit, z.object({ token: z.string(), max_transfer_size: byteSize() })],
 	},
 	'users/:id/ai/memories': {
 		GET: memory.List,

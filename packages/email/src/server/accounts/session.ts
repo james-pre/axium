@@ -6,6 +6,7 @@ import * as jobs from '@axium/server/jobs';
 import { notify } from '@axium/server/notifications';
 import type { ImapFlow } from 'imapflow';
 import * as io from 'ioium/node';
+import ByteSize from '@james-pre/byte-size';
 import { sql, type Selectable } from 'kysely';
 import { setTimeout } from 'node:timers/promises';
 import * as z from 'zod';
@@ -31,8 +32,8 @@ const chunkSize = 100;
 /** How many changed flags are saved at once */
 const flagBatchSize = 1000;
 
-/** How much of messages is loaded at once, in bytes */
-const chunkBytes = 5_000_000;
+/** How much of messages is loaded at once */
+const maxBatchSize = ByteSize.from('5 MB');
 
 /** How often changes and new messages are handled while importing */
 const interruptInterval = Temporal.Duration.from({ seconds: 15 });
@@ -332,14 +333,14 @@ class AccountSession {
 		);
 
 		let batch: Metadata[] = [];
-		let size = 0;
+		let size = ByteSize.from(0);
 		for (const message of unknown) {
-			if (batch.length && size + message.size > chunkBytes) {
+			if (batch.length && size.add(message.size) > maxBatchSize) {
 				await this.download(mailbox, batch);
-				[batch, size] = [[], 0];
+				[batch, size] = [[], ByteSize.from(0)];
 			}
 			batch.push(message);
-			size += message.size;
+			size = size.add(message.size);
 		}
 		if (batch.length) await this.download(mailbox, batch);
 	}
@@ -484,7 +485,7 @@ class AccountSession {
 			.where('userId', '=', this.account.userId)
 			.where('accountId', 'is not', null)
 			.executeTakeFirstOrThrow();
-		this.isFull = Number(used ?? 0) > user_size * 1_000_000;
+		this.isFull = ByteSize.from(used ?? 0) > user_size;
 		return this.isFull;
 	}
 

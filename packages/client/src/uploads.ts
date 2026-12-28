@@ -1,3 +1,4 @@
+import type ByteSize from '@james-pre/byte-size';
 import { warnOnce } from 'ioium';
 import { throwNetworkError, token } from './requests.js';
 
@@ -34,8 +35,8 @@ export interface UploadChunkedOptions {
 	token: string;
 	stream: ReadableStream<Uint8Array<ArrayBuffer>>;
 	itemSize: number;
-	/** Maximum size of a request body in MiB */
-	maxTransferSize: number;
+	/** Maximum size of a request body */
+	maxTransferSize: ByteSize;
 	onProgress?: ProgressHandler;
 	signal?: AbortSignal;
 }
@@ -55,7 +56,7 @@ export async function uploadChunked<T>(options: UploadChunkedOptions): Promise<T
 		}).catch(() => {});
 	});
 
-	const targetChunkSize = maxTransferSize * 1_000_000;
+	const targetChunkSize = Number(maxTransferSize);
 
 	let response: Response | undefined;
 	const reader = stream.getReader();

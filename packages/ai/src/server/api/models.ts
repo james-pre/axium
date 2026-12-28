@@ -51,7 +51,7 @@ addRoute({
 
 		await database
 			.insertInto('ai_models')
-			.values({ id: init.id, name: init.name, source, size: quant.size, options: JSON.stringify(init.options ?? {}) })
+			.values({ id: init.id, name: init.name, source, size: quant.size.bytes, options: JSON.stringify(init.options ?? {}) })
 			.execute()
 			.catch(withError('Could not save the model'));
 

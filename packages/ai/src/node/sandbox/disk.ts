@@ -1,3 +1,4 @@
+import type ByteSize from '@james-pre/byte-size';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { open, rename, rm } from 'node:fs/promises';
@@ -25,10 +26,10 @@ export interface CreateOptions {
  * Creates a sparse ext4 image, which only takes space as it fills
  * @param size In bytes
  */
-export async function create(path: string, size: number, { owner, journal = true }: CreateOptions = {}): Promise<void> {
+export async function create(path: string, size: ByteSize, { owner, journal = true }: CreateOptions = {}): Promise<void> {
 	const partial = path + '.partial';
 	const file = await open(partial, 'w', 0o600);
-	await file.truncate(size);
+	await file.truncate(Number(size));
 	await file.close();
 
 	const code = await exec('mkfs.ext4', [

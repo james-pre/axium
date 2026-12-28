@@ -225,12 +225,12 @@
 				"$title": "Sandbox",
 				"image": "Container image",
 				"setup": "Setup script",
-				"memory": "Memory per sandbox (MiB)",
+				"memory": "Memory per sandbox",
 				"cpus": "Processors per sandbox",
-				"disk": "Disk space per sandbox (MiB)",
+				"disk": "Disk space per sandbox",
 				"timeout": "Longest command (seconds)",
 				"concurrency": "Most sandboxes running at once",
-				"max_transfer_size": "Largest upload request (MiB)"
+				"max_transfer_size": "Largest upload request"
 			},
 			"llama": {
 				"$title": "llama-server",
@@ -238,7 +238,7 @@
 				"host": "Host",
 				"port": "Port",
 				"models_max": "Most loaded models (0 for no limit)",
-				"memory_margin": "Memory to keep free (MiB)",
+				"memory_margin": "Memory to keep free",
 				"defaults": {
 					"$title": "Default model options"
 				},

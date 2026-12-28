@@ -2,12 +2,11 @@
 	import type { Model } from '@axium/ai/common';
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
 	import { text } from '@james-pre/locales';
-	import { bytes } from 'utilium/format';
 
 	const { model, ...rest }: { model: Model; [key: string]: unknown } = $props();
 
 	const isDownload = $derived(model.status == 'downloading' || model.status == 'incomplete');
-	const fraction = $derived(model.progress?.total ? model.progress.done / model.progress.total : null);
+	const fraction = $derived(model.progress?.total.bytes ? Number(model.progress.done) / Number(model.progress.total) : null);
 	const hasFailed = $derived(!!model.failed && model.status == 'unloaded');
 </script>
 
@@ -22,8 +21,8 @@
 			col="2"
 			class="subtle status"
 			text={isDownload && model.progress?.total
-				? `${bytes(model.progress.done)} / ${bytes(model.progress.total)}`
-				: bytes(model.size)}
+				? `${model.progress.done.toLocaleString()} / ${model.progress.total.toLocaleString()}`
+				: model.size.toLocaleString()}
 		/>
 	</gridLayout>
 	{#if isDownload}

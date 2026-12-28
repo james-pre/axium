@@ -1,4 +1,5 @@
 import type { StorageItemMetadata } from '@axium/storage/common';
+import ByteSize from '@james-pre/byte-size';
 import mime from 'mime';
 import { encodeUTF8 } from 'utilium';
 import * as z from 'zod';
@@ -7,8 +8,8 @@ import * as tools from '../tools.js';
 /** Characters of a file given to the model at once */
 const partSize = 20_000;
 
-/** The largest file that is read as text, in bytes */
-const maxTextSize = 10n * 1024n * 1024n;
+/** The largest file that is read as text */
+const maxTextSize = ByteSize.from('10 MiB');
 
 const maxListed = 50;
 

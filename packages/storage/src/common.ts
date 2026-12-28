@@ -1,6 +1,7 @@
 import { $API, AccessControl, appPreferences, serverConfigs } from '@axium/core';
 import type {} from '@axium/core/apps';
 import { UploadConfig, UploadInit, UploadName, UploadSize } from '@axium/core/uploads';
+import byteSize from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import * as zt from '@james-pre/zod-temporal';
 import { encodeUUID, type UUID } from 'utilium';
@@ -80,7 +81,7 @@ export const StorageItemMetadata = z.object({
 	name: UploadName,
 	userId: z.uuid(),
 	parentId: z.uuid().nullable(),
-	size: UploadSize,
+	size: byteSize(),
 	trashedAt: z.coerce.date().nullable(),
 	type: z.string(),
 	metadata: z.record(z.string(), z.unknown()),
@@ -110,18 +111,18 @@ export interface StorageItemSorting extends z.infer<typeof StorageItemSorting> {
 export const syncProtocolVersion = 0;
 
 export const StorageLimits = z.object({
-	/** The maximum size per item in MB */
-	item_size: z.int().nonnegative(),
+	/** The maximum size per item */
+	item_size: byteSize().strict().nullish().register(locales.zod, { placeholder: 'generic.no_limit' }),
 	/** Maximum number of items per user */
 	user_items: z.int().nonnegative(),
-	/** The maximum storage size per user in MB */
-	user_size: z.coerce.bigint().nonnegative(),
+	/** The maximum storage size per user */
+	user_size: byteSize().strict().nullish().register(locales.zod, { placeholder: 'generic.no_limit' }),
 });
 
 export interface StorageLimits extends z.infer<typeof StorageLimits> {}
 
 export const StorageStats = z.object({
-	usedBytes: z.coerce.bigint().nonnegative(),
+	used: byteSize(),
 	itemCount: z.int().nonnegative(),
 	fileCount: z.int().nonnegative(),
 	lastModified: z.coerce.date(),
@@ -208,12 +209,12 @@ export const StoragePublicConfig = z.object({
 			enabled: z.boolean(),
 			/** Maximum number of items that can be included in a single batch update */
 			max_items: z.int().positive(),
-			/** Maximum size in KiB per item */
-			max_item_size: z.int().positive(),
+			/** Maximum size per item */
+			max_item_size: byteSize().min('1 KiB'),
 		})
 		.register(locales.zod, { experimental: true }),
-	/** Maximum size in MiB per transfer/request */
-	max_transfer_size: z.int().positive(),
+	/** Maximum size per transfer/request */
+	max_transfer_size: byteSize().min('1 MiB'),
 });
 
 export interface StoragePublicConfig extends z.infer<typeof StoragePublicConfig> {}
@@ -281,8 +282,7 @@ export type UploadInitResult = z.infer<typeof UploadInitResult>;
 export const StorageSyncInfo = StorageSync.extend({
 	item: StorageItemMetadata,
 	usage: z.object({
-		/** In bytes */
-		size: z.coerce.bigint(),
+		size: byteSize(),
 		items: z.int().nonnegative(),
 	}),
 });

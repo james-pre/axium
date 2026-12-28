@@ -3,6 +3,7 @@
 	import { Icon, NumberBar } from '@axium/client/components';
 	import { connect } from '@axium/client/socket';
 	import { toastStatus } from '@axium/client/toast';
+	import type ByteSize from '@james-pre/byte-size';
 	import * as format from 'utilium/format';
 	import { systemTypeIcons, type SystemInfo } from '@axium/sysadmin';
 	import '@axium/sysadmin/common';
@@ -30,14 +31,14 @@
 	}
 
 	/** The fraction used, for a NumberBar, clamped to [0, 1]. */
-	function fraction(used: bigint, total: bigint): number {
-		if (total <= 0n) return 0;
+	function fraction(used: ByteSize, total: ByteSize): number {
+		if (!total.bytes) return 0;
 		return Math.min(1, Number(used) / Number(total));
 	}
 
-	function usageText(used: bigint, total: bigint): string {
-		if (used <= 0n) return format.bytes(total);
-		return text('sysadmin.system.usage', { used: format.bytes(used), total: format.bytes(total) });
+	function usageText(used: ByteSize, total: ByteSize): string {
+		if (!used.bytes) return total.toLocaleString();
+		return text('sysadmin.system.usage', { used: used.toLocaleString(), total: total.toLocaleString() });
 	}
 
 	const socket = await connect();
@@ -184,7 +185,7 @@
 											{disk.model}
 										</span>
 										<span class="subtle">
-											{format.bytes(disk.size)}
+											{disk.size.toLocaleString()}
 											{#if disk.interface}<span class="dot">·</span>{disk.interface}{/if}
 										</span>
 									</div>
@@ -197,7 +198,7 @@
 							<span class="mount">{disk.model}</span>
 							<span class="tags">
 								<span class="subtle">
-									{format.bytes(disk.size)}
+									{disk.size.toLocaleString()}
 									{#if disk.interface}<span class="dot">·</span>{disk.interface}{/if}
 								</span>
 								<span class="tag unused">{text('sysadmin.system.storage_unused')}</span>

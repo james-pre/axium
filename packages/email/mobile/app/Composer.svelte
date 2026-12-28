@@ -29,6 +29,7 @@
 	import FilePicker from './FilePicker.svelte';
 	import RichEditor from './RichEditor.svelte';
 	import { findEmail, removeMessages, store, sync } from './store.svelte';
+	import { deepClone } from 'utilium';
 
 	const {
 		id,
@@ -58,7 +59,7 @@
 
 	const addresses = sendingAddresses(user);
 
-	let composition = $state.raw($state.snapshot(initial) as Composition),
+	let composition = $state.raw(deepClone(initial)),
 		editor = $state<ReturnType<typeof RichEditor>>(),
 		fields = $state<Record<Field, ReturnType<typeof AddressField> | undefined>>({ to: undefined, cc: undefined, bcc: undefined }),
 		suggestions = $state<Record<Field, Mailbox[]>>({ to: [], cc: [], bcc: [] }),

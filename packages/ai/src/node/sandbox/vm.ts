@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import type * as ai from '../../common.js';
+import type ByteSize from '@james-pre/byte-size';
 import { guestFiles, guestUser, proxyAddress, proxyPort } from './guest.js';
 import type * as launch from './launch.js';
 import { startProxy } from './proxy.js';
@@ -17,8 +18,7 @@ export interface Options {
 	writableRoot?: boolean;
 	/** A raw ext4 image mounted at /work */
 	work?: string;
-	/** In MiB */
-	memory: number;
+	memory: ByteSize;
 	cpus: number;
 	/** A shell script, run in /work */
 	command: string;
@@ -216,13 +216,13 @@ async function collect(stream: Readable, max: number): Promise<{ data: Buffer; t
 
 /**
  * Runs a command in a microVM and collects its output
- * @param maxOutput The most bytes kept from each of stdout and stderr
+ * @param maxOutput How much is kept from each of stdout and stderr
  */
-export async function run(options: Options & { maxOutput: number }): Promise<Result> {
+export async function run(options: Options & { maxOutput: ByteSize }): Promise<Result> {
 	const running = await start(options);
 	const [stdout, stderr, exit] = await Promise.all([
-		collect(running.stdout, options.maxOutput),
-		collect(running.stderr, options.maxOutput),
+		collect(running.stdout, Number(options.maxOutput)),
+		collect(running.stderr, Number(options.maxOutput)),
 		running.exited,
 	]);
 	return { ...exit, stdout: stdout.data, stderr: stderr.data, truncated: stdout.truncated || stderr.truncated };

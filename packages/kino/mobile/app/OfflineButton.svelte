@@ -18,7 +18,7 @@
 	import { attempt, confirmAction, showMenu, toast } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { AccessibilityRole } from '@nativescript/core';
-	import { bytes } from 'utilium/format';
+	import ByteSize from '@james-pre/byte-size';
 	import { screens } from './screens.svelte';
 
 	const { target, name, ...rest }: { target: KinoOfflineTarget; name: string; [key: string]: unknown } = $props();
@@ -42,7 +42,7 @@
 		try {
 			const media = await offline.findMissing(target);
 			if (!media.length) return toast(text('kino.offline.nothing'));
-			const size = bytes(media.reduce((total, { size }) => total + size, 0));
+			const size = media.reduce((total, { size }) => total.add(size), ByteSize.from(0)).toLocaleString();
 			const message = text('kino.offline.confirm', { count: media.length, size });
 			if (!isPart && !(await confirmAction(message, text('kino.offline.confirm_action'), false))) return;
 			await offline.add(media);

@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { text } from '@james-pre/locales';
 import type {} from '../.locale.js';
 import * as ai from '../common.js';
@@ -84,18 +85,15 @@ export function rolesServedBy(id: string, models: ai.Model[], roles: ai.Roles): 
 
 export interface MemorySegment {
 	label: string;
-	/** Bytes */
-	size: number;
+	size: ByteSize;
 	/** The position of the model among the loaded ones, or nothing for everything else */
 	index?: number;
 }
 
 export interface MemoryBar {
 	name: string;
-	/** Bytes */
-	used: number;
-	/** Bytes */
-	total: number;
+	used: ByteSize;
+	total: ByteSize;
 	segments: MemorySegment[];
 }
 
@@ -111,10 +109,15 @@ export function memoryBars({ devices, host }: ai.DRAM, models: ai.Model[]): Memo
 		const segments: MemorySegment[] = showModels
 			? loaded.map((model, index) => ({ label: model.name, size: model.memory!.current![kind], index }))
 			: [];
-		const ours = segments.reduce((sum, segment) => sum + segment.size, 0);
-		if (used !== undefined && used > ours) segments.push({ label: text('ai.ram.other'), size: used - ours });
+		const ours = ByteSize.sum(segments.map(segment => segment.size));
+		if (used && used > ours) segments.push({ label: text('ai.ram.other'), size: used.subtract(ours) });
 
-		return { name, total, used: Math.max(used ?? 0, ours), segments: segments.filter(segment => segment.size > 0) };
+		return {
+			name,
+			total,
+			used: used && used > ours ? used : ours,
+			segments: segments.filter(segment => segment.size.bytes),
+		};
 	}
 
 	return [

@@ -9,14 +9,13 @@ import {
 	type StorageSyncInfo,
 	type UserStorage,
 } from '@axium/storage/common';
+import type ByteSize from '@james-pre/byte-size';
 import { storageSync } from './sync';
 
 export interface UploadProgress {
 	label: string;
-	/** In bytes */
-	uploaded: number;
-	/** In bytes */
-	total: number;
+	uploaded: ByteSize;
+	total: ByteSize;
 }
 
 export const store = $state<{

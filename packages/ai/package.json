@@ -80,6 +80,7 @@
 		}
 	},
 	"dependencies": {
+		"@james-pre/byte-size": "^1.1.0",
 		"@james-pre/zod-temporal": "^1.1.0",
 		"commander": "^15.0.0",
 		"htmlparser2": "^12.0.0",
@@ -151,7 +152,7 @@
 				"host": "127.0.0.1",
 				"port": 6687,
 				"models_max": 3,
-				"memory_margin": 1024,
+				"memory_margin": "1 GiB",
 				"defaults": {
 					"jinja": true,
 					"fit": "on",
@@ -171,12 +172,12 @@
 				"enabled": false,
 				"image": "docker.io/library/python:3.14",
 				"setup": "set -e\napt-get update\nDEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends imagemagick ffmpeg build-essential chromium\nrm -rf /var/lib/apt/lists/*\npip install --no-cache-dir --root-user-action=ignore numpy pandas scipy matplotlib openpyxl xlrd pillow py7zr pypdf requests\n",
-				"memory": 2048,
+				"memory": "2 GiB",
 				"cpus": 2,
-				"disk": 4096,
+				"disk": "4 GiB",
 				"timeout": "PT5M",
 				"concurrency": 2,
-				"max_transfer_size": 100
+				"max_transfer_size": "100 MB"
 			},
 			"compact_reserve": 5
 		}

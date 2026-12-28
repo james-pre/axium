@@ -2,7 +2,6 @@
 	import { text } from '@axium/client';
 	import { Boundary } from '@axium/client/components';
 	import { Poster } from '@axium/kino/components';
-	import { bytes } from 'utilium/format';
 
 	const { data } = $props();
 </script>
@@ -15,7 +14,7 @@
 
 <Boundary error="page.kino.stats.failed" inline>
 	{const { counts, size, images, downloads, watched, largest } = await data.stats}
-	{const librarySize = size.movies + size.tv}
+	{const librarySize = size.movies.add(size.tv)}
 
 	<div class="counts">
 		<div class="count">
@@ -37,16 +36,16 @@
 
 		<dl>
 			<dt>{text('page.kino.stats.library')}</dt>
-			<dd>{bytes(librarySize)}</dd>
+			<dd>{librarySize.toLocaleString()}</dd>
 			<dt>{text('page.kino.stats.movies')}</dt>
-			<dd>{bytes(size.movies)}</dd>
+			<dd>{size.movies.toLocaleString()}</dd>
 			<dt>{text('page.kino.stats.shows')}</dt>
-			<dd>{bytes(size.tv)}</dd>
+			<dd>{size.tv.toLocaleString()}</dd>
 			<dt>{text('page.kino.stats.image_cache')}</dt>
 			<dd>
 				{images.limit === null
-					? bytes(images.size)
-					: text('page.kino.stats.of_limit', { size: bytes(images.size), limit: bytes(images.limit) })}
+					? images.size.toLocaleString()
+					: text('page.kino.stats.of_limit', { size: images.size.toLocaleString(), limit: images.limit.toLocaleString() })}
 			</dd>
 		</dl>
 	</section>
@@ -80,7 +79,7 @@
 				<Poster path={item.poster_path} type="poster" size="w92" alt={item.name} />
 				<span class="name">{item.name}</span>
 				<span class="subtle">{text(item.type == 'movie' ? 'kino.search.movie' : 'kino.search.tv')}</span>
-				<span class="size">{bytes(item.size)}</span>
+				<span class="size">{item.size.toLocaleString()}</span>
 			</a>
 		{:else}
 			<p class="subtle">{text('page.kino.stats.empty')}</p>

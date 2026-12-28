@@ -100,13 +100,13 @@
 	},
 	"storage": {
 		"config": {
-			"max_transfer_size": "Largest transfer (MiB)",
+			"max_transfer_size": "Largest transfer",
 			"data": "Data directory",
 			"trash_duration": "Days to keep trash",
 			"batch": {
 				"$title": "Batch updates",
 				"max_items": "Most items per batch",
-				"max_item_size": "Largest item (KiB)"
+				"max_item_size": "Largest item"
 			},
 			"cas": {
 				"$title": "Content-addressable storage",
@@ -115,9 +115,9 @@
 			},
 			"limits": {
 				"$title": "Default limits",
-				"item_size": "Largest file (MB)",
+				"item_size": "Largest file",
 				"user_items": "Most items per user",
-				"user_size": "Storage per user (MB)"
+				"user_size": "Storage per user"
 			}
 		},
 		"sync_rule": {

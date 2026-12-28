@@ -6,7 +6,6 @@
 	import { attempt, errorMessage } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { Template } from '@nativescript-community/svelte-native/components';
-	import { bytes } from 'utilium/format';
 	import { fileMenu, iconForFile, nameOf } from './files';
 
 	const {
@@ -56,7 +55,7 @@
 
 	function details({ path, size, modified }: ai.SandboxFile): string {
 		const folder = path.slice(0, Math.max(path.lastIndexOf('/'), 0));
-		return [folder, bytes(size), modified.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })]
+		return [folder, size.toLocaleString(), modified.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })]
 			.filter(Boolean)
 			.join('   ');
 	}

@@ -38,6 +38,7 @@
 		"zod": "^4.0.5"
 	},
 	"dependencies": {
+		"@james-pre/byte-size": "^1.1.0",
 		"@james-pre/locales": "^1.0.0",
 		"@james-pre/zod-temporal": "^1.1.0",
 		"@types/semver": "^7.7.1",

@@ -51,7 +51,7 @@
 		"commander": "^15.0.0",
 		"ioium": "^1.6.0",
 		"kysely": "^0.29.0",
-		"utilium": "^3.0.0"
+		"utilium": "^3.16.0"
 	},
 	"peerDependenciesMeta": {
 		"@axium/calendar": {
@@ -62,6 +62,7 @@
 		}
 	},
 	"dependencies": {
+		"@james-pre/byte-size": "^1.1.0",
 		"@james-pre/zod-temporal": "^1.1.0",
 		"htmlparser2": "^12.0.0",
 		"imapflow": "^2.15.2",
@@ -104,7 +105,7 @@
 			"inbound": {
 				"enabled": true,
 				"port": 25,
-				"max_size": 25000,
+				"max_size": "24 MiB",
 				"spoofed": "policy",
 				"max_clients": 50,
 				"catch_all": {
@@ -113,8 +114,8 @@
 			},
 			"trash_duration": "P30D",
 			"limits": {
-				"user_size": 0,
-				"attachments_size": 18000
+				"user_size": null,
+				"attachments_size": "18 MB"
 			},
 			"uploads": {
 				"temp_dir": "/srv/axium/tmp",
@@ -122,7 +123,7 @@
 			},
 			"accounts": {
 				"user_max": 10,
-				"user_size": 0,
+				"user_size": null,
 				"max_connections": 100,
 				"interval": "PT5M",
 				"allowed_addresses": []

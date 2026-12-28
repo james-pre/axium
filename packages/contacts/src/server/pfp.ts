@@ -3,6 +3,7 @@ import { database } from '@axium/server/database';
 import { error, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { sql } from 'kysely';
+import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import { checkContact } from './db.js';
 
@@ -38,7 +39,11 @@ addRoute({
 	async POST(request, { id }) {
 		const userId = await checkContact(request, id);
 
-		const { data, type } = await prepareImageUpload(request, { enabled: true, max_size: 500, max_length: 500 }, userId);
+		const { data, type } = await prepareImageUpload(
+			request,
+			{ enabled: true, max_size: ByteSize.from('500 KiB'), max_length: 500 },
+			userId
+		);
 
 		const { isInsert } = await database
 			.insertInto('contact_pictures')

@@ -4,7 +4,7 @@ import * as io from 'ioium/node';
 import mime from 'mime';
 import * as fs from 'node:fs';
 import { basename, join, parse } from 'node:path';
-import { bytes as formatBytes } from 'utilium/format';
+import ByteSize from '@james-pre/byte-size';
 import type { StorageItemMetadata } from '../../common.js';
 import { colorItem, formatItems, streamRead, streamWrite } from '../../node.js';
 import * as api from '../api.js';
@@ -48,7 +48,7 @@ export const remove = new Command('remove')
 	});
 
 function onProgress(uploaded: number, total: number): void {
-	io.progress(uploaded, total, Math.round((uploaded / total) * 100) + '%', `${formatBytes(uploaded)}/${formatBytes(total)}`);
+	io.progress(uploaded, total, Math.round((uploaded / total) * 100) + '%', `${ByteSize.format(uploaded)}/${ByteSize.format(total)}`);
 }
 
 async function doUpload(
@@ -117,7 +117,7 @@ export const upload = new Command('upload')
 			sum += stats.size;
 		}
 
-		await io.assertYes(`Upload ${toUpload.length} files totaling ${formatBytes(sum)}?`);
+		await io.assertYes(`Upload ${toUpload.length} files totaling ${ByteSize.format(sum)}?`);
 
 		const { id } = await io.track('Creating directory', api.createDirectory(name, parent?.id));
 
@@ -179,7 +179,7 @@ export const download = new Command('download')
 		const items = getItems().filter(({ trashedAt }) => !trashedAt);
 		const toDownload: { item: StorageItemMetadata; path: string }[] = [];
 		let files = 0,
-			sum = 0n;
+			sum = ByteSize.from(0);
 
 		function collect(parentId: string, dir: string) {
 			for (const child of items) {
@@ -189,14 +189,14 @@ export const download = new Command('download')
 				if (child.type == 'inode/directory') collect(child.id, path);
 				else {
 					files++;
-					sum += child.size;
+					sum = sum.add(child.size);
 				}
 			}
 		}
 
 		collect(item.id, '');
 
-		await io.assertYes(`Download ${files} files totaling ${formatBytes(sum)}?`);
+		await io.assertYes(`Download ${files} files totaling ${sum.toLocaleString()}?`);
 
 		fs.mkdirSync(localPath);
 

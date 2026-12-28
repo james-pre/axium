@@ -1,4 +1,5 @@
 import * as zt from '@james-pre/zod-temporal';
+import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import * as tools from '../tools.js';
 import { encodeUTF8 } from 'utilium';
@@ -109,8 +110,8 @@ const imageSignatures: [type: string, signature: number[]][] = [
 	['image/bmp', [0x42, 0x4d]],
 ];
 
-/** The largest image shown to the model, in bytes */
-const maxImageSize = 20 * 1024 * 1024;
+/** The largest image shown to the model */
+const maxImageSize = ByteSize.from('20 MiB');
 
 tools.add({
 	name: 'view_image',
@@ -126,8 +127,8 @@ tools.add({
 	}),
 	async run({ path }, context) {
 		const data = await requireSandbox(context).read(path, context.signal);
-		if (data.length > maxImageSize)
-			throw new Error(`The image is larger than ${maxImageSize / 1024 / 1024} MiB; make a smaller copy first`);
+		if (data.length > maxImageSize.bytes)
+			throw new Error(`The image is larger than ${maxImageSize.toString()}; make a smaller copy first`);
 
 		const type = imageSignatures.find(([, signature]) => signature.every((byte, index) => data[index] == byte))?.[0];
 		if (!type) throw new Error('This is not a PNG, JPEG, GIF or BMP image; convert it with run_command first');

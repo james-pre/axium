@@ -9,7 +9,7 @@ import * as fs from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path/posix';
 import { styleText } from 'node:util';
-import { bytes as formatBytes } from 'utilium/format';
+import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import { streamRead, streamWrite } from '../node.js';
 import '../polyfills.js';
@@ -415,7 +415,7 @@ export interface SyncStats {
 
 function describeItem(item: LocalItem | RemoteItem): string {
 	if (item.directory) return 'folder';
-	return `${formatBytes(item.size)}, modified ${io.prettyDate(new Date(item.modifiedAt))}`;
+	return `${ByteSize.format(item.size)}, modified ${io.prettyDate(new Date(item.modifiedAt))}`;
 }
 
 /** Shows the changes from `before` to `after`, with relative paths resolved from `cwd`. */

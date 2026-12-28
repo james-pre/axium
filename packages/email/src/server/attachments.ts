@@ -4,6 +4,7 @@ import { database } from '@axium/server/database';
 import { contentDispositionFor, error, withError } from '@axium/server/requests';
 import { UploadManager } from '@axium/server/uploads';
 import type { Session } from '@axium/core';
+import { ByteSize, type ByteSizeLike } from '@james-pre/byte-size';
 import { sql } from 'kysely';
 import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -17,8 +18,8 @@ const cacheDuration = Temporal.Duration.from({ days: 1 });
 /** Largest part of an attachment that is loaded at once, in bytes */
 const chunkSize = 1024 * 1024;
 
-/** Maximum size of a chunk in an upload, in MB */
-const maxTransferSize = 10;
+/** Maximum size of a chunk in an upload */
+const max_transfer_size = ByteSize.from('10 MB');
 
 interface PendingAttachment extends Pick<Attachment, 'filename' | 'contentType' | 'contentId' | 'inline'> {
 	id?: string;
@@ -39,8 +40,8 @@ export async function* readAttachment(id: string, size: bigint): AsyncGenerator<
 	}
 }
 
-/** Throws if attachments with a total size in bytes can't be added to a draft */
-export async function checkAttachmentSize(emailId: string, size: number): Promise<void> {
+/** Throws if attachments with a total size can't be added to a draft */
+export async function checkAttachmentSize(emailId: string, size: ByteSizeLike): Promise<void> {
 	const { total } = await database
 		.selectFrom('email_attachments')
 		.select(eb => eb.fn.sum('size').as('total'))
@@ -48,8 +49,8 @@ export async function checkAttachmentSize(emailId: string, size: number): Promis
 		.executeTakeFirstOrThrow();
 
 	const { attachments_size } = getConfig('@axium/email').limits;
-	if (Number(total ?? 0) + size > attachments_size * 1000)
-		error(413, `Attachments can't be larger than ${attachments_size / 1000} MB in total`);
+	if (ByteSize.from(total ?? 0).add(size) > attachments_size)
+		error(413, `Attachments can't be larger than ${attachments_size.toString()} in total`);
 }
 
 async function requireDraft(emailId: string): Promise<void> {
@@ -79,12 +80,12 @@ export async function startUpload(emailId: string, init: AttachmentInit, session
 		inline: !!init.inline && !!init.contentId,
 	});
 
-	return { token, max_transfer_size: maxTransferSize };
+	return { token, max_transfer_size };
 }
 
 uploads.addEndpoint('/raw/email/upload', async ({ file, data: { emailId, ...attachment }, init }) => {
 	await requireDraft(emailId);
-	await checkAttachmentSize(emailId, Number(init.size));
+	await checkAttachmentSize(emailId, init.size);
 	const added = await addAttachment(database, emailId, { ...attachment, content: new Uint8Array(await readFile(file)) }).catch(
 		withError('Could not store attachment')
 	);

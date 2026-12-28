@@ -3,7 +3,6 @@
 	import { offline } from '@axium/kino/offline';
 	import Icon from '@axium/mobile/components/Icon';
 	import chevronRight from '@axium/mobile/icons/chevron-right';
-	import { bytes } from 'utilium/format';
 	import Poster from './Poster.svelte';
 	import { openMedia, screens } from './screens.svelte';
 	import { store } from './store.svelte';
@@ -24,12 +23,7 @@
 			<stackLayout class="Stats">
 				<gridLayout rows="auto" columns="*, auto, auto" class="stat" ontap={() => screens.push({ kind: 'offline' })}>
 					<label col="0" text={text('kino.offline.title')} verticalAlignment="middle" />
-					<label
-						col="1"
-						class="subtle"
-						text={bytes(offline.items.reduce((total, item) => total + item.saved, 0))}
-						verticalAlignment="middle"
-					/>
+					<label col="1" class="subtle" text={offline.used.toLocaleString()} verticalAlignment="middle" />
 					<Icon col="2" icon={chevronRight} size={13} class="subtle" verticalAlignment="middle" marginLeft={10} />
 				</gridLayout>
 				{#if store.stats}
@@ -45,14 +39,14 @@
 					</gridLayout>
 
 					<label class="heading" text={text('page.kino.stats.storage')} />
-					{@render row(text('page.kino.stats.library'), bytes(size.movies + size.tv))}
-					{@render row(text('page.kino.stats.movies'), bytes(size.movies))}
-					{@render row(text('page.kino.stats.shows'), bytes(size.tv))}
+					{@render row(text('page.kino.stats.library'), size.movies.add(size.tv).toLocaleString())}
+					{@render row(text('page.kino.stats.movies'), size.movies.toLocaleString())}
+					{@render row(text('page.kino.stats.shows'), size.tv.toLocaleString())}
 					{@render row(
 						text('page.kino.stats.image_cache'),
 						images.limit === null
-							? bytes(images.size)
-							: text('page.kino.stats.of_limit', { size: bytes(images.size), limit: bytes(images.limit) })
+							? images.size.toLocaleString()
+							: text('page.kino.stats.of_limit', { size: images.size.toLocaleString(), limit: images.limit.toLocaleString() })
 					)}
 
 					{#if downloads}
@@ -77,7 +71,14 @@
 								text={text(item.type == 'movie' ? 'kino.search.movie' : 'kino.search.tv')}
 								verticalAlignment="top"
 							/>
-							<label rowSpan="2" col="2" class="subtle" text={bytes(item.size)} verticalAlignment="middle" marginLeft={12} />
+							<label
+								rowSpan="2"
+								col="2"
+								class="subtle"
+								text={item.size.toLocaleString()}
+								verticalAlignment="middle"
+								marginLeft={12}
+							/>
 						</gridLayout>
 					{:else}
 						<label class="subtle stat" text={text('page.kino.stats.empty')} textWrap />

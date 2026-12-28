@@ -3,7 +3,6 @@
 	import { fetchAPI, text } from '@axium/client';
 	import { Icon } from '@axium/client/components';
 	import { forPath } from '@axium/core/icons';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { downloadURL } from '@axium/ai/client/sandbox';
 
 	const { conversationId }: { conversationId: string } = $props();
@@ -80,7 +79,7 @@
 					<span class="modified subtle">
 						{file.modified.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
 					</span>
-					<span class="size subtle">{formatBytes(file.size)}</span>
+					<span class="size subtle">{file.size.toLocaleString()}</span>
 					<Icon i="download" --size="14px" />
 				</a>
 			{/each}

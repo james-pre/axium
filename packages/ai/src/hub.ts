@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import type * as ai from './common.js';
 
 const hubURL = 'https://huggingface.co/';
@@ -46,10 +47,10 @@ function isModelFile(path: string): boolean {
 	return !name.includes('imatrix') && !sidecarNames.some(sidecar => name.includes(sidecar));
 }
 
-function fitOf(size: bigint, capacity: ai.MemoryUse): ai.Fit {
+function fitOf(size: ByteSize, capacity: ai.MemoryUse): ai.Fit {
 	const needed = Number(size) * 1.15;
-	if (needed <= capacity.device) return 'device';
-	if (needed <= capacity.device + capacity.host) return 'host';
+	if (needed <= capacity.device.bytes) return 'device';
+	if (needed <= capacity.device.add(capacity.host).bytes) return 'host';
 	return 'none';
 }
 
@@ -81,9 +82,15 @@ export async function details(repo: string, capacity: ai.MemoryUse, token?: stri
 		const existing = quants.get(parsed.tag);
 		if (existing && existing.prefix != parsed.prefix) continue;
 
-		const quant = existing ?? { tag: parsed.tag, prefix: parsed.prefix, files: [], size: BigInt(projectorSize), fit: 'none' as ai.Fit };
+		const quant = existing ?? {
+			tag: parsed.tag,
+			prefix: parsed.prefix,
+			files: [] as string[],
+			size: ByteSize.from(projectorSize),
+			fit: 'none' as ai.Fit,
+		};
 		quant.files.push(file.path);
-		quant.size += BigInt(file.lfs?.size ?? file.size);
+		quant.size = quant.size.add(file.lfs?.size ?? file.size);
 		quants.set(parsed.tag, quant);
 	}
 
@@ -94,6 +101,6 @@ export async function details(repo: string, capacity: ai.MemoryUse, token?: stri
 		base,
 		quants: [...quants.values()]
 			.map(({ prefix: _, ...quant }) => ({ ...quant, fit: fitOf(quant.size, capacity) }))
-			.sort((a, b) => Number(a.size - b.size)),
+			.sort((a, b) => ByteSize.compare(a.size, b.size)),
 	};
 }

@@ -37,7 +37,7 @@ addRoute({
 			const { item } = await authRequestForItem(request, 'storage', itemId, { read: true }, true);
 			if (item.type == 'inode/directory') error(400, 'Folders can not be attached');
 			if (item.trashedAt) error(410, 'Files in trash can not be attached');
-			await checkAttachmentSize(id, Number(item.size));
+			await checkAttachmentSize(id, item.size);
 
 			attachments.push(
 				await addAttachment(database, id, {

@@ -9,7 +9,6 @@
 	import '@axium/client/styles/list';
 	import { toast, toastStatus } from '@axium/client/toast';
 	import type { AccessControllable, UserPublic } from '@axium/core';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { forMime as iconForMime } from '@axium/core/icons';
 	import { deleteItem, getDirectoryMetadata, getUserStorageRoot, updateItemMetadata } from '@axium/storage/client';
 	import {
@@ -152,8 +151,7 @@
 				}
 
 				const [a, b] = sort.descending ? [_b, _a] : [_a, _b];
-				// @ts-expect-error 2362 — `Date`s have a `valueOf` and can be treated like numbers
-				return sort.by == 'name' ? a.name.localeCompare(b.name) : Number(a[sort.by] - b[sort.by]);
+				return sort.by == 'name' ? a.name.localeCompare(b.name) : Number(a[sort.by]) - Number(b[sort.by]);
 			})
 	);
 
@@ -317,7 +315,7 @@
 			{/if}
 			<span class="modified mobile-subtle">{item.modifiedAt.toLocaleString()}</span>
 			<span class={['size', item.type != 'inode/directory' && 'file-size', 'mobile-subtle']}>
-				{item.type == 'inode/directory' ? '—' : formatBytes(item.size)}
+				{item.type == 'inode/directory' ? '—' : item.size.toLocaleString()}
 			</span>
 			<div
 				class="item-actions"

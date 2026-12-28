@@ -8,7 +8,7 @@ import * as io from 'ioium';
 import type { Selectable, Updateable } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import type schema from '../../db.json';
-import type * as ai from '../common.js';
+import * as ai from '../common.js';
 import * as loop from '../loop.js';
 import { chat, countTokens, requestLimit, streamChat, type ChatRequest } from '../node/chat.js';
 import type * as tools from '../tools.js';
@@ -33,7 +33,7 @@ export function toMessage(row: MessageRow): ai.Message {
 		...row,
 		toolCalls: row.toolCalls as ai.ToolCall[] | null,
 		usage: row.usage as ai.Usage | null,
-		attachments: row.attachments as ai.Attachment[] | null,
+		attachments: row.attachments && ai.Attachment.array().parse(row.attachments),
 		compaction: row.compaction as ai.Compaction | null,
 		grantRequest: row.grantRequest as ai.GrantRequest | null,
 	} as ai.Message;

@@ -1,9 +1,10 @@
 import type { UserInfo } from 'node:os';
+import byteSize from '@james-pre/byte-size/zod';
 import * as z from 'zod';
 
 export const TotalUsed = z.object({
-	total: z.coerce.bigint(),
-	used: z.coerce.bigint(),
+	total: byteSize(),
+	used: byteSize(),
 });
 export interface TotalUsed extends z.infer<typeof TotalUsed> {}
 
@@ -17,7 +18,7 @@ export interface CPU extends z.infer<typeof CPU> {}
 
 export const GPU = z.object({
 	model: z.string(),
-	/** Video memory in bytes; only available for some drivers (e.g. amdgpu) */
+	/** Video memory; only available for some drivers (e.g. amdgpu) */
 	vram: TotalUsed.optional(),
 });
 export interface GPU extends z.infer<typeof GPU> {}
@@ -39,8 +40,8 @@ export const StorageDevice = z.object({
 	/** Kernel name of the block device, e.g. 'nvme0n1' or 'sda' */
 	name: z.string(),
 	model: z.string(),
-	/** Capacity in bytes */
-	size: z.coerce.bigint(),
+	/** Capacity */
+	size: byteSize(),
 	/** How the device is attached, e.g. 'PCIe 4.0 x4' or 'SATA 6.0 Gbps' */
 	interface: z.string().optional(),
 	/** Whether the device is a spinning disk rather than solid state */

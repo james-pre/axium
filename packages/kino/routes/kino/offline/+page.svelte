@@ -6,7 +6,6 @@
 	import type { OfflineItem } from '@axium/kino/client';
 	import { Poster } from '@axium/kino/components';
 	import { offline, offlineStatus, offlineText } from '@axium/kino/offline';
-	import { bytes } from 'utilium/format';
 
 	async function remove(items: OfflineItem[], message: string, confirmText: string) {
 		if (!(await confirm(message, { confirmText, danger: true }))) return;
@@ -65,9 +64,13 @@
 	<p class="subtle">{text('kino.offline.empty')}</p>
 {:else}
 	<div class="summary">
-		<span>{text('kino.offline.used', { size: bytes(offline.items.reduce((total, item) => total + item.saved, 0)) })}</span>
+		<span>
+			{text('kino.offline.used', {
+				size: offline.used.toLocaleString(),
+			})}
+		</span>
 		{#if offline.free !== undefined}
-			<span class="subtle">{text('kino.offline.free', { size: bytes(offline.free) })}</span>
+			<span class="subtle">{text('kino.offline.free', { size: offline.free.toLocaleString() })}</span>
 		{/if}
 		<button
 			class="icon-text danger"
@@ -92,7 +95,7 @@
 						{/if}
 						{@render state(items)}
 					</div>
-					<span class="subtle size">{bytes(offlineStatus(items).size)}</span>
+					<span class="subtle size">{offlineStatus(items).size.toLocaleString()}</span>
 					{@render actions(items, title)}
 				</div>
 
@@ -110,7 +113,7 @@
 									<a href={pageOf(item)}>{item.title}</a>
 									{@render state([item])}
 								</div>
-								<span class="subtle size">{bytes(item.size)}</span>
+								<span class="subtle size">{item.size.toLocaleString()}</span>
 								{@render actions([item], item.title)}
 							</div>
 						{/each}

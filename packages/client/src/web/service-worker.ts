@@ -2,6 +2,7 @@ import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { asset, resolve } from '$app/paths';
 import type { PushNotification } from '@axium/core/notifications';
+import ByteSize from '@james-pre/byte-size';
 import * as offlineFiles from './offlineFiles.js';
 import type { PageMessage } from './pwa.js';
 
@@ -22,8 +23,8 @@ const savedFilesName = 'axium-saved-files';
 /** How many responses each of these keeps */
 const maxSaved = 5000;
 
-/** The largest file that is saved without the user asking for it, in bytes */
-const maxFileSize = 3_000_000;
+/** The largest file that is saved without the user asking for it */
+const maxFileSize = ByteSize.from('3 MB');
 
 /** How long to wait for the server before using a saved response, in milliseconds */
 const patience = 4000;
@@ -144,7 +145,7 @@ async function freshOrSaved(
 
 function isSmallFile({ headers }: Response): boolean {
 	const type = headers.get('Content-Type') ?? '';
-	return (type.startsWith('image/') || type.startsWith('text/vtt')) && Number(headers.get('Content-Length') ?? 0) <= maxFileSize;
+	return (type.startsWith('image/') || type.startsWith('text/vtt')) && Number(headers.get('Content-Length') ?? 0) <= maxFileSize.bytes;
 }
 
 async function getFile(event: FetchEvent, url: URL): Promise<Response> {

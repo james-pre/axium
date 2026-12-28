@@ -1,15 +1,23 @@
-import { database } from '@axium/server/database';
+import ByteSize from '@james-pre/byte-size';
+import { database, type Schema } from '@axium/server/database';
 import { io as socketServer } from '@axium/server/socket';
+import type { Selectable } from 'kysely';
 import * as ai from '../common.js';
 import * as llama from '../node/llama.js';
 import * as models from '../node/models.js';
 
+function toRegistered(row: Selectable<Schema['ai_models']>): models.Registered {
+	return { ...row, size: ByteSize.from(row.size) };
+}
+
 export async function getRows(): Promise<models.Registered[]> {
-	return await database.selectFrom('ai_models').selectAll().orderBy('name').execute();
+	const rows = await database.selectFrom('ai_models').selectAll().orderBy('name').execute();
+	return rows.map(toRegistered);
 }
 
 export async function getRow(id: string): Promise<models.Registered | undefined> {
-	return await database.selectFrom('ai_models').selectAll().where('id', '=', id).executeTakeFirst();
+	const row = await database.selectFrom('ai_models').selectAll().where('id', '=', id).executeTakeFirst();
+	return row && toRegistered(row);
 }
 
 export function emitModel(model: ai.Model): void {
@@ -24,7 +32,9 @@ models.useRegistry({
 	records: getRows,
 	record: getRow,
 	async saveCapabilities(id, capabilities) {
-		return await database.updateTable('ai_models').set(capabilities).where('id', '=', id).returningAll().executeTakeFirstOrThrow();
+		return toRegistered(
+			await database.updateTable('ai_models').set(capabilities).where('id', '=', id).returningAll().executeTakeFirstOrThrow()
+		);
 	},
 	changed: emitModel,
 });

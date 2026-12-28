@@ -1,10 +1,9 @@
 import { lookupUser } from '@axium/server/cli';
 import { connect, count, database } from '@axium/server/database';
-import { Option, program } from 'commander';
+import { InvalidArgumentError, Option, program } from 'commander';
 import * as io from 'ioium/node';
 import { styleText } from 'node:util';
-import { parseBytes } from 'utilium';
-import { bytes as formatBytes } from 'utilium/format';
+import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import { parseItem } from './db.js';
 
@@ -20,10 +19,16 @@ cli.command('usage')
 			.select(eb => eb.fn.sum('size').as('size'))
 			.executeTakeFirstOrThrow();
 
-		console.log(`${items} items totaling ${formatBytes(BigInt(size))}`);
+		console.log(`${items} items totaling ${ByteSize.format(size)}`);
 	});
 
-const _byteSize = (msg: string) => (v: string) => parseBytes(v) ?? io.exit(msg);
+function parseSize(value: string): bigint {
+	try {
+		return ByteSize.from(value).bytes;
+	} catch {
+		throw new InvalidArgumentError('Sizes need to be bytes or have a unit, such as "10 MiB".');
+	}
+}
 
 cli.command('query')
 	.alias('q')
@@ -32,9 +37,9 @@ cli.command('query')
 	.option('-n, --name <name>', 'Filter by name')
 	.option('-t, --type <type>', 'Filter by MIME type')
 	.addOption(new Option('-u, --user <user>', 'Filter by user UUID or email').argParser(lookupUser))
-	.option('-m, --min-size <size>', 'Filter by minimum size', _byteSize('Invalid minimum size.'))
-	.option('-M, --max-size <size>', 'Filter by maximum size', _byteSize('Invalid maximum size.'))
-	.addOption(new Option('--size <size>', 'Filter by exact size').conflicts(['minSize', 'maxSize']).argParser(_byteSize('Invalid size.')))
+	.option('-m, --min-size <size>', 'Filter by minimum size', parseSize)
+	.option('-M, --max-size <size>', 'Filter by maximum size', parseSize)
+	.addOption(new Option('--size <size>', 'Filter by exact size').conflicts(['minSize', 'maxSize']).argParser(parseSize))
 	.option('-l, --limit <n>', 'Limit the number of results', (v: string) => z.coerce.number().int().min(1).max(1000).parse(v), 100)
 	.option('-j, --json', 'Output results as JSON', false)
 	.addOption(
@@ -100,7 +105,7 @@ cli.command('query')
 				id: item.id,
 				type: item.type.padStart(maxTypeLength),
 				userId: item.userId,
-				size: styleText('blueBright', item.type == 'inode/directory' ? '    -    ' : formatBytes(item.size).padStart(9)),
+				size: styleText('blueBright', item.type == 'inode/directory' ? '-'.padStart(12) : item.size.toLocaleString().padStart(12)),
 				name: styleText('yellow', JSON.stringify(item.name)),
 				modified: new Date(item.modifiedAt).toISOString(),
 			});

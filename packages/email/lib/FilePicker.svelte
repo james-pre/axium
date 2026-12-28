@@ -4,7 +4,6 @@
 	import { Icon } from '@axium/client/components';
 	import { forMime } from '@axium/core/icons';
 	import type { StorageItemMetadata } from '@axium/storage/common';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { SvelteSet } from 'svelte/reactivity';
 
 	const { userId, onpick, onclose }: { userId: string; onpick(items: string[]): unknown; onclose(): unknown } = $props();
@@ -63,7 +62,7 @@
 					{#if selected.has(item.id)}
 						<Icon i="check" />
 					{:else if !isFolder(item)}
-						<span class="subtle">{formatBytes(item.size)}</span>
+						<span class="subtle">{item.size.toLocaleString()}</span>
 					{/if}
 				</button>
 			{:else}

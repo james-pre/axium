@@ -4,7 +4,6 @@
 	import { fetchAPI, text } from '@axium/client';
 	import { FormDialog, Icon } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
-	import { bytes } from 'utilium/format';
 
 	let { dialog = $bindable(), models }: { dialog?: HTMLDialogElement; models: ai.Model[] } = $props();
 
@@ -119,7 +118,7 @@
 					<label class={['quant', quant == option.tag && 'selected']}>
 						<input type="radio" name="{id}:quant" value={option.tag} bind:group={quant} />
 						<span class="tag">{option.tag}</span>
-						<span class="subtle">{bytes(option.size)}</span>
+						<span class="subtle">{option.size.toLocaleString()}</span>
 						<span class={['fit', option.fit]}>{text(`ai.fit.${option.fit}`)}</span>
 					</label>
 				{/each}

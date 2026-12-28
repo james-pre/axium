@@ -7,7 +7,6 @@ import './tools/sandbox.js';
 import './tools/timers.js';
 import type { ChatMessage, ChatRequest, ChatResult, ChatStream } from './node/chat.js';
 import * as tools from './tools.js';
-import { bytes as formatBytes } from 'utilium/format';
 
 export type MessageChanges = Partial<Omit<ai.Message, 'id' | 'conversationId' | 'created'>>;
 
@@ -187,7 +186,7 @@ export function toChatMessage(message: ai.Message, timeZone: string = 'UTC'): Ch
 			const tags = [sentTag(message.created, timeZone)];
 			if (message.attachments?.length)
 				tags.push(
-					`<attachments>${message.attachments.map(file => `${file.path} (${formatBytes(file.size)})`).join(', ')}</attachments>`
+					`<attachments>${message.attachments.map(file => `${file.path} (${file.size.toString()})`).join(', ')}</attachments>`
 				);
 			return { role: 'user', content: `${tags.join('\n')}\n${message.content}` };
 		}

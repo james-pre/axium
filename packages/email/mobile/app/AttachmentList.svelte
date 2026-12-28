@@ -7,7 +7,6 @@
 	import xmark from '@axium/mobile/icons/xmark';
 	import { attempt } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
-	import { bytes } from 'utilium/format';
 	import { attachmentMenu } from './actions';
 	import { uploads } from './attachments.svelte';
 	import { openScreen } from './screens.svelte';
@@ -41,7 +40,7 @@
 					<ProgressRing col="0" value={progress} size={18} verticalAlignment="middle" />
 				{/if}
 				<label col="1" class="name" text={attachment.filename} maxLines={1} verticalAlignment="middle" />
-				<label col="2" class="subtle" text={bytes(attachment.size)} verticalAlignment="middle" />
+				<label col="2" class="subtle" text={attachment.size.toLocaleString()} verticalAlignment="middle" />
 			</gridLayout>
 			{#if onremove}
 				<IconButton

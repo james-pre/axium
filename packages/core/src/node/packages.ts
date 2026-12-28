@@ -5,7 +5,7 @@ import { findPackageJSON } from 'node:module';
 import { styleText } from 'node:util';
 import { lte, major } from 'semver';
 import $pkg from '../../package.json' with { type: 'json' };
-import { bytes as formatBytes } from 'utilium/format';
+import ByteSize from '@james-pre/byte-size';
 import { fetchPackageMetadata, getActivePackages, isPath, type PackageJSON, type PackageVersionInfo } from '../packages.js';
 
 export function getPackageJSON(specifier: string, from: string): PackageJSON & Record<string, any> & { __path: string } {
@@ -91,16 +91,13 @@ export async function upgradeActivePackages(filter: string[], opt: PackageUpgrad
 			},
 			{
 				name: 'Size',
-				text: pkg => formatBytes(pkg.latestSize),
+				text: pkg => ByteSize.format(pkg.latestSize),
 				padStart: true,
 				grow: 0,
 			},
 			{
 				name: 'Change',
-				text(pkg) {
-					const changedBytes = pkg.latestSize - pkg.size;
-					return (changedBytes < 0n ? '-' : '+') + formatBytes(changedBytes < 0n ? -changedBytes : changedBytes);
-				},
+				text: pkg => ByteSize.format(pkg.latestSize - pkg.size, undefined, { signDisplay: 'always' }),
 				format(text, pkg) {
 					const changedBytes = pkg.latestSize - pkg.size;
 					const abs = changedBytes < 0n ? -changedBytes : changedBytes;
@@ -131,9 +128,9 @@ export async function upgradeActivePackages(filter: string[], opt: PackageUpgrad
 	console.log(
 		'After this operation,',
 		newSizeSum > oldSizeSum
-			? formatBytes(newSizeSum - oldSizeSum) + ' extra will be used'
-			: formatBytes(oldSizeSum - newSizeSum) + ' will be freed',
-		`(install ${formatBytes(newSizeSum)}, remove ${formatBytes(oldSizeSum)}).`
+			? ByteSize.format(newSizeSum - oldSizeSum) + ' extra will be used'
+			: ByteSize.format(oldSizeSum - newSizeSum) + ' will be freed',
+		`(install ${ByteSize.format(newSizeSum)}, remove ${ByteSize.format(oldSizeSum)}).`
 	);
 
 	await io.assertYes();

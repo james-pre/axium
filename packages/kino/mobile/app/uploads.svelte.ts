@@ -14,6 +14,7 @@ import { pickFiles, type PickedFile } from '@axium/mobile/files';
 import { requestNotificationPermission } from '@axium/mobile/notifications';
 import { showTransfer } from '@axium/mobile/transfers';
 import { errorMessage, showMessage, toast } from '@axium/mobile/ui';
+import ByteSize from '@james-pre/byte-size';
 import { text } from '@james-pre/locales';
 import { Utils } from '@nativescript/core';
 import { refresh } from './store.svelte';
@@ -21,10 +22,8 @@ import { refresh } from './store.svelte';
 export interface Upload {
 	label: string;
 	targets: KinoDownloadTarget[];
-	/** In bytes */
-	uploaded: number;
-	/** In bytes */
-	total: number;
+	uploaded: ByteSize;
+	total: ByteSize;
 	started: boolean;
 	controller: AbortController;
 }
@@ -70,7 +69,7 @@ async function run(upload: Upload, parts: UploadPart[]): Promise<void> {
 			await send({
 				signal,
 				onProgress(uploaded) {
-					upload.uploaded = finished + uploaded;
+					upload.uploaded = ByteSize.from(finished + uploaded);
 					transfer.update(upload.uploaded, upload.total);
 				},
 			});
@@ -92,8 +91,8 @@ function start(parts: UploadPart[]): void {
 		label:
 			parts.length == 1 ? text('kino.uploading', { name: parts[0].file.name }) : text('kino.uploading_many', { count: parts.length }),
 		targets: parts.map(part => part.target),
-		uploaded: 0,
-		total: parts.reduce((total, { file }) => total + file.size, 0),
+		uploaded: ByteSize.from(0),
+		total: ByteSize.from(parts.reduce((total, { file }) => total + file.size, 0)),
 		started: false,
 		controller: new AbortController(),
 	});

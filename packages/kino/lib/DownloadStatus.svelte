@@ -3,7 +3,7 @@
 	import { FormDialog, Icon, ProgressRing } from '@axium/client/components';
 	import { cancelDownload, selectDownloadFile } from '@axium/kino/client';
 	import type { KinoDownload } from '@axium/kino/common';
-	import { bytes, duration } from 'utilium/format';
+	import { duration } from 'utilium/format';
 	import { downloads } from './downloads.svelte.js';
 
 	interface Props {
@@ -21,9 +21,9 @@
 
 	const detail = $derived.by(() => {
 		const values = {
-			downloaded: bytes(download.downloaded),
-			size: bytes(download.size),
-			rate: bytes(Math.round(download.downloadRate)),
+			downloaded: download.downloaded.toLocaleString(),
+			size: download.size.toLocaleString(),
+			rate: download.downloadRate.toLocaleString(),
 		};
 
 		return download.remaining === null
@@ -94,7 +94,7 @@
 			<label>
 				<input type="radio" name="index" value={choice.index} required />
 				<span class="path">{choice.path}</span>
-				<span class="subtle">{bytes(choice.size)}</span>
+				<span class="subtle">{choice.size.toLocaleString()}</span>
 			</label>
 		{/each}
 	</div>

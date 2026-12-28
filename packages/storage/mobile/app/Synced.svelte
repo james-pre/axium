@@ -10,7 +10,7 @@
 	import { StorageSyncSettings, type StorageSyncInfo } from '@axium/storage/common';
 	import { newlyExcluded, SyncRules } from '@axium/storage/rules';
 	import { text } from '@james-pre/locales';
-	import { bytes, relativeToDate } from 'utilium/format';
+	import { relativeToDate } from 'utilium/format';
 	import { store } from './store.svelte';
 
 	const {
@@ -103,7 +103,10 @@
 							row="1"
 							col="2"
 							class="subtle"
-							text={text('page.files.synced.usage', { size: bytes(sync.usage.size), count: sync.usage.items })}
+							text={text('page.files.synced.usage', {
+								size: sync.usage.size.toLocaleString(),
+								count: sync.usage.items,
+							})}
 						/>
 						{#if !sync.item.trashedAt}
 							<gridLayout row="0" col="2" class="open" horizontalAlignment="right" ontap={() => onopen(sync)}>

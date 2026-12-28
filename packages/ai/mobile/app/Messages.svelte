@@ -38,7 +38,6 @@
 	import { Template } from '@nativescript-community/svelte-native/components';
 	import { AccessibilityRole, Utils, type ListView } from '@nativescript/core';
 	import { onDestroy, untrack } from 'svelte';
-	import { bytes } from 'utilium/format';
 	import { fileMenu, iconForFile, openChatLink } from './files';
 	import { messageMenu, toggleSpeech } from './messageMenu';
 	import RemoteImage from './RemoteImage.svelte';
@@ -211,7 +210,7 @@
 						>
 							<Icon col="0" icon={iconForFile(file.path)} size={14} verticalAlignment="middle" />
 							<label col="1" class="attachment-name" text={file.name} maxLines={1} />
-							<label col="2" class="subtle attachment-size" text={bytes(file.size)} />
+							<label col="2" class="subtle attachment-size" text={file.size.toLocaleString()} />
 						</gridLayout>
 					{/each}
 					{#if message.content}

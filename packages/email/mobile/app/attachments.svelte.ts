@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { fetchAPI } from '@axium/client/requests';
 import { defineChange, saved, type SyncStore } from '@axium/client/sync';
 import { mailDomain, uploadAttachment } from '@axium/email/client';
@@ -56,7 +57,7 @@ export async function attachFile(sync: SyncStore, emailId: string, file: PickedF
 		emailId,
 		filename: file.name.slice(-255),
 		contentType: file.type,
-		size: BigInt(file.size),
+		size: ByteSize.from(file.size),
 		contentId: inline ? `${crypto.randomUUID()}@${mailDomain()}` : null,
 		inline,
 	};

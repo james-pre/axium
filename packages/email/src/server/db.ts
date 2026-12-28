@@ -1,7 +1,7 @@
 import type { RichTextDocument } from '@axium/rich-text';
 import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
-import type { ColumnType, ExpressionBuilder, Generated } from 'kysely';
+import { sql, type ColumnType, type ExpressionBuilder, type Generated } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { pick } from 'utilium';
 import type schema from '../../db.json';
@@ -81,7 +81,7 @@ export function withAttachments(eb: ExpressionBuilder<Schema, 'emails'>) {
 	return jsonArrayFrom(
 		eb
 			.selectFrom('email_attachments')
-			.select(['id', 'emailId', 'filename', 'contentType', 'size', 'contentId', 'inline'])
+			.select(['id', 'emailId', 'filename', 'contentType', 'contentId', 'inline', sql<string>`size || 'B'`.as('size')])
 			.whereRef('email_attachments.emailId', '=', 'emails.id')
 			.orderBy('filename')
 	)

@@ -2,6 +2,7 @@ import { getConfig } from '@axium/core/plugins';
 import { config, hostname } from '@axium/server/config';
 import { database } from '@axium/server/database';
 import * as io from 'ioium/node';
+import { ByteSize, type ByteSizeLike } from '@james-pre/byte-size';
 import { randomUUID } from 'node:crypto';
 import { createWriteStream, mkdirSync, readFileSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -17,8 +18,8 @@ const idleTimeout = Temporal.Duration.from({ minutes: 5 });
 
 let server: SMTPServer | undefined;
 
-/** Whether a mailbox is too full for a message, whose size is in bytes */
-export async function isMailboxFull(userId: string, size: number = 0): Promise<boolean> {
+/** Whether a mailbox is too full for a message of some size */
+export async function isMailboxFull(userId: string, size: ByteSizeLike = 0): Promise<boolean> {
 	const { user_size } = getConfig('@axium/email').limits;
 	if (!user_size) return false;
 
@@ -29,7 +30,7 @@ export async function isMailboxFull(userId: string, size: number = 0): Promise<b
 		.where('accountId', 'is', null)
 		.executeTakeFirstOrThrow();
 
-	return Number(used ?? 0) + size > user_size * 1_000_000;
+	return ByteSize.from(used ?? 0).add(size) > user_size;
 }
 
 async function checkRecipient(address: string, size: number): Promise<void> {
@@ -117,7 +118,7 @@ export function startInbound(): void {
 	server = new SMTPServer({
 		...tlsOptions(),
 		name: hostname(),
-		size: inbound.max_size ? inbound.max_size * 1000 : undefined,
+		size: inbound.max_size ? Number(inbound.max_size.bytes) : undefined,
 		disableReverseLookup: true,
 		authOptional: true,
 		disabledCommands: ['AUTH'],

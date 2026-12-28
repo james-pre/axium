@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import type { AsyncResult } from '@axium/core';
 import { checkAuthForUser } from '@axium/server/auth';
 import { database, type Schema } from '@axium/server/database';
@@ -517,6 +518,6 @@ addRoute({
 			.executeTakeFirstOrThrow()
 			.catch(withError('Attachment does not exist', 404));
 		await attachmentsChanged(id);
-		return attachment;
+		return { ...attachment, size: ByteSize.from(attachment.size) };
 	},
 });

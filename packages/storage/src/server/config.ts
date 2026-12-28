@@ -1,6 +1,7 @@
 import { getConfig, Severity } from '@axium/core';
 import { addEvent } from '@axium/server/audit';
 import { statfsSync } from 'node:fs';
+import type ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import type { StorageLimits } from '../common.js';
 import '../polyfills.js';
@@ -24,7 +25,7 @@ declare module '@axium/server/audit' {
 
 function getSystemAvailable(): bigint {
 	const { bavail, bsize } = statfsSync(getConfig('@axium/storage').data, { bigint: true });
-	return (bavail * bsize) / 1_000_000n;
+	return bavail * bsize;
 }
 
 addEvent({
@@ -53,16 +54,16 @@ export function useLimits(handler: ExternalLimitHandler): void {
 	_getLimits = handler;
 }
 
-let _cachedUnlimited: bigint,
+let _cachedUnlimited: ByteSize,
 	_cachedTime = 0;
 
 /**
  * Used when there is no user limit, that way users have an idea of how close they are to filling up system storage.
- * @returns The maximum size that we can use in MB
+ * @returns The maximum size that we can use
  */
-async function _unlimitedLimit(): Promise<bigint> {
+async function _unlimitedLimit(): Promise<ByteSize> {
 	if (_cachedUnlimited && Date.now() - _cachedTime < 300_000) return _cachedUnlimited;
-	_cachedUnlimited = getSystemAvailable() + (await getTotalUse()) / 1_000_000n;
+	_cachedUnlimited = (await getTotalUse()).add(getSystemAvailable());
 	_cachedTime = Date.now();
 	return _cachedUnlimited;
 }
@@ -72,10 +73,10 @@ export async function getLimits(userId?: string): Promise<StorageLimits> {
 	try {
 		limits = await _getLimits!(userId);
 	} catch {
-		limits = structuredClone(getConfig('@axium/storage').limits);
+		limits = { ...getConfig('@axium/storage').limits };
 	}
 
-	limits.user_size ||= await _unlimitedLimit();
+	limits.user_size ??= await _unlimitedLimit();
 
 	return limits;
 }

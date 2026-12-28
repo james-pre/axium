@@ -1,3 +1,4 @@
+import byteSize from '@james-pre/byte-size/zod';
 import { getConfig } from '@axium/core';
 import { Manager } from '@james-pre/config';
 import * as io from 'ioium/node';
@@ -7,18 +8,15 @@ import type { PartialRecursive } from 'utilium';
 import * as z from 'zod';
 import * as ai from '../common.js';
 import type * as llama from '../node/llama.js';
-import type { Registered } from '../node/models.js';
 
 const LocalModel = ai.Model.pick({ id: true, name: true, source: true, created: true, reasoning: true, systemPrompt: true }).extend({
-	/** Bytes; JSON has no big integers */
-	size: z.number().nonnegative(),
+	size: byteSize(),
 	options: ai.ModelOptions.default({}),
 	reasoningLevels: z.string().array().nullish(),
 	templateReasoning: z.string().nullish(),
 	tools: z.boolean().nullish(),
 	learned: z.coerce.date().nullish().default(null),
 });
-type LocalModel = z.infer<typeof LocalModel>;
 
 const LocalConfig = z.object({
 	/** Where models and llama-server's files are kept */
@@ -71,12 +69,4 @@ export function settings(): llama.Settings {
 		data_dir: config.data_dir,
 		llama: { ...base, port: devicePort, ...config.llama, defaults: { ...base.defaults, ...config.llama.defaults } },
 	};
-}
-
-export function toRecord(model: LocalModel): Registered {
-	return { ...model, size: BigInt(model.size) };
-}
-
-export function fromRecord(record: Registered): LocalModel {
-	return { ...record, size: Number(record.size) };
 }

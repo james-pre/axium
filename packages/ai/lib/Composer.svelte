@@ -5,7 +5,7 @@
 	import { forPath } from '@axium/core/icons';
 	import { Icon, ProgressRing } from '@axium/client/components';
 	import { toast } from '@axium/client/toast';
-	import { bytes as formatBytes } from 'utilium/format';
+	import ByteSize from '@james-pre/byte-size';
 	import ModelOptions from './ModelOptions.svelte';
 	import VoiceMode from './VoiceMode.svelte';
 	import type { Recording } from '@axium/ai/client/voice';
@@ -159,9 +159,9 @@
 		if (!content.trim() || generating || sending || uploading) return;
 		sending = true;
 		try {
-			const attachments = uploads.map(upload => upload.attachment!);
+			const attachments = uploads.map(upload => ({ ...upload.attachment! }));
 			await onsend(content, {
-				attachments: attachments.length ? $state.snapshot(attachments) : undefined,
+				attachments: attachments.length ? attachments : undefined,
 				role: asSystem ? 'system' : 'user',
 			});
 			content = '';
@@ -199,7 +199,7 @@
 							<ProgressRing value={upload.progress} --size="14px" />
 						{/if}
 						<span class="name">{upload.name}</span>
-						<span class="subtle">{formatBytes(upload.size)}</span>
+						<span class="subtle">{ByteSize.format(upload.size)}</span>
 						<button
 							type="button"
 							class="reset"

@@ -2,7 +2,6 @@
 	import { loadedModels, memoryBars } from '@axium/ai/client/models';
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
-	import { bytes } from 'utilium/format';
 
 	const { memory, models }: { memory: ai.DRAM; models: ai.Model[] } = $props();
 
@@ -15,15 +14,15 @@
 		<div class="device">
 			<div class="label">
 				<span>{name}</span>
-				<span class="subtle">{bytes(used)}/{bytes(total)}</span>
+				<span class="subtle">{used.toLocaleString()}/{total.toLocaleString()}</span>
 			</div>
 			<div class="bar">
 				{#each segments as segment}
 					<div
 						class={['segment', segment.index === undefined ? 'other' : 'model']}
-						style:width="{(segment.size / total) * 100}%"
+						style:width="{(Number(segment.size) / Number(total)) * 100}%"
 						style:--index={segment.index ?? 0}
-						title="{segment.label}: {bytes(segment.size)}"
+						title="{segment.label}: {segment.size.toLocaleString()}"
 					></div>
 				{/each}
 			</div>

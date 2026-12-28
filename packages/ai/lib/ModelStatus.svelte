@@ -2,11 +2,10 @@
 	import type * as ai from '@axium/ai/common';
 	import { text } from '@axium/client';
 	import { ProgressBar } from '@axium/client/components';
-	import { bytes } from 'utilium/format';
 
 	const { model }: { model: ai.Model } = $props();
 
-	const fraction = $derived(model.progress?.total ? model.progress.done / model.progress.total : null);
+	const fraction = $derived(model.progress?.total.bytes ? Number(model.progress.done) / Number(model.progress.total) : null);
 </script>
 
 <div class={['ModelStatus', model.status]}>
@@ -18,8 +17,10 @@
 	</span>
 	{#if model.status == 'downloading' || model.status == 'incomplete'}
 		<ProgressBar value={model.status == 'downloading' ? fraction : (fraction ?? 0)} />
-		{#if model.progress?.total}
-			<span class="subtle">{bytes(model.progress.done)} / {bytes(model.progress.total)}</span>
+		{#if model.progress?.total.bytes}
+			<span class="subtle">
+				{model.progress.done.toLocaleString()} / {model.progress.total.toLocaleString()}
+			</span>
 		{/if}
 	{/if}
 </div>

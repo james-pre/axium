@@ -3,7 +3,6 @@
 	import ProgressBar from '@axium/mobile/components/ProgressBar';
 	import xmark from '@axium/mobile/icons/xmark';
 	import { text } from '@james-pre/locales';
-	import { bytes } from 'utilium/format';
 	import { cancelUpload, uploads, type Upload } from './uploads.svelte';
 
 	const { shown = uploads, ...rest }: { /** Which uploads to show, which defaults to all */ shown?: Upload[]; [key: string]: unknown } =
@@ -17,7 +16,7 @@
 			<ProgressBar
 				row="1"
 				col="0"
-				value={upload.started ? upload.uploaded / (upload.total || 1) : null}
+				value={upload.started ? Number(upload.uploaded) / (Number(upload.total) || 1) : null}
 				margin="6 0"
 				verticalAlignment="middle"
 			/>
@@ -26,7 +25,10 @@
 				col="0"
 				class="subtle"
 				text={upload.started
-					? text('mobile.transfers.progress', { transferred: bytes(upload.uploaded), total: bytes(upload.total) })
+					? text('mobile.transfers.progress', {
+							transferred: upload.uploaded.toLocaleString(),
+							total: upload.total.toLocaleString(),
+						})
 					: text('kino.mobile.upload_waiting')}
 			/>
 			<IconButton rowSpan="3" col="1" icon={xmark} label={text('kino.mobile.cancel_upload')} ontap={() => cancelUpload(upload)} />

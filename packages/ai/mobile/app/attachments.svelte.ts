@@ -1,13 +1,13 @@
 import { attach, type AttachedFile } from '@axium/ai/client/sandbox';
 import type { Attachment } from '@axium/ai/common';
 import { attempt } from '@axium/mobile/ui';
+import ByteSize from '@james-pre/byte-size';
 import { text } from '@james-pre/locales';
 
 export interface Upload {
 	id: string;
 	name: string;
-	/** Bytes */
-	size: number;
+	size: ByteSize;
 	/** From 0 to 1 */
 	progress: number;
 	controller: AbortController;
@@ -24,7 +24,7 @@ export class Uploads {
 	}
 
 	get attachments(): Attachment[] {
-		return this.items.map(upload => $state.snapshot(upload.attachment!));
+		return this.items.map(upload => ({ ...upload.attachment! }));
 	}
 
 	/** @param conversationId Gives the conversation to add the files to, which may have to be made first */
@@ -37,7 +37,7 @@ export class Uploads {
 
 		const id = crypto.randomUUID();
 		const controller = new AbortController();
-		this.items.push({ id, name: file.name, size: file.size, progress: 0, controller });
+		this.items.push({ id, name: file.name, size: ByteSize.from(file.size), progress: 0, controller });
 		const upload = this.items.at(-1)!;
 
 		try {

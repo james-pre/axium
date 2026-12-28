@@ -372,7 +372,7 @@ cli.command('build')
 				'Took',
 				styleText('blueBright', format.ms(time)),
 				'with a bundle size of',
-				styleText('blueBright', format.bytes(size))
+				styleText('blueBright', size.toLocaleString())
 			);
 		}
 	});

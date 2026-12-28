@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import type { AsyncResult } from '@axium/core';
 import { recurrenceText } from '@axium/calendar/client/recurrence';
 import { toZonedEvent } from '@axium/calendar/common';
@@ -53,8 +54,8 @@ async function addressFor(userId: string, preferred?: string | null): Promise<st
 
 useMailer({ addressFor, addressesOf, send: sendMessage });
 
-/** The largest calendar file that is read, in bytes */
-const maxSize = 1_000_000;
+/** The largest calendar file that is read */
+const maxSize = ByteSize.from('1 MB');
 
 interface CalendarMessage extends ForeignCalendar {
 	/** The event the message is about, before any of its changed occurrences */
@@ -67,7 +68,7 @@ async function calendarMessage(emailId: string, timeZone: string): Promise<Calen
 		.selectFrom('email_attachments')
 		.select(['id', 'contentType', 'filename'])
 		.where('emailId', '=', emailId)
-		.where('size', '<=', BigInt(maxSize))
+		.where('size', '<=', maxSize.bytes)
 		.execute();
 
 	const files = attachments.filter(isCalendarFile);

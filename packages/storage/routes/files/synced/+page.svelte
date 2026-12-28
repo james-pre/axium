@@ -54,7 +54,7 @@
 				{/if}
 			</span>
 			<span class="usage mobile-subtle">
-				{text('page.files.synced.usage', { size: format.bytes(sync.usage.size), count: sync.usage.items })}
+				{text('page.files.synced.usage', { size: sync.usage.size.toLocaleString(), count: sync.usage.items })}
 			</span>
 			<span
 				class="icon-text action"

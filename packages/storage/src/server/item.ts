@@ -3,6 +3,7 @@ import { authRequestForItem, authSessionForItem, type SessionAndUser, type Sessi
 import { database } from '@axium/server/database';
 import { error, withError } from '@axium/server/requests';
 import { UploadManager } from '@axium/server/uploads';
+import { ByteSize, type ByteSizeLike } from '@james-pre/byte-size';
 import { createHash } from 'node:crypto';
 import { linkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -31,18 +32,17 @@ export function useCAS(type: string) {
 
 /**
  * Throws if a user can not add a new item because of their limits.
- * @param size in bytes
  */
-export async function checkLimits(userId: string, size: bigint): Promise<void> {
+export async function checkLimits(userId: string, size: ByteSizeLike): Promise<void> {
 	const [usage, limits] = await Promise.all([getUserStats(userId), getLimits(userId)]).catch(
 		withError('Could not fetch usage and/or limits')
 	);
 
 	if (limits.user_items && usage.itemCount >= limits.user_items) error(409, 'Too many items');
 
-	if (limits.user_size && (usage.usedBytes + size) / 1_000_000n >= limits.user_size) error(413, 'Not enough space');
+	if (limits.user_size && usage.used.add(size) > limits.user_size) error(413, 'Not enough space');
 
-	if (limits.item_size && size > limits.item_size * 1_000_000) error(413, 'File size exceeds maximum size');
+	if (limits.item_size && ByteSize.from(size) > limits.item_size) error(413, 'File size exceeds maximum size');
 }
 
 export async function checkNewItem(init: StorageItemInit, session: SessionAndUser): Promise<NewItemResult> {

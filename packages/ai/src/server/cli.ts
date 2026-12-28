@@ -3,7 +3,6 @@ import { connect } from '@axium/server/database';
 import { program } from 'commander';
 import * as io from 'ioium/node';
 import { styleText } from 'node:util';
-import { bytes as formatBytes } from 'utilium/format';
 import * as sandbox from './sandbox.js';
 
 const cli = program.command('ai').helpGroup('Plugins:').description('CLI integration for @axium/ai');
@@ -26,7 +25,7 @@ cli_sandbox
 		for (const entry of sandboxes) {
 			console.log(
 				styleText('dim', entry.modified.toLocaleString(undefined, dateFormat).padEnd(20)),
-				`${formatBytes(entry.used)}/${formatBytes(entry.quota)}`.padEnd(22),
+				`${entry.used.toLocaleString()}/${entry.quota.toLocaleString()}`.padEnd(22),
 				(entry.temporary ? styleText('yellow', 'temporary') : 'saved').padEnd(entry.temporary ? 19 : 9),
 				(entry.userName ?? entry.userId).padEnd(20),
 				entry.title || styleText('dim', entry.conversationId)
@@ -51,11 +50,11 @@ cli_sandbox
 				? styleText('dim', `(built ${stats.built.toLocaleString(undefined, dateFormat)})`)
 				: styleText('yellow', '(not built)')
 		);
-		console.log('Built images:', images.count, styleText('dim', `using ${formatBytes(images.used)}`));
+		console.log('Built images:', images.count, styleText('dim', `using ${images.used.toLocaleString()}`));
 		console.log(
 			'Sandboxes:',
 			`${sandboxes.saved} saved, ${sandboxes.temporary} temporary`,
-			styleText('dim', `using ${formatBytes(sandboxes.used)}/${formatBytes(sandboxes.quota)}`)
+			styleText('dim', `using ${sandboxes.used.toLocaleString()}/${sandboxes.quota.toLocaleString()}`)
 		);
 	});
 

@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { getConfig, type AsyncResult } from '@axium/core';
 import { requireSession } from '@axium/server/auth';
 import { database } from '@axium/server/database';
@@ -6,17 +7,17 @@ import { readdir, stat } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 import type { KinoStatsItem } from '../../common.js';
 import * as downloads from '../downloads.js';
-import { getCacheSize, maxCacheBytes } from '../images.js';
+import { getCacheSize } from '../images.js';
 
 /** How many of the largest titles are listed */
 const largestLimit = 10;
 
 /**
- * The size of every file under `directory` in bytes, totalled by the ID that starts its path.
+ * The size of every file under `directory`, totalled by the ID that starts its path.
  * Movie files are named by ID, and episodes are stored under a directory named by the show's ID.
  */
-async function sizesById(directory: string): Promise<Map<number, number>> {
-	const sizes = new Map<number, number>();
+async function sizesById(directory: string): Promise<Map<number, ByteSize>> {
+	const sizes = new Map<number, ByteSize>();
 
 	// Nothing has been uploaded yet
 	const entries = await readdir(directory, { recursive: true, withFileTypes: true }).catch(() => []);
@@ -30,23 +31,19 @@ async function sizesById(directory: string): Promise<Map<number, number>> {
 				if (Number.isNaN(id)) return;
 
 				const { size } = await stat(path).catch(() => ({ size: 0 }));
-				sizes.set(id, (sizes.get(id) ?? 0) + size);
+				sizes.set(id, (sizes.get(id) ?? ByteSize.from(0)).add(size));
 			})
 	);
 
 	return sizes;
 }
 
-function sum(sizes: Map<number, number>): number {
-	return sizes.values().reduce((total, size) => total + size, 0);
-}
-
-async function getLargest(movieSizes: Map<number, number>, tvSizes: Map<number, number>): Promise<KinoStatsItem[]> {
+async function getLargest(movieSizes: Map<number, ByteSize>, tvSizes: Map<number, ByteSize>): Promise<KinoStatsItem[]> {
 	const largest = [
 		...movieSizes.entries().map(([id, size]) => ({ type: 'movie' as const, id, size })),
 		...tvSizes.entries().map(([id, size]) => ({ type: 'tv' as const, id, size })),
 	]
-		.sort((a, b) => b.size - a.size)
+		.sort((a, b) => ByteSize.compare(b.size, a.size))
 		.slice(0, largestLimit);
 
 	const movieIds = largest.filter(item => item.type == 'movie').map(item => item.id),
@@ -76,7 +73,7 @@ addRoute({
 	async GET(req): AsyncResult<'GET', 'kino/stats'> {
 		const { userId } = await requireSession(req);
 
-		const { data_dir } = getConfig('@axium/kino');
+		const { data_dir, images } = getConfig('@axium/kino');
 
 		const [movieSizes, tvSizes, uploads, watched] = await Promise.all([
 			sizesById(join(data_dir, 'movie')),
@@ -99,14 +96,12 @@ addRoute({
 				.executeTakeFirstOrThrow(),
 		]);
 
-		const limit = maxCacheBytes();
-
 		const active = downloads.enabled() ? downloads.list() : null;
 
 		return {
 			counts: { movies: Number(uploads.movies), shows: Number(uploads.shows), episodes: Number(uploads.episodes) },
-			size: { movies: sum(movieSizes), tv: sum(tvSizes) },
-			images: { size: Number(getCacheSize()), limit: limit === false ? null : Number(limit) },
+			size: { movies: ByteSize.sum(movieSizes.values()), tv: ByteSize.sum(tvSizes.values()) },
+			images: { size: getCacheSize(), limit: images.cache.max_size ?? null },
 			downloads: active && {
 				active: active.filter(download => download.state != 'seeding' && download.state != 'failed').length,
 				seeding: active.filter(download => download.state == 'seeding').length,

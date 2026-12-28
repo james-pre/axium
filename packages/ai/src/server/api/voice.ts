@@ -9,11 +9,12 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import * as ai from '../../common.js';
 import * as llama from '../../node/llama.js';
+import ByteSize from '@james-pre/byte-size';
 import { speakable } from '../../speech.js';
 import { getModels, resolveRole } from '../models.js';
 
-/** The most audio accepted for transcription, in bytes */
-const maxAudioSize = 32 * 1024 * 1024;
+/** The most audio accepted for transcription */
+const maxAudioSize = ByteSize.from('32 MiB');
 
 /** Makes speech reproducible, including the generated default voice */
 const seed = 1;
@@ -171,7 +172,7 @@ addRoute({
 
 		const audio = await request.blob();
 		if (!audio.size) error(400, 'Missing audio');
-		if (audio.size > maxAudioSize) error(413, 'The recording is too large');
+		if (audio.size > maxAudioSize.bytes) error(413, 'The recording is too large');
 
 		const form = new FormData();
 		form.set('model', model);

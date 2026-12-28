@@ -10,11 +10,11 @@ import type { StorageDevice, SystemInfo, TotalUsed } from '../info.js';
 import './socket.js';
 
 function usage(info: TotalUsed) {
-	return styleText('blueBright', format.bytes(info.used)) + '/' + styleText('blueBright', format.bytes(info.total));
+	return styleText('blueBright', info.used.toLocaleString()) + '/' + styleText('blueBright', info.total.toLocaleString());
 }
 
 function drive(device: StorageDevice) {
-	return styleText('blueBright', format.bytes(device.size)) + (device.interface ? ' ' + styleText('dim', device.interface) : '');
+	return styleText('blueBright', device.size.toLocaleString()) + (device.interface ? ' ' + styleText('dim', device.interface) : '');
 }
 
 const num = (value: number | bigint | undefined) =>

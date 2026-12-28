@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { getConfig, type Result } from '@axium/core';
 import { requireSession } from '@axium/server/auth';
 import { database } from '@axium/server/database';
@@ -16,6 +17,9 @@ import { tmdb } from '../tmdb.js';
 import { ID } from './metadata.js';
 
 const movieUploads = new UploadManager<KinoMovieUploadInit, kt.Movie>(() => getConfig('@axium/kino').upload);
+
+/** Maximum size of a chunk in an upload */
+const max_transfer_size = ByteSize.from('100 MB');
 
 addRoute({
 	path: '/api/kino/movies/upload',
@@ -50,7 +54,7 @@ addRoute({
 
 		return json(
 			{
-				max_transfer_size: 100,
+				max_transfer_size,
 				movie,
 				token: movieUploads.start(init, session, movie),
 			} satisfies Result<'PUT', 'kino/movies/upload'>,
@@ -114,7 +118,7 @@ addRoute({
 
 		return json(
 			{
-				max_transfer_size: 100,
+				max_transfer_size,
 				episode,
 				token: tvUploads.start(init, session, episode),
 			} satisfies Result<'PUT', 'kino/tv/:id/upload'>,

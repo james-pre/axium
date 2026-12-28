@@ -140,7 +140,7 @@ const remove = defineChange('email.delete', {
 function findFile({ attachments }: Email, wanted: Pick<EmailAttachment, 'id' | 'filename' | 'size'>): EmailAttachment | undefined {
 	return (
 		attachments.find(({ id }) => id == wanted.id) ??
-		attachments.find(({ filename, size }) => filename == wanted.filename && size == wanted.size)
+		attachments.find(({ filename, size }) => filename == wanted.filename && size.equals(wanted.size))
 	);
 }
 

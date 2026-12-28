@@ -5,6 +5,7 @@ import { getInvitation } from '@axium/email/client/invitations';
 import { Email, hasInvitation, type Attachment } from '@axium/email/common';
 import type { AccountInfo } from '@axium/mobile/account';
 import { downloadFile, readJSON, writeJSON } from '@axium/mobile/files';
+import ByteSize from '@james-pre/byte-size';
 import { ApplicationSettings, File, Folder, knownFolders, path, Utils } from '@nativescript/core';
 import * as z from 'zod';
 import { pendingFiles } from './attachments.svelte';
@@ -17,8 +18,8 @@ const keptMessages = 300;
 /** How many messages stay on the device once they were opened */
 const maxMessages = 1000;
 
-/** The largest attachment that is saved before it is opened, in bytes */
-const maxAttachmentSize = 10_000_000;
+/** The largest attachment that is saved before it is opened */
+const maxAttachmentSize = ByteSize.from('10 MB');
 
 /** What isn't synced, along with the message ID that changes whenever a draft does */
 const Content = Email.pick({ messageId: true, html: true, content: true, quote: true });

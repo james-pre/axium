@@ -3,6 +3,7 @@ import { authRequestForItem, checkAuthForUser } from '@axium/server/auth';
 import { database } from '@axium/server/database';
 import { error, parseBody, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
+import ByteSize from '@james-pre/byte-size';
 import * as z from 'zod';
 import { StorageSync, StorageSyncDeviceInit, StorageSyncSettings, type StorageSyncInfo } from '../common.js';
 import { get, withDevices } from './db.js';
@@ -41,7 +42,7 @@ async function getUsage(itemId: string): Promise<StorageSyncInfo['usage']> {
 		.executeTakeFirstOrThrow()
 		.catch(withError('Could not get folder usage'));
 
-	return { size: BigInt(usage.size ?? 0), items: Number(usage.items) };
+	return { size: ByteSize.from(usage.size ?? 0), items: Number(usage.items) };
 }
 
 addRoute({

@@ -1,3 +1,5 @@
+import ByteSize from '@james-pre/byte-size';
+import byteSize from '@james-pre/byte-size/zod';
 import * as z from 'zod';
 import type { ImageSize, ImageType, KinoEpisode, KinoOfflineTarget } from '../common.js';
 import { KinoMediaTarget, targetsOverlap } from '../common.js';
@@ -13,15 +15,14 @@ export const OfflineMedia = z.object({
 	show: z.string().nullable(),
 	/** The poster of the movie or show */
 	poster: z.string().nullable(),
-	/** In bytes */
-	size: z.number(),
+	size: byteSize(),
 });
 export interface OfflineMedia extends z.infer<typeof OfflineMedia> {}
 
 export interface OfflineItem extends OfflineMedia {
 	state: 'waiting' | 'downloading' | 'ready' | 'failed';
-	/** How much of it is on this device, in bytes */
-	saved: number;
+	/** How much of it is on this device */
+	saved: ByteSize;
 	/** What it is waiting for, or why it failed */
 	detail?: string;
 }
@@ -34,8 +35,8 @@ export interface OfflineBackend {
 	/** Starts downloading media, trying again when that failed before. */
 	add(media: OfflineMedia[]): Promise<void>;
 	remove(targets: KinoMediaTarget[]): Promise<void>;
-	/** How much more fits on this device, in bytes */
-	free(): Promise<number>;
+	/** How much more fits on this device */
+	free(): Promise<ByteSize>;
 	/** Saves a picture so it can be shown offline */
 	saveImage(url: string): Promise<unknown>;
 }
@@ -63,7 +64,7 @@ export async function findOfflineMedia(target: KinoOfflineTarget): Promise<Offli
 	const { id } = target;
 	if (target.type == 'movie') {
 		const { title, poster_path, upload } = await getMovie(id);
-		return upload ? [{ target, title, show: null, poster: poster_path ?? null, size: Number(upload.size) }] : [];
+		return upload ? [{ target, title, show: null, poster: poster_path ?? null, size: ByteSize.from(upload.size) }] : [];
 	}
 
 	const show = await getTv(id);
@@ -79,7 +80,7 @@ export async function findOfflineMedia(target: KinoOfflineTarget): Promise<Offli
 					title: name,
 					show: show.name,
 					poster: show.poster_path ?? null,
-					size: Number(upload.size),
+					size: ByteSize.from(upload.size),
 				}
 			: []
 	);

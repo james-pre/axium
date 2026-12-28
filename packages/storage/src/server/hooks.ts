@@ -3,7 +3,6 @@ import { count } from '@axium/server/database';
 import { addShortcut } from '@axium/server/routes';
 import { track } from 'ioium/node';
 import { mkdirSync } from 'node:fs';
-import { bytes as formatBytes } from 'utilium/format';
 import { decodeUUID } from 'utilium/string';
 import * as z from 'zod';
 import '../common.js';
@@ -25,7 +24,7 @@ export async function statusText(): Promise<string> {
 	const { storage: items } = await count('storage');
 	const size = await getTotalUse();
 
-	return `${items} items totaling ${formatBytes(size)}`;
+	return `${items} items totaling ${size.toLocaleString()}`;
 }
 
 export async function clean() {

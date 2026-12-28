@@ -8,6 +8,12 @@ import { basename, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type * as ai from '../common.js';
 
+/** How much of a file is downloaded, in bytes */
+export interface FileProgress {
+	done: number;
+	total: number;
+}
+
 /** A model as llama-server's router lists it */
 export interface RouterModel {
 	id: string;
@@ -15,7 +21,7 @@ export interface RouterModel {
 	status: {
 		value: 'unloaded' | 'loading' | 'loaded' | 'sleeping' | 'downloading' | 'incomplete';
 		failed?: boolean;
-		progress?: Record<string, { done: number; total: number }>;
+		progress?: Record<string, FileProgress>;
 	};
 	architecture?: { input_modalities?: string[]; output_modalities?: string[] };
 	/** Tokens; `null` when the model's files can't be read */
@@ -172,7 +178,7 @@ function invocation() {
 		'--models-max',
 		String(llama.models_max),
 		'--models-memory-margin',
-		String(llama.memory_margin),
+		String(Math.floor(llama.memory_margin.total('MiB'))),
 	];
 
 	const env: Record<string, string> = { LLAMA_CACHE: join(data_dir, 'models') };

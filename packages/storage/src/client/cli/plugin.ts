@@ -5,7 +5,6 @@ import { stat } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { resolve } from 'node:path';
 import { styleText } from 'node:util';
-import { bytes as formatBytes } from 'utilium/format';
 import * as z from 'zod';
 import { SyncRule, syncRulesHelp } from '../../rules.js';
 import * as api from '../api.js';
@@ -33,10 +32,10 @@ const cli = program
 cli.command('usage')
 	.description('Show your usage')
 	.action(async () => {
-		const { limits, itemCount, usedBytes } = await api.getUserStats(session().userId);
+		const { limits, itemCount, used } = await api.getUserStats(session().userId);
 
 		console.log(`Items: ${itemCount} ${limits.user_items ? ' / ' + limits.user_items : ''}`);
-		console.log(`Space: ${formatBytes(usedBytes)} ${limits.user_size ? ' / ' + formatBytes(limits.user_size * 1_000_000n) : ''}`);
+		console.log(`Space: ${used.toLocaleString()} ${limits.user_size ? ' / ' + limits.user_size.toLocaleString() : ''}`);
 	});
 
 cli.command('status')

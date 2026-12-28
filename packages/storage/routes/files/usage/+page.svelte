@@ -1,17 +1,19 @@
 <script lang="ts">
 	import { text } from '@axium/client';
 	import { NumberBar } from '@axium/client/components';
-	import { bytes as formatBytes } from 'utilium/format';
 	import { List } from '@axium/storage/components';
 
 	const { data } = $props();
-	const { fileCount, usedBytes, limits } = data.info;
+	const { fileCount, used, limits } = data.info;
 	let items = $state(data.info.items);
 
 	let barText = $derived(
 		limits.user_size
-			? text('page.files.usage.bar_text', { used: formatBytes(usedBytes), total: formatBytes(limits.user_size * 1_000_000n) })
-			: text('page.files.usage.bar_text_unlimited', { used: formatBytes(usedBytes) })
+			? text('page.files.usage.bar_text', {
+					used: used.toLocaleString(),
+					total: limits.user_size.toLocaleString(),
+				})
+			: text('page.files.usage.bar_text_unlimited', { used: used.toLocaleString() })
 	);
 </script>
 
@@ -22,7 +24,7 @@
 <h2>{text('page.files.usage.heading')}</h2>
 
 <div class="usage-bar">
-	<NumberBar max={Number(limits.user_size * 1_000_000n)} value={Number(usedBytes)} text={barText} />
+	<NumberBar max={Number(limits.user_size ?? 0)} value={Number(used)} text={barText} />
 </div>
 
 <List bind:items emptyText={text('page.files.usage.empty')} user={data.session?.user} sort={{ by: 'size', descending: true }} special />

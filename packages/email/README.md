@@ -25,56 +25,6 @@ Users can also connect accounts on other mail servers, see [External accounts](#
 3. Make sure port 25 is reachable from the internet for receiving.
 4. If your host can't send on port 25 directly (most residential and many cloud IPs), configure `email.relay` in the main config.
 
-## Configuration
-
-Outbound sending is configured in the main Axium config under `email`:
-
-```jsonc
-{
-	"email": {
-		"enabled": true,
-		// If no host is set, mail is delivered directly to the recipient's MX
-		"relay": { "host": "", "port": 587, "user": "", "pass": "", "secure": false },
-		"dkim": { "selector": "axium", "key_file": "" },
-	},
-}
-```
-
-Inbound receiving is configured on the plugin (`@axium/email`):
-
-```jsonc
-{
-	"inbound": {
-		"enabled": true,
-		"port": 25,
-		"max_size": 25000, // in KB
-		// What to do with messages that aren't from the domain they claim to be from:
-		// "policy" follows the domain's DMARC policy, which can be to refuse them,
-		// "spam" puts them in spam, and "inbox" only shows a warning
-		"spoofed": "policy",
-		"max_clients": 50,
-		// Deliver messages to addresses that nobody has to all admins, or only to `username`
-		"catch_all": { "enabled": false, "username": "" },
-		// Override the web SSL certificate for STARTTLS
-		"ssl_key": "",
-		"ssl_cert": "",
-	},
-	"limits": {
-		"user_size": 0, // Mailbox size in MB, 0 for no limit
-		"attachments_size": 18000, // Attachments of a sent message, in KB
-	},
-	"trash_duration": "P30D", // How long messages stay in trash and spam, "PT0S" to keep them
-	"accounts": {
-		"user_max": 10, // External accounts per user
-		"user_size": 0, // Imported messages per user in MB, 0 for no limit
-		"max_connections": 100, // Accounts connected at once, others take turns
-		"interval": "PT5M", // How often everything other than the inbox is checked
-		// Loopback, private and other reserved addresses that can be connected to
-		"allowed_addresses": [],
-	},
-}
-```
-
 ## External accounts
 
 Users can connect accounts on other servers in the settings of Email, using IMAP to receive messages and SMTP to send them.

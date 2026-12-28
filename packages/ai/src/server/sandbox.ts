@@ -1,3 +1,4 @@
+import ByteSize from '@james-pre/byte-size';
 import { getConfig } from '@axium/core';
 import { database } from '@axium/server/database';
 import * as jobs from '@axium/server/jobs';
@@ -28,11 +29,11 @@ let activeImage: Image | undefined;
 /** How long a temporary conversation's sandbox is kept after it was last used */
 const temporaryLifetime = Temporal.Duration.from({ hours: 24 });
 
-/** The most bytes of a command's stdout and stderr kept for the model */
-const maxCommandOutput = 256 * 1024;
+/** How much of a command's stdout and stderr is kept for the model */
+const maxCommandOutput = ByteSize.from('256 KiB');
 
-/** The largest file `read` returns, in bytes */
-const maxReadSize = 32 * 1024 * 1024;
+/** The largest file `read` returns */
+const maxReadSize = ByteSize.from('32 MiB');
 
 /** The most files listed */
 const maxListed = 1000;
@@ -195,8 +196,8 @@ async function readLine(stream: Readable): Promise<string | undefined> {
 
 interface ExecOptions extends Pick<vm.Options, 'stdin' | 'signal'>, Partial<Pick<vm.Options, 'network'>> {
 	timeout?: Temporal.DurationLike;
-	/** The most bytes kept from each of stdout and stderr, which defaults to what a command shows the model */
-	maxOutput?: number;
+	/** How much is kept from each of stdout and stderr, which defaults to what a command shows the model */
+	maxOutput?: ByteSize;
 }
 
 function vmOptions(disk: string, command: string, options: ExecOptions): vm.Options {
@@ -223,7 +224,7 @@ async function prepareDisk(disk: string, temporary: boolean): Promise<void> {
 		return;
 	}
 	await mkdir(join(disk, '..'), { recursive: true });
-	await disks.create(disk, getConfig('@axium/ai').sandbox.disk * 1024 * 1024, { owner: guestUser });
+	await disks.create(disk, getConfig('@axium/ai').sandbox.disk, { owner: guestUser });
 }
 
 /** Runs a command on a conversation's disk and collects its output */
@@ -245,8 +246,7 @@ export interface SandboxOptions {
 }
 
 export interface Download {
-	/** In bytes */
-	size: number;
+	size: ByteSize;
 	stream: Readable;
 }
 
@@ -284,7 +284,7 @@ export function forConversation(userId: string, conversationId: string, { tempor
 		},
 		async read(path, signal) {
 			const command = `size=$(stat -c %s -- ${shellQuote(path)}) || exit 1
-if [ "$size" -gt ${maxReadSize} ]; then echo "The file is larger than ${maxReadSize / 1024 / 1024} MiB" >&2; exit 1; fi
+if [ "$size" -gt ${maxReadSize.bytes} ]; then echo "The file is larger than ${maxReadSize.toString()}" >&2; exit 1; fi
 cat -- ${shellQuote(path)}`;
 			return check(await exec(disk, temporary, command, { signal, maxOutput: maxReadSize }), 'read ' + path);
 		},
@@ -303,7 +303,7 @@ cat -- ${shellQuote(path)}`;
 				const [size, modified, ...path] = entry.split('\t');
 				return {
 					path: path.join('\t'),
-					size: Number(size),
+					size: ByteSize.from(size),
 					modified: Temporal.Instant.fromEpochMilliseconds(Math.round(Number(modified) * 1000)),
 				};
 			});
@@ -325,7 +325,7 @@ stat -L -c %s -- ${shellQuote(path)} && exec cat -- ${shellQuote(path)}`;
 
 					const size = await readLine(running.stdout);
 					if (size !== undefined) {
-						download.resolve({ size: Number(size), stream: running.stdout });
+						download.resolve({ size: ByteSize.from(size), stream: running.stdout });
 						await running.exited;
 						return;
 					}
@@ -372,10 +372,10 @@ async function diskFiles(): Promise<DiskFile[]> {
 	return files;
 }
 
-/** Bytes a sparse file takes up on disk */
-async function allocated(path: string): Promise<number> {
+/** The space a sparse file takes up on disk */
+async function allocated(path: string): Promise<ByteSize> {
 	const stats = await stat(path);
-	return stats.blocks * 512;
+	return ByteSize.from(stats.blocks * 512);
 }
 
 /** A conversation's sandbox */
@@ -386,10 +386,10 @@ export interface SandboxInfo {
 	userId: string;
 	userName?: string | null;
 	temporary: boolean;
-	/** Space its files take up, in bytes */
-	used: number;
-	/** Most space its files can take up, in bytes */
-	quota: number;
+	/** Space its files take up */
+	used: ByteSize;
+	/** Most space its files can take up */
+	quota: ByteSize;
 	/** When its files last changed */
 	modified: Date;
 }
@@ -416,8 +416,8 @@ export async function list(): Promise<SandboxInfo[]> {
 				userId: file.userId,
 				userName: names.get(file.userId),
 				temporary: file.temporary,
-				used: stats.blocks * 512,
-				quota: stats.size,
+				used: ByteSize.from(stats.blocks * 512),
+				quota: ByteSize.from(stats.size),
 				modified: stats.mtime,
 			};
 		})
@@ -433,16 +433,13 @@ export interface SandboxStats {
 	built?: Temporal.Instant;
 	images: {
 		count: number;
-		/** In bytes */
-		used: number;
+		used: ByteSize;
 	};
 	sandboxes: {
 		saved: number;
 		temporary: number;
-		/** In bytes */
-		used: number;
-		/** In bytes */
-		quota: number;
+		used: ByteSize;
+		quota: ByteSize;
 	};
 }
 
@@ -460,12 +457,12 @@ export async function stats(): Promise<SandboxStats> {
 	return {
 		reference: config.image,
 		built: info?.built,
-		images: { count: imageNames.length, used: imageSizes.reduce((total, size) => total + size, 0) },
+		images: { count: imageNames.length, used: ByteSize.sum(imageSizes) },
 		sandboxes: {
 			saved: sandboxes.filter(sandbox => !sandbox.temporary).length,
 			temporary: sandboxes.filter(sandbox => sandbox.temporary).length,
-			used: sandboxes.reduce((total, sandbox) => total + sandbox.used, 0),
-			quota: sandboxes.reduce((total, sandbox) => total + sandbox.quota, 0),
+			used: ByteSize.sum(sandboxes.map(sandbox => sandbox.used)),
+			quota: ByteSize.sum(sandboxes.map(sandbox => sandbox.quota)),
 		},
 	};
 }

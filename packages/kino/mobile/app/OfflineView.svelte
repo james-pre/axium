@@ -14,14 +14,11 @@
 	import { attempt, confirmAction, showMenu } from '@axium/mobile/ui';
 	import { text } from '@james-pre/locales';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { bytes } from 'utilium/format';
 	import { deviceFiles, isWifiOnly } from './offline';
 	import Poster from './Poster.svelte';
 	import { openTarget, screens } from './screens.svelte';
 
 	const { onclose, ...rest }: { onclose(): void; [key: string]: unknown } = $props();
-
-	const used = $derived(offline.items.reduce((total, item) => total + item.saved, 0));
 
 	/** Shows whose episodes are listed */
 	const opened = new SvelteSet<number>();
@@ -58,7 +55,7 @@
 		const status = offlineStatus(items);
 		if (status.state == 'failed') return status.detail ?? offlineText(status);
 		if (status.state != 'ready') return offlineText(status);
-		return [isShow && text('kino.offline.episodes', { count: items.length }), bytes(status.size)].filter(Boolean).join('   ');
+		return [isShow && text('kino.offline.episodes', { count: items.length }), status.size.toLocaleString()].filter(Boolean).join('   ');
 	}
 
 	function openGroup({ target }: OfflineGroup): void {
@@ -104,8 +101,8 @@
 			<label
 				class="subtle space"
 				text={[
-					text('kino.offline.used', { size: bytes(used) }),
-					offline.free !== undefined && text('kino.offline.free', { size: bytes(offline.free) }),
+					text('kino.offline.used', { size: offline.used.toLocaleString() }),
+					offline.free !== undefined && text('kino.offline.free', { size: offline.free.toLocaleString() }),
 				]
 					.filter(Boolean)
 					.join('   ')}
