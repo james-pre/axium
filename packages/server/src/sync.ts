@@ -1,5 +1,5 @@
 import type { SyncDiff, SyncDiffObject, UserInternal } from '@axium/core';
-import { debug, error, errorText, warnOnce } from 'ioium';
+import { debug, error, errorText } from 'ioium';
 import type { Expression, ExpressionBuilder, ReferenceExpression, SelectQueryBuilder, SqlBool } from 'kysely';
 import type { WithRequired } from 'utilium';
 import type { TargetName } from './acl.js';
@@ -51,6 +51,11 @@ export function addObjectType<K extends keyof Schema>(type: K, config: ObjectTyp
 	});
 }
 
+/** Whether a type of object is synced, which it isn't while the plugin it belongs to is disabled */
+export function hasObjectType(type: string): boolean {
+	return targets.has(type as keyof Schema);
+}
+
 function selectObject<K extends keyof Schema>(type: K, user: Pick<UserInternal, 'id' | 'roles' | 'tags'>, cfg: ObjectTypeConfig<K>) {
 	const query = database.selectFrom(type as TargetName);
 
@@ -75,13 +80,16 @@ export async function getEvents<T extends { id: string }>(
 	user: Pick<UserInternal, 'id' | 'roles' | 'tags'>,
 	options: GetEventsOptions = {}
 ): Promise<Event<T>[]> {
+	const types = [...targets.keys()].filter(type => !options.types || options.types.includes(type));
+	if (!types.length) return [];
+
 	const allEvents = await database
 		.selectFrom('sync_events')
 		.selectAll()
 		.$narrowType<{ op: Op; type: TargetName }>()
 		.$if(!!options.since, qb => qb.where('index', '>', options.since!))
 		.$if(!!options.until, qb => qb.where('index', '<=', options.until!))
-		.$if(!!options.types, qb => qb.where('type', 'in', options.types!))
+		.where('type', 'in', types)
 		.execute();
 
 	if (!allEvents.length) return [];
@@ -94,7 +102,7 @@ export async function getEvents<T extends { id: string }>(
 			ev => ev.type
 		)
 	) as [TargetName, Event<T>[]][]) {
-		const cfg = targets.get(type) || (warnOnce('Missing sync config for', type), { parse: obj => obj });
+		const cfg = targets.get(type)!;
 
 		const nonDeletedIds = [...new Set(typeEvents.map(e => e.id))];
 		const objectsById = new Map<string, T>();

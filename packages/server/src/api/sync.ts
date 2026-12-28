@@ -16,7 +16,12 @@ addRoute({
 
 		const events = await sync.getEvents(session.user, { ...options, until: index });
 
-		return events.length ? { ...sync.computeDiff(events), index } : { deleted: [], created: [], updated: [], index };
+		const diff = events.length ? sync.computeDiff(events) : { deleted: [], created: [], updated: [] };
+
+		// Clients that want a type that isn't available get what they missed once it is
+		const isComplete = !options.types || options.types.every(sync.hasObjectType);
+
+		return { ...diff, index: isComplete ? index : options.since };
 	},
 });
 
