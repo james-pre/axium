@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import { pwa } from '@axium/client/web';
 	import feature from '@axium/core/features';
 	import Icon from './Icon.svelte';
@@ -9,7 +10,7 @@
 		active: 'regular/cloud-check',
 		failed: 'cloud-xmark',
 		none: 'regular/cloud-slash',
-	} satisfies Record<pwa.InstallPhase, string>;
+	} satisfies Record<pwa.InstallPhase, IconName>;
 
 	function onclick() {
 		if ($pwa.updateReady) pwa.activate();

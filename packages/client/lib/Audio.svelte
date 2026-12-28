@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import { text } from '@axium/client/locales';
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
@@ -16,7 +17,7 @@
 
 	let picture = $state<MediaPicture>(),
 		pictureURL = $state<string>(),
-		audioInfo = $state<[string, (string | number | null)?][]>([]);
+		audioInfo = $state<[IconName, (string | number | null)?][]>([]);
 
 	const media = new MediaState();
 

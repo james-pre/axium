@@ -1,4 +1,5 @@
 import { debug, errorText, useProgress } from 'ioium';
+import type { IconName } from '@axium/client/icons';
 import { text } from '@axium/client/locales';
 import { animate, onAnimationEnd } from '@axium/client/web';
 import Icon from './Icon.svelte';
@@ -10,7 +11,7 @@ const toastIcons = {
 	warning: 'regular/triangle-exclamation',
 	error: 'octagon-xmark',
 	info: 'regular/circle-info',
-};
+} satisfies Record<string, IconName>;
 
 /** Used to determine icon and styling */
 export type ToastType = 'plain' | keyof typeof toastIcons;

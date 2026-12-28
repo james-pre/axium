@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import { mount, unmount } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import Icon from '../Icon.svelte';
@@ -6,7 +7,7 @@ const mimeType = 'text/x-axium-drag';
 
 export interface Display {
 	name: string;
-	icon?: string;
+	icon?: IconName;
 }
 
 function createIndicator(display: Display, extraItems: number): HTMLElement {

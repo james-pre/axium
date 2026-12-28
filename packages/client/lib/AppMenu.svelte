@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import { text } from '@axium/client/locales';
 	import { apps } from '@axium/core/apps';
 	import feature from '@axium/core/features';
@@ -19,9 +20,9 @@
 				{#if app.image}
 					<img src={app.image} alt={app.name} />
 				{:else if app.icon}
-					<Icon i={app.icon} --size="1.5em" />
+					<Icon i={app.icon as IconName} --size="1.5em" />
 				{:else}
-					<Icon i="image-circle-xmark" --size="1.5em" />
+					<Icon i="image-slash" --size="1.5em" />
 				{/if}
 				<span>{text('app_name.' + app.id, { $default: app.name || '(unknown)' })}</span>
 			</a>

@@ -1,11 +1,11 @@
+import type { IconName } from '@axium/client/icons';
 import { vibrate, isMobile } from '@axium/client/web';
 import { mount, unmount } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 import Icon from '../Icon.svelte';
 
 export interface ContextMenuItem {
-	/** Icon name */
-	i?: string;
+	i?: IconName;
 	text: string;
 	danger?: boolean;
 	action(): unknown;

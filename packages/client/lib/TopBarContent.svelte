@@ -1,10 +1,11 @@
 <script module lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { Snippet } from 'svelte';
 	import type { Attachment } from 'svelte/attachments';
 
 	export interface TopBarContentProps {
 		name: string;
-		icon?: string;
+		icon?: IconName;
 		href: string;
 		/** How to align the content. Defaults to centered. */
 		align?: 'left' | 'center' | 'right';

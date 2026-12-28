@@ -34,6 +34,7 @@
 		"./package.json": "./package.json",
 		".": "./dist/index.js",
 		"./web": "./dist/web/index.js",
+		"./icons": "./dist/.icons.js",
 		"./*": "./dist/*.js",
 		"./theme.css": "./assets/theme.css",
 		"./themes": "./dist/themes.json",
@@ -49,7 +50,8 @@
 		}
 	},
 	"scripts": {
-		"build": "tsc"
+		"build": "tsc",
+		"prepare": "node scripts/icons.ts"
 	},
 	"peerDependencies": {
 		"@axium/core": ">=0.50.0",

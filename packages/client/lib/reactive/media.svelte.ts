@@ -1,3 +1,4 @@
+import type { IconName } from '@axium/client/icons';
 import type ByteSize from '@james-pre/byte-size';
 import type { IAudioMetadata, IPicture } from 'music-metadata';
 import { parseBuffer, parseWebStream, selectCover } from 'music-metadata';
@@ -88,7 +89,7 @@ export class MediaState {
 		return Number.isFinite(this.duration) && this.duration > 0 ? this.duration : 0;
 	}
 
-	get playIcon(): string {
+	get playIcon(): IconName {
 		return this.ended ? 'arrow-rotate-right' : this.paused ? 'play' : 'pause';
 	}
 

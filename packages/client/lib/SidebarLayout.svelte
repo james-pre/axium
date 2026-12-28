@@ -1,8 +1,10 @@
 <script lang="ts" module>
+	import type { IconName } from '@axium/client/icons';
+
 	export interface TabLike {
 		readonly href: string;
 		readonly name?: string;
-		readonly icon: string;
+		readonly icon: IconName;
 		readonly active: boolean;
 		/** If set, this tab should *only* be shown on mobile */
 		readonly mobile?: boolean;

@@ -1,6 +1,7 @@
 <script lang="ts">
+	import type { IconName } from '@axium/client/icons';
 	import type { SVGAttributes } from 'svelte/elements';
-	const { i, title, ...rest }: { i: string; title?: string } & SVGAttributes<SVGSVGElement> = $props();
+	const { i, title, ...rest }: { i: IconName; title?: string } & SVGAttributes<SVGSVGElement> = $props();
 	const [style, id] = $derived(i.includes('/') ? i.split('/') : ['solid', i]);
 	const href = $derived(`/icons/${style}.svg#${id}`);
 </script>
