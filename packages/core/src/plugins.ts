@@ -14,6 +14,7 @@ export const PluginServerHooks = z.object({
 	load: fn.optional(),
 	configChanged: fn.optional(),
 	pluginRemoved: fn.optional(),
+	deleteUser: fn.optional(),
 });
 
 interface _InitOptions {
@@ -31,6 +32,8 @@ export interface ServerHooks {
 	configChanged?(): void | Promise<void>;
 	/** Called on every other loaded plugin when a plugin is removed */
 	pluginRemoved?(name: string): void | Promise<void>;
+	/** Called before a user is deleted, to delete what isn't in the database */
+	deleteUser?(userId: string): void | Promise<void>;
 }
 
 export interface ClientHooks {

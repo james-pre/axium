@@ -101,6 +101,25 @@ export async function deleteRecursive(deleteSelf: boolean, ...itemId: string[]):
 	for (const id of toDelete) rmSync(join(getConfig('@axium/storage').data, id), { force: true });
 }
 
+/** Permanently delete everything a user owns, along with what other users have in their folders */
+export async function deleteOwnedBy(userId: string): Promise<void> {
+	const items = await database
+		.withRecursive('owned', qb =>
+			qb
+				.selectFrom('storage')
+				.select('id')
+				.where('userId', '=', userId)
+				.union(qb.selectFrom('storage as child').innerJoin('owned', 'owned.id', 'child.parentId').select('child.id'))
+		)
+		.selectFrom('owned')
+		.select('id')
+		.execute();
+
+	await database.deleteFrom('storage').where('userId', '=', userId).execute();
+
+	for (const { id } of items) rmSync(join(getConfig('@axium/storage').data, id), { force: true });
+}
+
 /** Permanently delete trashed items matching a filter along with their contents, returning how many trashed items were deleted */
 export async function deleteTrashed(filter: ExpressionOrFactory<Schema, 'storage', SqlBool>): Promise<number> {
 	const trashed = await database.selectFrom('storage').select(['id', 'type']).where('trashedAt', 'is not', null).where(filter).execute();

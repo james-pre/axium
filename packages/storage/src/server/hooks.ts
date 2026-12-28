@@ -9,7 +9,7 @@ import '../common.js';
 import './api.js';
 import * as appDirectories from './app-directories.js';
 import './batch.js';
-import { getTotalUse, purgeTrash } from './db.js';
+import { deleteOwnedBy, getTotalUse, purgeTrash } from './db.js';
 import './raw.js';
 import './syncs.js';
 import './zip.js';
@@ -29,6 +29,10 @@ export async function statusText(): Promise<string> {
 
 export async function clean() {
 	await track('Removing expired trash items', purgeTrash());
+}
+
+export async function deleteUser(userId: string) {
+	await deleteOwnedBy(userId);
 }
 
 export async function pluginRemoved(name: string) {

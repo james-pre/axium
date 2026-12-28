@@ -1,5 +1,6 @@
 import type { AndroidApp, Passkey, Session, UserInternal, VerificationInternal, VerificationRole } from '@axium/core';
 import { apps, checkACL, controlMatchesUser } from '@axium/core';
+import { plugins } from '@axium/core/plugins';
 import type { AliasedRawBuilder, ExpressionBuilder, Insertable, Kysely, SelectQueryBuilder } from 'kysely';
 import { NoResultError, sql } from 'kysely';
 import * as io from 'ioium';
@@ -19,6 +20,12 @@ export async function getUser(id: string): Promise<UserInternal> {
 export async function updateUser({ id, ...user }: WithRequired<Insertable<Schema['users']>, 'id'>): Promise<UserInternal> {
 	const query = db.updateTable('users').set(user).where('id', '=', id);
 	return await query.returningAll().executeTakeFirstOrThrow();
+}
+
+/** Deletes a user along with what plugins keep for them outside of the database. */
+export async function deleteUser(id: string): Promise<UserInternal> {
+	for (const plugin of plugins.values()) await plugin._hooks?.deleteUser?.(id);
+	return await db.deleteFrom('users').where('id', '=', id).returningAll().executeTakeFirstOrThrow();
 }
 
 export interface SessionInternal extends Session {

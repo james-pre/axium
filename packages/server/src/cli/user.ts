@@ -9,7 +9,7 @@ import { styleText } from 'node:util';
 import { dateRange as formatDateRange } from 'utilium/format';
 import { isRoot } from 'utilium/node';
 import { audit } from '../audit.js';
-import { createSession } from '../auth.js';
+import { createSession, deleteUser } from '../auth.js';
 import config from '../config.js';
 import * as db from '../db/index.js';
 import { diffUpdate, lookupUser, userText } from './common.js';
@@ -57,10 +57,7 @@ program
 
 			if (!confirmed) console.log(styleText('dim', '> Delete aborted.'));
 			else
-				await db.database
-					.deleteFrom('users')
-					.where('id', '=', user.id)
-					.executeTakeFirstOrThrow()
+				await deleteUser(user.id)
 					.then(() => console.log(styleText(['red', 'bold'], '> Deleted')))
 					.catch(e => io.exit('Failed to delete user: ' + e.message));
 		}

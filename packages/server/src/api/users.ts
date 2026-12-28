@@ -10,6 +10,7 @@ import {
 	checkAuthForUser,
 	createPasskey,
 	createVerification,
+	deleteUser,
 	getPasskey,
 	getPasskeysByUserId,
 	getSessions,
@@ -116,12 +117,7 @@ addRoute({
 	async DELETE(request, { id: userId }): AsyncResult<'DELETE', 'users/:id'> {
 		await checkAuthForUser(request, userId, true);
 
-		const result = await db
-			.deleteFrom('users')
-			.where('id', '=', userId)
-			.returningAll()
-			.executeTakeFirstOrThrow()
-			.catch(withError('Failed to delete user'));
+		const result = await deleteUser(userId).catch(withError('Failed to delete user'));
 
 		await audit('user_deleted', userId);
 
