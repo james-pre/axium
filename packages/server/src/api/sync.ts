@@ -27,7 +27,9 @@ addRoute({
 
 		const session = await requireSession(req);
 
-		const [objects, index] = await Promise.all([sync.getInit(session.user, types), sync.getCurrentIndex()]);
+		// Changes made while getting the objects have to come after the index
+		const index = await sync.getCurrentIndex();
+		const objects = await sync.getInit(session.user, types);
 
 		return { objects, index };
 	},

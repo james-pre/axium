@@ -272,6 +272,23 @@
 				"push_registrations_sessionId": { "on": "push_registrations", "columns": ["sessionId"] },
 				"push_messages_registrationId": { "on": "push_messages", "columns": ["registrationId"] }
 			}
+		},
+		{
+			"delta": true,
+			"alter_tables": {
+				"sync_events": {
+					"add_triggers": {
+						"order": {
+							"forEach": "row",
+							"when": "after",
+							"events": ["insert"],
+							"deferred": true,
+							"execute": "order_sync_event"
+						}
+					}
+				}
+			},
+			"scripts": [{ "when": "before", "path": "../../db-scripts/order_sync_event.sql" }]
 		}
 	],
 	"wipe": [

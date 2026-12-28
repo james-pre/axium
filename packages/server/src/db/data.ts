@@ -101,6 +101,8 @@ export const Trigger = z.strictObject({
 	referenceOldAs: z.string().optional(),
 	referenceNewAs: z.string().optional(),
 	forEach: z.literal(['row', 'statement']).default('statement'),
+	/** Run while committing, which only works for `after` triggers on rows */
+	deferred: z.boolean().optional(),
 	execute: z.string(),
 });
 export interface Trigger extends z.infer<typeof Trigger> {}
@@ -108,8 +110,10 @@ export interface Trigger extends z.infer<typeof Trigger> {}
 /** The SQL for creating a trigger */
 export function createTrigger(tableName: string, name: string, trigger: Trigger): string {
 	const events = trigger.events.map(event => event.toUpperCase()).join(' OR ');
-	let query = `CREATE TRIGGER "${name}" ${trigger.when.toUpperCase()} ${events} ON "${tableName}"`;
+	const kind = trigger.deferred ? 'CONSTRAINT TRIGGER' : 'TRIGGER';
+	let query = `CREATE ${kind} "${name}" ${trigger.when.toUpperCase()} ${events} ON "${tableName}"`;
 	if (trigger.from) query += ` FROM "${trigger.from}"`;
+	if (trigger.deferred) query += ' DEFERRABLE INITIALLY DEFERRED';
 	if (trigger.referenceOldAs) query += ` REFERENCING OLD TABLE AS ${trigger.referenceOldAs}`;
 	if (trigger.referenceNewAs) query += ` REFERENCING NEW TABLE AS ${trigger.referenceNewAs}`;
 	return query + ` FOR EACH ${trigger.forEach.toUpperCase()} EXECUTE FUNCTION ${trigger.execute}()`;
