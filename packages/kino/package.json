@@ -53,6 +53,7 @@
 	},
 	"dependencies": {
 		"@james-pre/byte-size": "^1.1.0",
+		"@james-pre/zod-temporal": "^1.1.0",
 		"commander": "^15.0.0",
 		"ioium": "^1.6.0",
 		"kinotool": "^0.4.0",

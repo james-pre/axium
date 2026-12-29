@@ -1,6 +1,7 @@
 import type { IconName } from '@axium/client/icons';
 import { $API, serverConfigs } from '@axium/core';
 import { StorageItemMetadata } from '@axium/storage/common';
+import type {} from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
 import * as z from 'zod';
 

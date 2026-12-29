@@ -44,6 +44,7 @@
 		"utilium": "^3.13.0"
 	},
 	"dependencies": {
+		"@james-pre/byte-size": "^1.1.0",
 		"zod": "^4.0.5"
 	},
 	"axium": {

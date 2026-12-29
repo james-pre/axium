@@ -5,6 +5,7 @@ import type {} from '@axium/core/plugins';
 import { UploadConfig, UploadInit, UploadName } from '@axium/core/uploads';
 import byteSize from '@james-pre/byte-size/zod';
 import * as locales from '@james-pre/locales';
+import type {} from '@james-pre/zod-temporal';
 import * as z from 'zod';
 import * as kt from 'kinotool/tmdb';
 
