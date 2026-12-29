@@ -52,7 +52,7 @@ function secret(): string {
 function verifySignature(request: Request, body?: { token?: unknown } | null): unknown {
 	const header = request.headers.get('Authorization')?.replace(/^Bearer /i, '');
 	const token = typeof body?.token == 'string' ? body.token : header;
-	const claims = token && jwt.verify<{ payload?: unknown }>(token, secret());
+	const claims = token && jwt.verify(token, secret());
 	if (!claims) error(401, 'Invalid document server token');
 	return claims.payload ?? claims;
 }

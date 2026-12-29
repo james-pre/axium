@@ -39,11 +39,11 @@ addRoute({
 
 		const results = await db
 			.selectFrom('audit_log')
-			.select(({ fn }) => ['severity', fn.countAll<number>().as('count')])
+			.select(({ fn }) => ['severity', fn.countAll<bigint>().as('count')])
 			.groupBy('severity')
 			.execute();
 
-		const auditEvents = Array(Severity.Debug + 1).fill(0) as Tuple<number, Add<Severity.Debug, 1>>;
+		const auditEvents = Array(Severity.Debug + 1).fill(0n) as Tuple<bigint, Add<Severity.Debug, 1>>;
 
 		for (const { severity, count } of results) auditEvents[severity] = count;
 

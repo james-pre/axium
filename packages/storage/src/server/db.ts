@@ -38,8 +38,8 @@ export async function getUserStats(userId: string): Promise<StorageStats> {
 		.selectFrom('storage')
 		.where('userId', '=', userId)
 		.select(eb => [
-			eb.fn.countAll<number>().as('itemCount'),
-			eb.fn.countAll<number>().filterWhere('type', '!=', 'inode/directory').as('fileCount'),
+			eb.fn.countAll<bigint>().as('itemCount'),
+			eb.fn.countAll<bigint>().filterWhere('type', '!=', 'inode/directory').as('fileCount'),
 			eb.fn.sum('size').as('used'),
 			eb.fn.max('modifiedAt').as('lastModified'),
 			eb.fn.max('trashedAt').as('lastTrashed'),
@@ -49,7 +49,6 @@ export async function getUserStats(userId: string): Promise<StorageStats> {
 	return {
 		...result,
 		used: ByteSize.from(result.used ?? 0),
-		itemCount: Number(result.itemCount),
 	};
 }
 

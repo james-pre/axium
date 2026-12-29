@@ -30,7 +30,7 @@
 <List bind:items emptyText={text('page.files.usage.empty')} user={data.session?.user} sort={{ by: 'size', descending: true }} special />
 
 {#if fileCount > items.length}
-	<p>{text('page.files.usage.more_files', { count: fileCount - items.length })}</p>
+	<p>{text('page.files.usage.more_files', { count: Number(fileCount) - items.length })}</p>
 {/if}
 
 <style>

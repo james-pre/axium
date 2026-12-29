@@ -49,11 +49,11 @@ addRoute({
 		const limit = getConfig('@axium/ai').max_memories;
 		const { count } = await database
 			.selectFrom('ai_memories')
-			.select(eb => eb.fn.countAll<string>().as('count'))
+			.select(eb => eb.fn.countAll<bigint>().as('count'))
 			.where('userId', '=', userId)
 			.executeTakeFirstOrThrow()
 			.catch(withError('Could not count memories'));
-		if (Number(count) >= limit) error(409, `Memory is full (${limit} memories); delete one before adding another`);
+		if (count >= limit) error(409, `Memory is full (${limit} memories); delete one before adding another`);
 
 		if (init.conversationId) {
 			await database

@@ -63,7 +63,7 @@ axiumDB
 
 		if (!opt.force)
 			for (const key of ['users', 'passkeys', 'sessions'] as const) {
-				if (stats[key] == 0) continue;
+				if (!stats[key]) continue;
 
 				io.warn(`Database has existing ${key}. Use --force if you really want to drop the database.`);
 				process.exit(2);

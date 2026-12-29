@@ -36,7 +36,7 @@
 				{#if store.usage && store.usage.fileCount > items.length}
 					<label
 						class="subtle more"
-						text={text('page.files.usage.more_files', { count: store.usage.fileCount - items.length })}
+						text={text('page.files.usage.more_files', { count: Number(store.usage.fileCount) - items.length })}
 					/>
 				{/if}
 			</stackLayout>

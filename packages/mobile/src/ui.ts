@@ -97,7 +97,7 @@ export async function promptText(
 
 /** Asks the user to confirm an action labelled `confirmText`, which is destructive unless `danger` is false. */
 export async function confirmAction(message: string, confirmText: string, danger: boolean = true): Promise<boolean> {
-	const confirmed = await showModal<boolean, object>({
+	const confirmed = await showModal<boolean | undefined, object>({
 		page: Confirm,
 		props: { message, confirmText, danger },
 		fullscreen: false,

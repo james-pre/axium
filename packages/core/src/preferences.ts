@@ -28,6 +28,6 @@ export let Preferences = z
  */
 export interface Preferences extends z.infer<typeof Preferences> {}
 
-export function addPreference<T extends keyof Preferences = keyof Preferences>(name: T, schema: ZodPref) {
+export function addPreference(name: keyof Preferences, schema: ZodPref) {
 	Preferences = z.object({ ...Preferences.shape, [name]: schema });
 }

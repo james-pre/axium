@@ -241,16 +241,13 @@ export async function watch(): Promise<void> {
 	debug('sync: watching for changes');
 }
 
-export async function getInit<T extends { id: string }>(
-	user: Pick<UserInternal, 'id' | 'roles' | 'tags'>,
-	types?: string[]
-): Promise<SyncDiffObject[]> {
+export async function getInit(user: Pick<UserInternal, 'id' | 'roles' | 'tags'>, types?: string[]): Promise<SyncDiffObject[]> {
 	const objects: SyncDiffObject[] = [];
 
 	for (const [target, cfg] of targets) {
 		if (types && !types.includes(target)) continue;
 
-		const items = await selectObject(target, user, cfg).$castTo<T>().execute();
+		const items = await selectObject(target, user, cfg).$castTo<{ id: string }>().execute();
 
 		for (const obj of items) objects.push(Object.assign(cfg.parse(obj), { $type: target }));
 	}

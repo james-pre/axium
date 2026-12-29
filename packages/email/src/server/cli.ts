@@ -88,7 +88,7 @@ cli.command('accounts')
 
 		const counts = await database
 			.selectFrom('email_external_accounts')
-			.select(['problem', 'isImported', eb => eb.fn.countAll<number>().as('count')])
+			.select(['problem', 'isImported', eb => eb.fn.countAll<bigint>().as('count')])
 			.groupBy(['problem', 'isImported'])
 			.orderBy('problem', order => order.asc().nullsFirst())
 			.orderBy('isImported', 'desc')

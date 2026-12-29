@@ -165,7 +165,7 @@ export interface PluginConfigAdapter {
 	disable(spec: string): void;
 }
 
-export function createPluginCommand<C extends Command>(type: PluginType, parent: C, config: PluginConfigAdapter) {
+export function createPluginCommand(type: PluginType, parent: Command, config: PluginConfigAdapter): Command {
 	const cmd = parent.command('plugins').alias('plugin').description('Manage plugins');
 
 	cmd.command('list')

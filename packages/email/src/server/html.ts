@@ -246,7 +246,8 @@ export function sanitizeHTML(html: string): string {
 	parser.write(html.slice(0, maxLength));
 	parser.end();
 
-	for (const tag of open.reverse()) if (tag) output += `</${tag}>`;
+	open.reverse();
+	for (const tag of open) if (tag) output += `</${tag}>`;
 
 	return (styles && `<style>${styles}</style>`) + output;
 }

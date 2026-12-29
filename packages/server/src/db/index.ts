@@ -1,4 +1,5 @@
 import { Passkey, VerificationRole, type Preferences, type UserInternal } from '@axium/core';
+import { Severity } from '@axium/core/audit';
 import { plugins } from '@axium/core/plugins';
 import * as zt from '@james-pre/zod-temporal';
 import * as io from 'ioium/node';
@@ -49,17 +50,17 @@ export type DBBool<K extends string> = { [key in K]?: boolean | null };
 
 // Helpers
 
-export async function count<const TB extends keyof Schema>(...tables: TB[]): Promise<{ [K in TB]: number }> {
+export async function count<const TB extends keyof Schema>(...tables: TB[]): Promise<{ [K in TB]: bigint }> {
 	return await database
 		.selectNoFrom(eb =>
 			tables.map(t =>
 				eb
 					.selectFrom(t as any)
-					.select(database.fn.countAll<number>() as any)
+					.select(database.fn.countAll<bigint>() as any)
 					.as(t)
 			)
 		)
-		.$castTo<Record<TB, number>>()
+		.$castTo<Record<TB, bigint>>()
 		.executeTakeFirstOrThrow();
 }
 
@@ -108,9 +109,9 @@ export function values<R extends Record<string, unknown>, A extends string>(reco
 // Stuff for the CLI
 
 export interface Stats {
-	users: number;
-	passkeys: number;
-	sessions: number;
+	users: bigint;
+	passkeys: bigint;
+	sessions: bigint;
 }
 
 export async function statText(): Promise<string> {
@@ -247,6 +248,7 @@ const columns = {
 	verifications: { role: VerificationRole },
 	passkeys: { deviceType: Passkey.shape.deviceType },
 	jobs: { input: json(z.unknown()), state: z.literal(['queued', 'running', 'failed']) },
+	audit_log: { severity: z.enum(Severity) },
 };
 
 bindColumns(columns);
@@ -427,8 +429,8 @@ const toIntrospected: Record<string, [string, hasDefault?: boolean]> = {
 /**
  * Checks that a table has the expected column types, nullability, and default values.
  */
-export async function checkTableTypes<TB extends keyof Schema & string>(
-	tableName: TB,
+export async function checkTableTypes(
+	tableName: keyof Schema & string,
 	types: schema.Table,
 	opt: CheckOptions,
 	tableMetadata?: kysely.TableMetadata[]

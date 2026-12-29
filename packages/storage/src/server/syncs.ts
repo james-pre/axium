@@ -38,7 +38,7 @@ async function getUsage(itemId: string): Promise<StorageSyncInfo['usage']> {
 				)
 		)
 		.selectFrom('contents')
-		.select(eb => [eb.fn.sum<string | null>('size').as('size'), eb.fn.countAll<string>().as('items')])
+		.select(eb => [eb.fn.sum<string | null>('size').as('size'), eb.fn.countAll<bigint>().as('items')])
 		.executeTakeFirstOrThrow()
 		.catch(withError('Could not get folder usage'));
 

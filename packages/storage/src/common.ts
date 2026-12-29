@@ -127,8 +127,8 @@ export interface StorageLimits extends z.infer<typeof StorageLimits> {}
 
 export const StorageStats = z.object({
 	used: byteSize(),
-	itemCount: z.int().nonnegative(),
-	fileCount: z.int().nonnegative(),
+	itemCount: z.coerce.bigint().nonnegative(),
+	fileCount: z.coerce.bigint().nonnegative(),
 	lastModified: z.coerce.date(),
 	lastTrashed: z.coerce.date().nullable(),
 });

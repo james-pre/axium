@@ -18,7 +18,7 @@ export function sign(payload: object, secret: string): string {
 }
 
 /** Returns the payload of an HS256 token with a valid signature that has not expired, or null */
-export function verify<T extends object>(token: string, secret: string): (T & { exp?: number }) | null {
+export function verify(token: string, secret: string): Record<string, unknown> | null {
 	if (!secret) return null;
 
 	const [tokenHeader, body, tokenSignature, ...extra] = token.split('.');

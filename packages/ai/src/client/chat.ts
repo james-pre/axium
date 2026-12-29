@@ -298,7 +298,7 @@ export class Chat {
 		state.decisions[call.id] = grant ? { decision, grant } : decision;
 		if (temporary && decision == 'chat' && !state.allowedTools.includes(key)) state.allowedTools.push(key);
 		if (temporary && grant && (decision == 'chat' || decision == 'always')) state.grants[key] = grant;
-		if (!awaitingApproval(state.messages).every(message => message.toolCallId! in state.decisions)) return;
+		if (!awaitingApproval(state.messages).every(message => message.toolCallId && message.toolCallId in state.decisions)) return;
 
 		const decisions = { ...state.decisions };
 		await this.attempt(async () => {

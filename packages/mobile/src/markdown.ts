@@ -28,7 +28,7 @@ const bullets = ['•', '◦', '▪'];
 
 function markerOf(list: Tokens.List, item: Tokens.ListItem, index: number, depth: number): string {
 	if (item.task) return item.checked ? '☑' : '☐';
-	if (list.ordered) return `${Number(list.start || 1) + index}.`;
+	if (list.ordered) return `${(list.start || 1) + index}.`;
 	return bullets[Math.min(depth, bullets.length - 1)];
 }
 

@@ -81,7 +81,8 @@ function transcript(messages: TranscriptMessage[]): string {
 		kept.push({ ...message, content });
 	}
 
-	const conversations = Map.groupBy(kept.reverse(), message => message.conversationId);
+	kept.reverse();
+	const conversations = Map.groupBy(kept, message => message.conversationId);
 
 	return Array.from(conversations.values(), group => {
 		const lines = group.map(

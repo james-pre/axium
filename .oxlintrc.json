@@ -13,6 +13,7 @@
 		"typescript/no-explicit-any": "off",
 		"typescript/no-redundant-type-constituents": "off",
 		"typescript/no-unnecessary-type-assertion": "warn",
+		"typescript/no-unnecessary-type-conversion": "off",
 		"typescript/no-unsafe-call": "off",
 		"typescript/no-unsafe-class-instance-assignment": "off",
 		"typescript/no-unsafe-enum-comparison": "off",
@@ -22,6 +23,7 @@
 		"typescript/triple-slash-reference": "warn",
 		"unicorn/consistent-function-scoping": "off",
 		"unicorn/no-useless-spread": "off",
-		"unicorn/require-module-specifiers": "off"
+		"unicorn/require-module-specifiers": "off",
+		"unicorn/prefer-add-event-listener": "off"
 	}
 }

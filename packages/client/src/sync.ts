@@ -16,6 +16,7 @@ export type SyncedObject<T extends ObjectType> = (T extends keyof $Objects ? $Ob
 export const schemas = new Map<string, z.ZodObject<{ id: z.ZodUUID }>>();
 
 /** Parse a synced object using the schema for its type. Objects without a schema are passed through. */
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
 export function parseObject<T extends SyncDiffObject>(object: SyncDiffObject): T {
 	const schema = schemas.get(object.$type);
 	if (!schema) return object as T;

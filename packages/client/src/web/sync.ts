@@ -126,9 +126,9 @@ export async function readySyncStore(store: SyncStore): Promise<SyncStore> {
  * The sync store with an object, for a page about only that object.
  * Objects the user can open but that aren't synced for them, such as from a public link, get a store of their own.
  */
-export async function syncStoreWith<T extends ObjectType>(
+export async function syncStoreWith(
 	store: SyncStore | null,
-	type: T,
+	type: ObjectType,
 	id: string,
 	get: () => Promise<{ id: string }>
 ): Promise<SyncStore> {

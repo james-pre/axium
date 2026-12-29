@@ -31,10 +31,12 @@ import {
 } from './user.js';
 
 export const AdminSummary = z.object({
-	users: z.int().nonnegative(),
-	passkeys: z.int().nonnegative(),
-	sessions: z.int().nonnegative(),
-	auditEvents: z.tuple(Array(Severity.Debug + 1).fill(z.int().nonnegative()) as Tuple<z.ZodNumber, Add<typeof Severity.Debug, 1>>),
+	users: z.coerce.bigint().nonnegative(),
+	passkeys: z.coerce.bigint().nonnegative(),
+	sessions: z.coerce.bigint().nonnegative(),
+	auditEvents: z.tuple(
+		Array(Severity.Debug + 1).fill(z.coerce.bigint().nonnegative()) as Tuple<z.ZodCoercedBigInt, Add<typeof Severity.Debug, 1>>
+	),
 	configFiles: z.int().nonnegative(),
 	plugins: z.int().nonnegative(),
 	versions: z.object({

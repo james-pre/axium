@@ -24,7 +24,7 @@
 		"lint": "oxlint packages/*/src",
 		"build:schemas": "(cd packages/server && npm run -s build:schemas)",
 		"typegen": "locales-typegen packages/* && tsc -b packages/server && npm run --silent typegen:db",
-		"typegen:db": "axium db typegen packages/server/src/db/schema.json -o packages/server/src/db/tables.ts --tables-only && for schema in packages/*/db.json; do src=${schema%db.json}src; columns=$(cd $src && grep -lrs '^export const columns' server); axium db typegen $schema -o $src/.db.ts ${columns:+--columns ./${columns%.ts}.js} || exit; done",
+		"typegen:db": "node packages/server/dist/main.js db typegen packages/server/src/db/schema.json -o packages/server/src/db/tables.ts --tables-only && for schema in packages/*/db.json; do src=${schema%db.json}src; columns=$(cd $src && grep -lrs '^export const columns' server); node packages/server/dist/main.js db typegen $schema -o $src/.db.ts ${columns:+--columns ./${columns%.ts}.js} || exit; done",
 		"build:obtainium": "node packages/mobile/config/obtainium.js",
 		"dev:mobile": ". packages/mobile/dev/mobile.env && node packages/mobile/dev/main.js",
 		"build": "npm run typegen && tsc -b && for dir in packages/*/; do case $(basename $dir) in core|client|rich-text|mobile) ;; *) (cd $dir && axium build);; esac; done",
