@@ -8,6 +8,6 @@
 		"target": "esnext",
 		"rootDir": ".."
 	},
-	"include": ["**/*", "../lib/*", "../src/.*.ts", "../../client/dist/.*.ts"],
+	"include": ["**/*", "../lib/*", "../src/.locale.ts", "../../client/dist/.*.ts"],
 	"references": [{ "path": ".." }]
 }

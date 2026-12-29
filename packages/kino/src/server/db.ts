@@ -1,23 +1,18 @@
 import { database, type Schema } from '@axium/server/database';
-import { bindColumns, hexBytes, type WithColumns } from '@axium/server/db/columns';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
+import { bindColumns, hexBytes } from '@axium/server/db/columns';
 import byteSize from '@james-pre/byte-size/zod';
 import * as kt from 'kinotool';
 import type { AliasedRawBuilder, ExpressionBuilder } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { omit } from 'utilium';
-import type schema from '../../db.json';
+import '../.db.js';
 import { tmdb } from './tmdb.js';
 
 const upload = { size: byteSize(), hash: hexBytes() };
 
-const columns = { kino_movie_uploads: upload, kino_tv_uploads: upload };
+export const columns = { kino_movie_uploads: upload, kino_tv_uploads: upload };
 
 bindColumns(columns);
-
-declare module '@axium/server/database' {
-	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
-}
 
 export async function getMovie(id: number): Promise<kt.Movie> {
 	const result = await database.selectFrom('kino_movies').where('id', '=', id).selectAll().executeTakeFirst();

@@ -1,17 +1,16 @@
 import { StoredColor } from '@axium/core/color';
 import { database, type Schema } from '@axium/server/database';
-import { bindColumns, type WithColumns } from '@axium/server/db/columns';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
+import { bindColumns } from '@axium/server/db/columns';
 import { withError } from '@axium/server/requests';
 import * as zt from '@james-pre/zod-temporal';
 import type { AliasedRawBuilder, ExpressionBuilder, Transaction } from 'kysely';
 import { jsonObjectFrom } from 'kysely/helpers/postgres';
 import * as z from 'zod';
-import type schema from '../../db.json';
+import '../.db.js';
 import { AttendeeStatus, type Calendar, type Event } from '../common.js';
 import { canSeeEvent, withAttendees, withReminders, type Accessor } from './access.js';
 
-const columns = {
+export const columns = {
 	calendars: { color: StoredColor },
 	events: { color: StoredColor },
 	attendees: { status: AttendeeStatus },
@@ -24,10 +23,6 @@ const columns = {
 };
 
 bindColumns(columns);
-
-declare module '@axium/server/database' {
-	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
-}
 
 function withCalendar(eb: ExpressionBuilder<Schema, 'events'>): AliasedRawBuilder<Calendar, 'calendar'> {
 	return jsonObjectFrom(eb.selectFrom('calendars').selectAll().whereRef('id', '=', 'events.calId'))

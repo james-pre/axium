@@ -2,14 +2,13 @@ import { getConfig } from '@axium/core';
 import { getUser } from '@axium/server/auth';
 import { callAPI, requestAs } from '@axium/server/call';
 import { database, type Schema } from '@axium/server/database';
-import { bindColumns, json, type WithColumns } from '@axium/server/db/columns';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
+import { bindColumns, json } from '@axium/server/db/columns';
 import { io as socketServer } from '@axium/server/socket';
 import byteSize from '@james-pre/byte-size/zod';
 import * as io from 'ioium';
 import type { Selectable } from 'kysely';
 import { randomUUID } from 'node:crypto';
-import type schema from '../../db.json';
+import '../.db.js';
 import * as ai from '../common.js';
 import * as loop from '../loop.js';
 import * as memory from '../memory.js';
@@ -26,7 +25,7 @@ import { pick } from 'utilium';
 
 const { shape } = ai.Message;
 
-const columns = {
+export const columns = {
 	ai_models: {
 		size: byteSize(),
 		options: json(ai.ModelOptions),
@@ -47,10 +46,6 @@ const columns = {
 };
 
 bindColumns(columns);
-
-declare module '@axium/server/database' {
-	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
-}
 
 type ConversationRow = Selectable<Schema['ai_conversations']>;
 

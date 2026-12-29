@@ -3,20 +3,15 @@ import { $API, type AsyncResult } from '@axium/core/api';
 import * as acl from '@axium/server/acl';
 import { authRequestForItem, checkAuthForUser } from '@axium/server/auth';
 import { database, type Schema } from '@axium/server/database';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { parseBody, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import type { ExpressionBuilder } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import * as z from 'zod';
-import type schema from '../db.json';
+import './.db.js';
 import { TaskInit, TaskListInit, TaskListUpdate, type Task } from './common.js';
 import * as reminders from './reminders.js';
-
-declare module '@axium/server/database' {
-	export interface Schema extends FromSchemaFile<typeof schema> {}
-}
 
 function listExtraFields(user: Pick<UserInternal, 'id' | 'roles' | 'tags'>) {
 	return (eb: ExpressionBuilder<Schema, 'task_lists'>) => [

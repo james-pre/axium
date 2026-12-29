@@ -1,8 +1,7 @@
 import { getConfig } from '@axium/core';
 import { addTargetFilter } from '@axium/server/acl';
 import { database, type Schema } from '@axium/server/database';
-import { bindColumns, hexBytes, json, type WithColumns } from '@axium/server/db/columns';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
+import { bindColumns, hexBytes, json } from '@axium/server/db/columns';
 import * as jobs from '@axium/server/jobs';
 import { withError } from '@axium/server/requests';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
@@ -13,11 +12,11 @@ import { sql } from 'kysely';
 import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import { rmSync } from 'node:fs';
 import { join } from 'node:path/posix';
-import type schema from '../../db.json';
+import '../.db.js';
 import { StorageItemMetadata, type StorageStats } from '../common.js';
 import '../polyfills.js';
 
-const columns = {
+export const columns = {
 	storage: {
 		hash: hexBytes(),
 		size: byteSize(),
@@ -26,10 +25,6 @@ const columns = {
 };
 
 bindColumns(columns);
-
-declare module '@axium/server/database' {
-	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
-}
 
 addSyncObjectType('storage');
 

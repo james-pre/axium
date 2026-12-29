@@ -22,6 +22,7 @@ import { connect, database } from './connection.js';
 
 import * as delta from './delta.js';
 import * as schema from './schema.js';
+import type { Tables } from './tables.js';
 
 export { connect, database, delta, schema };
 
@@ -250,9 +251,9 @@ const columns = {
 
 bindColumns(columns);
 
-export interface Schema extends WithColumns<Omit<schema.Raw, 'users'>, typeof columns> {
+export interface Schema extends WithColumns<Omit<Tables, 'users'>, typeof columns> {
 	users: Expand<
-		schema.Raw['users'] & {
+		Tables['users'] & {
 			preferences: kysely.Generated<Preferences>;
 		}
 	>;

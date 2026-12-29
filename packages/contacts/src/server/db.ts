@@ -1,25 +1,20 @@
 import { getConfig } from '@axium/core';
 import { checkAuthForUser } from '@axium/server/auth';
 import { database, type Schema as DB } from '@axium/server/database';
-import { bindColumns, type WithColumns } from '@axium/server/db/columns';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
+import { bindColumns } from '@axium/server/db/columns';
 import { error, withError } from '@axium/server/requests';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import type { AliasedRawBuilder, ControlledTransaction, ExpressionBuilder } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
-import type schema from '../../db.json';
+import '../.db.js';
 import * as contact from '../common.js';
 
-const columns = {
+export const columns = {
 	contact_addresses: { country: contact.Address.shape.country },
 	contact_phones: { number: contact.Phone.shape.number },
 };
 
 bindColumns(columns);
-
-declare module '@axium/server/database' {
-	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
-}
 
 export function contactsFields(eb: ExpressionBuilder<DB, 'contacts'>) {
 	function select<const T extends contact.ExternalField>(field: T): AliasedRawBuilder<contact.OnlyExternal[T], T> {

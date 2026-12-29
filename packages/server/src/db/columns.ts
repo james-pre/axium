@@ -3,6 +3,8 @@ import { jsonArrayFrom, jsonObjectFrom } from 'kysely/helpers/postgres';
 import * as z from 'zod';
 import '../state.js';
 
+export type { Generated } from 'kysely';
+
 /** Schemas by table and column. They parse what Postgres returns, and encode what is sent to it. */
 export type ColumnSchemas = Record<string, Record<string, z.ZodType>>;
 

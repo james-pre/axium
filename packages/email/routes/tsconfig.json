@@ -9,6 +9,6 @@
 		"rootDir": "..",
 		"types": ["@sveltejs/kit"]
 	},
-	"include": ["**/*", "../lib/*", "../src/.*.ts", "../../client/dist/.*.ts"],
+	"include": ["**/*", "../lib/*", "../src/.locale.ts", "../../client/dist/.*.ts"],
 	"references": [{ "path": ".." }]
 }

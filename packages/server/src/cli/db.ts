@@ -1,11 +1,12 @@
 import { plugins } from '@axium/core';
 import { Option, program } from 'commander';
 import * as io from 'ioium/node';
-import { createWriteStream, type WriteStream } from 'node:fs';
+import { createWriteStream, writeFileSync, type WriteStream } from 'node:fs';
 import { styleText, type InspectColor } from 'node:util';
 import { _throw, capitalize } from 'utilium';
 import * as z from 'zod';
 import * as db from '../db/index.js';
+import { generateTypes } from '../db/typegen.js';
 import { sharedOptions as opts } from './common.js';
 
 const axiumDB = program.command('db').alias('database').description('Manage the database');
@@ -222,6 +223,25 @@ axiumDB
 	.action(opt => {
 		const schema = z.toJSONSchema(db.schema.SchemaFile, { io: 'input' });
 		console.log(opt.json ? JSON.stringify(schema, null, 4) : schema);
+	});
+
+axiumDB
+	.command('typegen')
+	.description('Generate TypeScript types for the tables in a database schema file')
+	.argument('<schema>', 'The path to the schema file')
+	.option('-o, --output <path>', 'Where to write the generated module instead of stdout')
+	.addOption(
+		new Option(
+			'--columns <module>',
+			'The module exporting the schemas of bound columns as `columns`, relative to the output'
+		).conflicts('tablesOnly')
+	)
+	.option('--tables-only', 'Do not add the tables to the schema of the server')
+	.action((path, opt) => {
+		const file = io.readJSON(path, db.schema.SchemaFile);
+		const types = generateTypes(db.schema.resolveFile(path, file), opt);
+		if (opt.output) writeFileSync(opt.output, types);
+		else process.stdout.write(types);
 	});
 
 axiumDB

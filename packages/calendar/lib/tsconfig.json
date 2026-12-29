@@ -8,7 +8,7 @@
 		"moduleResolution": "Bundler",
 		"types": ["@sveltejs/kit"]
 	},
-	"include": ["**/*.svelte", "**/*.ts", "../src/.*.ts", "../../client/dist/.*.ts"],
+	"include": ["**/*.svelte", "**/*.ts", "../src/.locale.ts", "../../client/dist/.*.ts"],
 	"exclude": [],
 	"references": [{ "path": ".." }]
 }

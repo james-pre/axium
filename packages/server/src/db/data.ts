@@ -1,12 +1,8 @@
-/**
- * - Zod schemas for the DB schema config
- * - DB config const type -> value type used by Kysely
- */
-import { sql, type ColumnDefinitionBuilder, type CreateTableBuilder, type Expression, type Generated, type SchemaModule } from 'kysely';
-import type { Tuple } from 'utilium';
+/** Zod schemas for the DB schema config */
+import { sql, type ColumnDefinitionBuilder, type CreateTableBuilder, type Expression, type SchemaModule } from 'kysely';
 import * as z from 'zod';
 
-const numberTypes = [
+export const numberTypes = [
 	'integer',
 	'int2',
 	'int4',
@@ -19,14 +15,21 @@ const numberTypes = [
 	'numeric',
 	'serial',
 ] as const;
-const bigintTypes = ['int8', 'bigint', 'bigserial'] as const;
-const booleanTypes = ['boolean', 'bool'] as const;
-const stringTypes = ['varchar', 'char', 'text'] as const;
-const dateTypes = ['date', 'datetime', 'time', 'timetz', 'timestamp', 'timestamptz'] as const;
-const binaryTypes = ['binary', 'bytea', 'varbinary', 'blob'] as const;
-const numericRangeTypes = ['int4range', 'numrange'] as const;
-const stringRangeTypes = ['tsrange', 'tstzrange', 'daterange'] as const;
-const multirangeTypes = ['int4multirange', 'int8multirange', 'nummultirange', 'tsmultirange', 'tstzmultirange', 'datemultirange'] as const;
+export const bigintTypes = ['int8', 'bigint', 'bigserial'] as const;
+export const booleanTypes = ['boolean', 'bool'] as const;
+export const stringTypes = ['varchar', 'char', 'text'] as const;
+export const dateTypes = ['date', 'datetime', 'time', 'timetz', 'timestamp', 'timestamptz'] as const;
+export const binaryTypes = ['binary', 'bytea', 'varbinary', 'blob'] as const;
+export const numericRangeTypes = ['int4range', 'numrange'] as const;
+export const stringRangeTypes = ['tsrange', 'tstzrange', 'daterange'] as const;
+export const multirangeTypes = [
+	'int4multirange',
+	'int8multirange',
+	'nummultirange',
+	'tsmultirange',
+	'tstzmultirange',
+	'datemultirange',
+] as const;
 
 const _primitive = z.literal([
 	...numberTypes,
@@ -137,55 +140,6 @@ export const Script = z.strictObject({
 	path: z.string(),
 });
 export interface Script extends z.infer<typeof Script> {}
-
-type __RangeContent = string | number | bigint | boolean | null | undefined;
-
-type _Range<T extends __RangeContent> = `${'(' | '['}${T},${T}${')' | ']'}`;
-
-type _MultiRange = `{${string}}`;
-
-interface ColumnValueMap
-	extends
-		Record<(typeof numberTypes)[number], number>,
-		Record<(typeof bigintTypes)[number], bigint>,
-		Record<(typeof booleanTypes)[number], boolean>,
-		Record<(typeof stringTypes)[number], string>,
-		Record<(typeof dateTypes)[number], Date>,
-		Record<(typeof binaryTypes)[number], Uint8Array<ArrayBuffer>>,
-		Record<(typeof numericRangeTypes)[number], _Range<number>>,
-		Record<(typeof stringRangeTypes)[number], _Range<string>>,
-		Record<(typeof multirangeTypes)[number], _MultiRange> {
-	int8range: _Range<bigint>;
-	uuid: string;
-	json: {};
-	jsonb: {};
-}
-
-type ColumnTypeToValue<T extends ColumnType> = T extends `${infer CT extends z.infer<typeof _ColumnType>}[${infer N extends '' | number}]`
-	? N extends number
-		? Tuple<ColumnTypeToValue<CT>, N>
-		: ColumnTypeToValue<CT>[]
-	: T extends `${infer Base extends z.infer<typeof _primitive>}(${string})`
-		? ColumnTypeToValue<Base>
-		: T extends keyof ColumnValueMap
-			? ColumnValueMap[T]
-			: never;
-
-/**
- * Convert a column definition into the Kysely database schema type
- */
-export type ColumnValue<T extends z.input<typeof Column>> = T['default'] extends {}
-	? Generated<ColumnTypeToValue<T['type']>>
-	: T['required'] extends true
-		? ColumnTypeToValue<T['type']>
-		: ColumnTypeToValue<T['type']> | null;
-
-/**
- * Convert a table definition into the Kysely database schema type
- */
-export type TableValue<T extends z.input<typeof Table>> = {
-	[K in keyof T['columns']]: ColumnValue<T['columns'][K]>;
-};
 
 export function buildColumn(column: Column, allowPK: boolean) {
 	return function _addColumn(col: ColumnDefinitionBuilder) {

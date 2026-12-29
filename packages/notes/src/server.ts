@@ -2,17 +2,12 @@ import { $API, type AsyncResult } from '@axium/core';
 import * as acl from '@axium/server/acl';
 import { authRequestForItem, checkAuthForUser } from '@axium/server/auth';
 import { database } from '@axium/server/database';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
 import { parseBody, withError } from '@axium/server/requests';
 import { addRoute } from '@axium/server/routes';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import * as z from 'zod';
-import type schema from '../db.json';
+import './.db.js';
 import { NoteInit } from './common.js';
-
-declare module '@axium/server/database' {
-	export interface Schema extends FromSchemaFile<typeof schema> {}
-}
 
 addSyncObjectType('notes');
 

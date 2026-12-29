@@ -35,8 +35,11 @@ jobs:
             - name: Formatting
               run: npm run format:check
 
-            - name: Generate locale types
-              run: npm run build:locales
+            - name: Generate types
+              run: npm run typegen
+
+            - name: Check generated server types
+              run: git diff --exit-code packages/server/src/db/tables.ts
 
             - name: Build (TypeScript)
               run: npx tsc -b

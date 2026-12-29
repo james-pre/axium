@@ -59,6 +59,8 @@ I certainly haven't been the best about doing this, so if you find missing or ou
 
 You can build the project with `npm run build` or simply `npx tsc --build`.
 
+Types for translations and database schemas are generated. Run `npm run typegen` after cloning, and after changing a `locales` directory or a database schema file.
+
 ## Formatting
 
 You can automatically run formatting with the `npm run format` command

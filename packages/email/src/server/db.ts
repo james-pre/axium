@@ -1,19 +1,18 @@
 import { RichTextDocument } from '@axium/rich-text';
-import { bindColumns, json, type WithColumns } from '@axium/server/db/columns';
-import type { FromFile as FromSchemaFile } from '@axium/server/db/schema';
+import { bindColumns, json } from '@axium/server/db/columns';
 import { addObjectType as addSyncObjectType } from '@axium/server/sync';
 import byteSize from '@james-pre/byte-size/zod';
 import type { ExpressionBuilder } from 'kysely';
 import { jsonArrayFrom } from 'kysely/helpers/postgres';
 import { pick } from 'utilium';
 import * as z from 'zod';
-import type schema from '../../db.json';
+import '../.db.js';
 import * as common from '../common.js';
 import type { Schema } from '@axium/server/database';
 
 const { shape } = common.Email;
 
-const columns = {
+export const columns = {
 	emails: {
 		from: json(shape.from),
 		to: json(shape.to),
@@ -41,10 +40,6 @@ const columns = {
 };
 
 bindColumns(columns);
-
-declare module '@axium/server/database' {
-	export interface Schema extends WithColumns<FromSchemaFile<typeof schema>, typeof columns> {}
-}
 
 /** What a mailbox on another server is for, where `all` has every message whether or not it is also in others */
 export type MailboxRole = common.EmailFolder | 'all';
