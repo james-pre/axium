@@ -16,6 +16,8 @@ import { addRoute } from '../routes.js';
 const registrations = new Map<string, string>();
 
 async function PUT(request: Request): AsyncResult<'PUT', 'register'> {
+	if (!config.allow_new_users) error(409, 'New user registration is disabled');
+
 	const { name, username } = await parseBody(request, UserRegistrationInit);
 
 	const userId = randomUUID();
@@ -38,6 +40,7 @@ async function PUT(request: Request): AsyncResult<'PUT', 'register'> {
 	});
 
 	registrations.set(userId, options.challenge);
+	setTimeout(() => registrations.delete(userId), options.timeout ?? 60_000).unref();
 
 	return { userId, options: PasskeyCreationOptions.parse(options) };
 }
