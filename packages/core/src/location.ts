@@ -1,9 +1,8 @@
 import * as locales from '@james-pre/locales';
 import * as z from 'zod';
-import countries from '../data/countries.json' with { type: 'json' };
+import countries from './countries.js';
 
-export type Country = (typeof countries)[number];
-export { countries };
+export * from './countries.js';
 
 export const Location = z.object({
 	/** ISO 3166-1 alpha-2 */
