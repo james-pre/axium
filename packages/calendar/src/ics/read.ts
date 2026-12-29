@@ -1,3 +1,4 @@
+import { isTimeZone } from '@axium/core/time';
 import ICAL from 'ical.js';
 import * as z from 'zod';
 import {
@@ -32,15 +33,6 @@ export interface ForeignCalendar {
 
 /** The longest file that is read, in characters */
 const maxLength = 10_000_000;
-
-function isTimeZone(name: string): boolean {
-	try {
-		new Intl.DateTimeFormat('en', { timeZone: name });
-		return true;
-	} catch {
-		return false;
-	}
-}
 
 /** Finds a time zone with the same clocks for a year as one that is only known by its definition in the file, trying `preferred` first. */
 function matchTimeZone(zone: ICAL.Timezone, start: Temporal.PlainDateTime, preferred: string): string | null {
