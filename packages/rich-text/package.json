@@ -34,7 +34,7 @@
 		"build": "tsc"
 	},
 	"peerDependencies": {
-		"@axium/client": ">=0.44.0",
+		"@axium/client": ">=0.54.0",
 		"@james-pre/locales": "^1.0.0",
 		"svelte": "^5.36.0",
 		"zod": "^4.0.5"
