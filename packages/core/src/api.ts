@@ -234,6 +234,7 @@ const _API = {
 
 type _API = typeof _API;
 export interface $API extends _API {}
+// oxlint-disable-next-line typescript/no-unnecessary-type-assertion
 export const $API = _API as $API;
 
 export type APIValues = {

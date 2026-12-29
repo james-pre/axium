@@ -96,6 +96,7 @@ export interface SocketAuth extends z.infer<typeof SocketAuth> {}
 export interface ServerToClient {
 	sync: z.ZodFunction<z.ZodTuple<[typeof SyncDiff]>, z.ZodVoid>;
 }
+// oxlint-disable-next-line typescript/no-unnecessary-type-assertion
 export const ServerToClient = {
 	sync: parseFunction([SyncDiff]),
 } as any as ServerToClient;
@@ -111,6 +112,7 @@ export interface ClientToServer {}
 export const ClientToServer = {} as ClientToServer;
 export interface ClientToServerEvents extends InferEvents<ClientToServer> {}
 
+// oxlint-disable-next-line typescript/no-generated-empty-object-type
 export function addClientToServer(schemas: Partial<Record<keyof ClientToServer, EventArgs>>) {
 	for (const [event, schema] of Object.entries<EventArgs>(schemas)) (ClientToServer as any)[event] = parseTuple(schema);
 }

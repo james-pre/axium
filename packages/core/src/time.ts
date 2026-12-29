@@ -3,6 +3,7 @@ import * as z from 'zod';
 /** Whether `value` is a time zone known to this runtime, e.g. `America/Chicago` */
 export function isTimeZone(value: string): boolean {
 	try {
+		// oxlint-disable-next-line no-new
 		new Intl.DateTimeFormat('en-US', { timeZone: value });
 		return true;
 	} catch {
