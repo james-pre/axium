@@ -98,7 +98,7 @@ program
 			console.log(styleText('bold', 'Passkeys:'));
 			for (const passkey of passkeys) {
 				console.log(
-					`\t${passkey.id}: created ${formatDateRange(passkey.createdAt).padEnd(40)} used ${passkey.counter} times. ${passkey.deviceType}, ${passkey.backedUp ? '' : 'not '}backed up; transports are [${passkey.transports.join(', ')}], ${passkey.name ? 'named ' + JSON.stringify(passkey.name) : 'unnamed'}.`
+					`\t${passkey.id}: created ${formatDateRange(passkey.createdAt).padEnd(40)} ${passkey.deviceType}, ${passkey.backedUp ? '' : 'not '}backed up; transports are [${passkey.transports.join(', ')}], ${passkey.name ? 'named ' + JSON.stringify(passkey.name) : 'unnamed'}.`
 				);
 			}
 		}
