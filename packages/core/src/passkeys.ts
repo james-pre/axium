@@ -1,9 +1,5 @@
 import * as z from 'zod';
 
-export type PasskeyTransport = AuthenticatorTransport | 'cable' | 'smart-card';
-
-export const PasskeyTransport = z.literal(['ble', 'cable', 'hybrid', 'internal', 'nfc', 'smart-card', 'usb'] satisfies PasskeyTransport[]);
-
 export const authenticatorAttachment = z.literal(['platform', 'cross-platform'] satisfies AuthenticatorAttachment[]).optional();
 
 const PublicKeyCredentialType = z.literal(['public-key']);
@@ -12,7 +8,7 @@ const PublicKeyCredentialType = z.literal(['public-key']);
  * https://w3c.github.io/webauthn/#dictdef-publickeycredentialuserentityjson
  */
 const PublicKeyCredentialUserEntity = z.object({
-	id: z.string(),
+	id: z.base64url(),
 	name: z.string(),
 	displayName: z.string(),
 });
@@ -23,7 +19,7 @@ const PublicKeyCredentialUserEntity = z.object({
 const PublicKeyCredentialDescriptor = z.object({
 	id: z.base64url(),
 	type: PublicKeyCredentialType,
-	transports: PasskeyTransport.array().optional(),
+	transports: z.string().array().optional(),
 });
 
 const UserVerificationRequirement = z.literal(['required', 'preferred', 'discouraged']);
@@ -45,7 +41,8 @@ export const PasskeyAuthOptions = z.object({
 	allowCredentials: PublicKeyCredentialDescriptor.array().optional(),
 	userVerification: UserVerificationRequirement.optional(),
 	extensions: AuthenticationExtensionsClientInputs.optional(),
-});
+}) satisfies z.ZodType<PublicKeyCredentialRequestOptionsJSON>;
+export interface PasskeyAuthOptions extends z.infer<typeof PasskeyAuthOptions> {}
 
 const PublicKeyCredentialRpEntity = z.object({
 	id: z.string().optional(),
@@ -82,14 +79,15 @@ export const PasskeyCreationOptions = z.object({
 	excludeCredentials: PublicKeyCredentialDescriptor.array().optional(),
 	authenticatorSelection: AuthenticatorSelectionCriteria.optional(),
 	attestation: AttestationConveyancePreference.optional(),
-});
+}) satisfies z.ZodType<PublicKeyCredentialCreationOptionsJSON>;
+export interface PasskeyCreationOptions extends z.infer<typeof PasskeyCreationOptions> {}
 
 export const PasskeyRegistration = z.object({
-	id: z.string(),
-	rawId: z.string(),
+	id: z.base64url(),
+	rawId: z.base64url(),
 	response: z.object({
-		clientDataJSON: z.string(),
-		attestationObject: z.string(),
+		clientDataJSON: z.base64url(),
+		attestationObject: z.base64url(),
 		authenticatorData: z.string().optional(),
 		transports: z.string().array().optional(),
 		publicKeyAlgorithm: z.number().optional(),
@@ -97,25 +95,27 @@ export const PasskeyRegistration = z.object({
 	}),
 	authenticatorAttachment,
 	clientExtensionResults: z.record(z.any(), z.any()),
-	type: z.literal('public-key'),
+	type: PublicKeyCredentialType,
 });
+export interface PasskeyRegistration extends z.infer<typeof PasskeyRegistration> {}
 
 /**
  * POSTed to the `/users/:id/login` endpoint.
  */
 export const PasskeyAuthResponse = z.object({
-	id: z.string(),
-	rawId: z.string(),
+	id: z.base64url(),
+	rawId: z.base64url(),
 	response: z.object({
-		clientDataJSON: z.string(),
-		authenticatorData: z.string(),
-		signature: z.string(),
+		clientDataJSON: z.base64url(),
+		authenticatorData: z.base64url(),
+		signature: z.base64url(),
 		userHandle: z.string().optional(),
 	}),
 	authenticatorAttachment,
 	clientExtensionResults: z.record(z.any(), z.any()),
-	type: z.literal('public-key'),
+	type: PublicKeyCredentialType,
 });
+export interface PasskeyAuthResponse extends z.infer<typeof PasskeyAuthResponse> {}
 
 export const PasskeyLogin = PasskeyAuthResponse.extend({
 	/** Names the session of a native client, which receives its token instead of a cookie */
