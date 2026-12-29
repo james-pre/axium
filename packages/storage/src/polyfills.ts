@@ -1,6 +1,6 @@
 import { debug } from 'ioium';
 
-/* eslint-disable @typescript-eslint/unbound-method */
+/* oxlint-disable typescript/unbound-method */
 
 Uint8Array.prototype.toHex ??=
 	(debug('Using a polyfill of Uint8Array.prototype.toHex'),

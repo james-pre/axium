@@ -219,7 +219,7 @@ cli.command('serve')
 
 		if (opt.socket) await sync.watch().catch((e: unknown) => io.warn('Failed to watch for sync events: ' + io.errorText(e)));
 
-		// eslint-disable-next-line @typescript-eslint/no-misused-promises
+		// oxlint-disable-next-line typescript/no-misused-promises
 		process.on('beforeExit', () => db.database.destroy());
 
 		for (const signal of ['SIGTERM', 'SIGINT'] as const) {

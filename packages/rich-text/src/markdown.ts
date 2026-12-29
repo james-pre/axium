@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-base-to-string */
+/* oxlint-disable typescript/no-base-to-string */
 import { Lexer, type Token, type Tokens } from 'marked';
 import type { RichTextDocument, RichTextMark, RichTextNode } from './document.js';
 

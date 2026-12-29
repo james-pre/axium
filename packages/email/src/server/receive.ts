@@ -47,7 +47,7 @@ function cleanText(text: string): string {
 /** Header text on a single line, without characters that change how the text around them is shown */
 function cleanLine(text: string, maxLength: number): string {
 	const line = cleanText(text)
-		// eslint-disable-next-line no-control-regex
+		// oxlint-disable-next-line no-control-regex
 		.replaceAll(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u2028-\u202e\u2066-\u2069]+/g, ' ')
 		.trim();
 	return line.slice(0, maxLength).toWellFormed();

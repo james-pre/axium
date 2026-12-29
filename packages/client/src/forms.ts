@@ -303,7 +303,7 @@ export function partText(part: z.core.$ZodType, literal: string): string {
 
 /** The amount and unit in the text of a byte size, where the amount is empty when there is no size */
 export function splitByteSize(value: unknown): { amount: string; unit: ByteUnit } {
-	// eslint-disable-next-line @typescript-eslint/no-base-to-string
+	// oxlint-disable-next-line typescript/no-base-to-string
 	const [, amount, unit] = /^(.*?)\s*([a-z]*)$/i.exec(String(value ?? ''))!;
 	return { amount, unit: unit && Number(amount) ? (unit as ByteUnit) : 'MiB' };
 }

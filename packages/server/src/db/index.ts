@@ -93,7 +93,7 @@ export function values<R extends Record<string, unknown>, A extends string>(reco
 	// Create the alias `v(id, v1, v2)` that specifies the table alias
 	// AND a name for each column.
 	const wrappedAlias = sql.ref(alias);
-	// eslint-disable-next-line @typescript-eslint/unbound-method
+	// oxlint-disable-next-line typescript/unbound-method
 	const wrappedColumns = sql.join(keys.map(sql.ref));
 	const aliasSql = sql`${wrappedAlias}(${wrappedColumns})`;
 

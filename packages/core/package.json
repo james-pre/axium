@@ -26,12 +26,10 @@
 	},
 	"files": [
 		"dist",
-		"data",
-		"patches"
+		"data"
 	],
 	"scripts": {
-		"build": "tsc",
-		"postinstall": "subpatch"
+		"build": "tsc"
 	},
 	"peerDependencies": {
 		"utilium": "^3.8.0",
@@ -44,18 +42,9 @@
 		"@types/semver": "^7.7.1",
 		"ioium": "^1.8.1",
 		"mime": "^4.0.7",
-		"semver": "^7.7.3",
-		"subpatch": "^0.4.0"
+		"semver": "^7.7.3"
 	},
 	"optionalDependencies": {
 		"commander": "^15.0.0"
-	},
-	"subpatch": {
-		"patches": {
-			"typescript": {
-				"path": "patches/typescript.patch",
-				"optional": true
-			}
-		}
 	}
 }

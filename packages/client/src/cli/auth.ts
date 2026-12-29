@@ -28,7 +28,7 @@ export async function login(url?: string) {
 
 	const sessionReady = Promise.withResolvers<NewSessionResponse>();
 
-	// eslint-disable-next-line @typescript-eslint/no-misused-promises
+	// oxlint-disable-next-line typescript/no-misused-promises
 	const server = createServer(async (req, res) => {
 		res.setHeader('access-control-allow-origin', '*');
 		res.setHeader('access-control-allow-methods', '*');

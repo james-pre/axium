@@ -9,7 +9,7 @@ import type { PageMessage } from './pwa.js';
 /// <reference no-default-lib="true"/>
 /// <reference lib="webworker" />
 
-// eslint-disable-next-line no-shadow-restricted-names
+// oxlint-disable-next-line no-shadow-restricted-names
 declare const globalThis: ServiceWorkerGlobalScope;
 
 const cacheName = 'axium@' + version;

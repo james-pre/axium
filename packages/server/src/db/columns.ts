@@ -448,7 +448,7 @@ export class ColumnsPlugin implements kysely.KyselyPlugin {
 		return new ColumnEncoder().transformNode(node, queryId);
 	}
 
-	// eslint-disable-next-line @typescript-eslint/require-await
+	// oxlint-disable-next-line typescript/require-await
 	async transformResult({ result, queryId }: kysely.PluginTransformResultArgs): Promise<kysely.QueryResult<kysely.UnknownRow>> {
 		const columns = this.results.get(queryId);
 		if (columns) for (const row of result.rows) parseRow(columns, row);

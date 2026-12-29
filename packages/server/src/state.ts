@@ -1,4 +1,4 @@
-// eslint-disable-next-line no-shadow-restricted-names
+// oxlint-disable-next-line no-shadow-restricted-names
 declare const globalThis: { [sym]?: string };
 
 const sym = Symbol.for('Axium:state');

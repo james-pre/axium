@@ -1,0 +1,21 @@
+{
+	"$schema": "./node_modules/oxlint/configuration_schema.json",
+	"extends": ["./node_modules/utilium/oxlint.json"],
+	"ignorePatterns": ["packages/*/dist", "packages/*/build"],
+	"rules": {
+		"no-fallthrough": "off",
+		"no-unreachable": "warn",
+		"no-unused-expressions": "off",
+		"typescript/ban-ts-comment": "warn",
+		"typescript/no-empty-object-type": "off",
+		"typescript/no-explicit-any": "off",
+		"typescript/no-redundant-type-constituents": "off",
+		"typescript/no-unnecessary-type-assertion": "warn",
+		"typescript/no-unsafe-call": "off",
+		"typescript/no-unsafe-enum-comparison": "off",
+		"typescript/no-wrapper-object-types": "warn",
+		"typescript/only-throw-error": "off",
+		"typescript/prefer-as-const": "warn",
+		"typescript/triple-slash-reference": "warn"
+	}
+}

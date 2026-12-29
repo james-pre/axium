@@ -13,6 +13,7 @@ packages/server/schemas
 !.vscode
 !.github
 !.npmrc
+!.oxlintrc.json
 */android
 packages/**/mobile/native/**/debug
 packages/**/mobile/platforms/
