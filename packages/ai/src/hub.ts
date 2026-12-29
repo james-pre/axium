@@ -100,7 +100,7 @@ export async function details(repo: string, capacity: ai.MemoryUse, token?: stri
 		repo: info.id,
 		base,
 		quants: [...quants.values()]
-			.map(({ prefix: _, ...quant }) => ({ ...quant, fit: fitOf(quant.size, capacity) }))
+			.map(({ prefix: _prefix, ...quant }) => ({ ...quant, fit: fitOf(quant.size, capacity) }))
 			.sort((a, b) => ByteSize.compare(a.size, b.size)),
 	};
 }

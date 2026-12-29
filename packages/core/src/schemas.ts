@@ -88,15 +88,15 @@ export type ZodSpecificType =
 	| z.ZodUnknown
 	| z.ZodNaN
 	// collections
-	| z.ZodMap<ZodSpecificType, ZodSpecificType>
-	| z.ZodSet<ZodSpecificType>
+	| z.ZodMap<any, any>
+	| z.ZodSet<any>
 	// wrappers
 	| z.ZodCatch<any>
 	// misc
 	| z.ZodTransform
-	| z.ZodPromise<ZodSpecificType>
+	| z.ZodPromise<any>
 	| z.ZodLazy<any>
-	| z.ZodFunction<any, ZodSpecificType>
+	| z.ZodFunction<any, any>
 	| z.ZodCustom;
 
 export function zFunction<T extends z.core.$ZodFunction>(schema: T) {

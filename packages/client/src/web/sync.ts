@@ -60,7 +60,7 @@ class DatabaseStorage implements SyncStorage {
 		return !!(await result(states.count([this.key, id])));
 	}
 
-	public async write({ objects, pending, ...state }: StoredSync, changes?: SyncChanges): Promise<void> {
+	public async write({ objects, pending: _pending, ...state }: StoredSync, changes?: SyncChanges): Promise<void> {
 		const transaction = (await database()).transaction([objectsName, statesName], 'readwrite');
 		const done = completed(transaction);
 		const states = transaction.objectStore(statesName);

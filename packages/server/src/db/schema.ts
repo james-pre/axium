@@ -5,7 +5,7 @@ import { statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import * as z from 'zod';
 import { database } from './connection.js';
-import { createTable, createTrigger, Index, Script, Table, type Column } from './data.js';
+import { createTable, createTrigger, Index, Script, Table } from './data.js';
 import * as delta from './delta.js';
 import raw from './schema.json' with { type: 'json' };
 export * from './data.js';

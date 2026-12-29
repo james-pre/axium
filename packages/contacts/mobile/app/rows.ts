@@ -164,7 +164,7 @@ function countryNames(): Map<string, Country> {
 		if (known.has(country)) names.set(normalizeCountry(locales[i].getDisplayCountry(locales[i])), country as Country);
 	}
 
-	for (const country of countries as Country[]) {
+	for (const country of countries) {
 		const locale = new java.util.Locale('', country);
 		for (const name of [country, threeLetterCode(locale), locale.getDisplayCountry(java.util.Locale.ENGLISH), countryName(country)])
 			if (name) names.set(normalizeCountry(name), country);

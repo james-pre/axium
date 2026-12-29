@@ -1,7 +1,7 @@
 import { fetchAPI } from '@axium/client/requests';
 import { changedFields, defineChange, deleted, saved, schemas, type LocalObjects, type SyncStore } from '@axium/client/sync';
 import { text } from '@james-pre/locales';
-import { omit, type WithRequired } from 'utilium';
+import { omit } from 'utilium';
 import * as z from 'zod';
 import {
 	AttendeeInit,

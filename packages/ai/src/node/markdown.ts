@@ -121,7 +121,7 @@ class Converter {
 					break;
 				case 'a': {
 					const link = this.link(element);
-					if (link.startsWith('[') && /\)$/.test(text)) text += ' ';
+					if (link.startsWith('[') && text.endsWith(')')) text += ' ';
 					text += link;
 					break;
 				}

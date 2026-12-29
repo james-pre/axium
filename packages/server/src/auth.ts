@@ -313,7 +313,7 @@ export async function authSessionForItem<const TB extends keyof Schema & acl.Tar
 	const controls = recursive
 		? await db
 				.withRecursive('parents', qc =>
-					(qc.selectFrom<acl.TargetName>(itemType) as SelectQueryBuilder<DB_QC, '$implicit$', any>)
+					(qc.selectFrom<acl.TargetName>(itemType) as unknown as SelectQueryBuilder<DB_QC, '$implicit$', any>)
 						.select(['id', 'parentId'])
 						.$castTo<acl.DBAccessControllable>()
 						.select(acl.from<TB, '$implicit$', DB_QC>(itemType))

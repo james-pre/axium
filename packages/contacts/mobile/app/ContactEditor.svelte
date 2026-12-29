@@ -83,7 +83,7 @@
 	const written = () => JSON.stringify([texts, birthday, phones, emails, addresses, relationships, dates, urls, custom]);
 	const untouched = written();
 
-	const countryOptions = (countries as Address['country'][])
+	const countryOptions = countries
 		.map(country => ({ value: country, label: countryName(country) ?? country }))
 		.sort((first, second) => first.label.localeCompare(second.label));
 

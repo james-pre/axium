@@ -179,7 +179,7 @@ addRoute({
 	},
 	async PUT(request: Request, { id }): AsyncResult<'PUT', 'calendars/:id/events'> {
 		const body = await parseBody(request, $API['calendars/:id/events'].PUT[0]);
-		const { attendees = [], sendEmails, recurrenceUpdateAll, reminders, ...init } = body;
+		const { attendees, sendEmails, recurrenceUpdateAll, reminders, ...init } = body;
 
 		const { item: calendar } = await authRequestForItem(request, 'calendars', id, { edit: true });
 		const { user } = await requireSession(request);
@@ -221,7 +221,7 @@ addRoute({
 		return await findEvent(id, user);
 	},
 	async PATCH(request: Request, { id }): AsyncResult<'PATCH', 'events/:id'> {
-		const { attendees = [], sendEmails, recurrenceUpdateAll, reminders, uid: _uid, ...init } = await parseBody(request, EventInit);
+		const { attendees, sendEmails, recurrenceUpdateAll, reminders, uid: _uid, ...init } = await parseBody(request, EventInit);
 
 		const { user } = await requireSession(request);
 		const previous = await findEvent(id, user);

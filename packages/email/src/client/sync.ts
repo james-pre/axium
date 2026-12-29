@@ -28,7 +28,7 @@ schemas.set('emails', Email.extend({ attachments: Attachment.array().default([])
 export const syncedTypes = ['emails'];
 
 /** A message with only what is synced, since the rest would not be updated along with it */
-export function syncedParts({ html: _, content: _content, quote: _quote, conversation: _conversation, ...email }: Email): Email {
+export function syncedParts({ html: _html, content: _content, quote: _quote, conversation: _conversation, ...email }: Email): Email {
 	return email;
 }
 

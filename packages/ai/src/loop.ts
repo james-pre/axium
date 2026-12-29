@@ -315,7 +315,7 @@ async function resolveAwaiting(history: ai.Message[], init: TurnInit, allowed: S
 			changed = true;
 		}
 
-		const { images, ...outcome } = await runCall(tool, call, init, grant);
+		const { images: _images, ...outcome } = await runCall(tool, call, init, grant);
 		if (outcome.status == 'awaiting') {
 			const reason = outcome.grantRequest?.reason ?? 'This needs more than the user allowed';
 			Object.assign(outcome, { status: 'error', content: `Error: ${reason}, even with what the user just allowed.`, error: reason });

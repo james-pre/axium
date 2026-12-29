@@ -67,8 +67,10 @@ function baseColors(css: string, themeId: string): Record<string, string> {
 function applyPatches(extracted: string): Map<string, string> {
 	const patched = new Map<string, string>();
 
+	const groups: Record<string, string[]> = patches.groups;
+
 	for (const { group, count, anchor, replacement } of patches.patches) {
-		for (const file of globSync(patches.groups[group], { cwd: extracted })) {
+		for (const file of globSync(groups[group], { cwd: extracted })) {
 			const content = patched.get(file) ?? readFileSync(join(extracted, file), 'utf8');
 			const found = content.split(anchor).length - 1;
 			if (found != count) throw new Error(`Expected ${count} of ${JSON.stringify(anchor)} in ${file}, found ${found}`);

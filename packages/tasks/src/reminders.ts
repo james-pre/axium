@@ -1,4 +1,3 @@
-import type { UserInternal } from '@axium/core';
 import { database } from '@axium/server/database';
 import * as jobs from '@axium/server/jobs';
 import { notify } from '@axium/server/notifications';

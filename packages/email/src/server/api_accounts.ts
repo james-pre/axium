@@ -26,8 +26,8 @@ import { parseLocalAddress } from './mailbox.js';
 type StoredAccount = Selectable<Schema['email_external_accounts']>;
 
 function toAccount(account: StoredAccount): EmailAccount {
-	const { credentials: _, failures: _failures, problem = null, ...shown } = account;
-	return { ...shown, problem };
+	const { credentials: _credentials, failures: _failures, ...shown } = account;
+	return shown;
 }
 
 function requireFeature(): void {

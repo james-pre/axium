@@ -262,6 +262,8 @@ function setRows(views: android.widget.RemoteViews, widget: Widget, rows: ListCo
 /** What tapping a row does, which has to be the same activity for every row and the checkboxes in them */
 function rowIntent(widget: Widget, hasChecks: boolean): android.app.PendingIntent {
 	const context = Utils.android.getApplicationContext();
+	// `FLAG_MUTABLE` is undefined before Android 12
+	// oxlint-disable-next-line typescript/no-useless-default-assignment
 	const { FLAG_MUTABLE = 0, FLAG_UPDATE_CURRENT } = android.app.PendingIntent;
 	const intent = hasChecks
 		? new android.content.Intent().setClassName(context, 'app.axium.WidgetActionActivity')
