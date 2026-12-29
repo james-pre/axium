@@ -17,6 +17,7 @@ import {
 	getUser,
 	requireSession,
 	useVerification,
+	verifyPasskeyRegistration,
 	webAuthnOrigins,
 } from '../auth.js';
 import { config } from '../config.js';
@@ -273,14 +274,9 @@ addRoute({
 		if (!expectedChallenge) error(404, 'No registration challenge found for this user');
 		registrations.delete(userId);
 
-		const { verified, registrationInfo } = await webauthn
-			.verifyRegistrationResponse({
-				response,
-				expectedChallenge,
-				expectedOrigin: webAuthnOrigins(),
-				requireUserVerification: false,
-			})
-			.catch(withError('Verification failed', 400));
+		const { verified, registrationInfo } = await verifyPasskeyRegistration(response, expectedChallenge).catch(
+			withError('Verification failed', 400)
+		);
 
 		if (!verified || !registrationInfo) error(401, 'Verification failed');
 

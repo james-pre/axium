@@ -2,11 +2,11 @@
 import type { AsyncResult } from '@axium/core/api';
 import { PasskeyCreationOptions } from '@axium/core/passkeys';
 import { UserRegistration, UserRegistrationInit } from '@axium/core/user';
-import { generateRegistrationOptions, verifyRegistrationResponse } from '@simplewebauthn/server';
+import { generateRegistrationOptions } from '@simplewebauthn/server';
 import { randomUUID } from 'node:crypto';
 import { encodeUUID } from 'utilium';
 import { audit } from '../audit.js';
-import { createPasskey, getUser, webAuthnOrigins } from '../auth.js';
+import { createPasskey, getUser, verifyPasskeyRegistration } from '../auth.js';
 import config from '../config.js';
 import { database as db } from '../db/index.js';
 import { createSessionData, error, parseBody, withError } from '../requests.js';
@@ -54,12 +54,9 @@ async function POST(request: Request) {
 	if (!expectedChallenge) error(404, 'No registration challenge found for this user');
 	registrations.delete(userId);
 
-	const { verified, registrationInfo } = await verifyRegistrationResponse({
-		response,
-		expectedChallenge,
-		expectedOrigin: webAuthnOrigins(),
-		requireUserVerification: false,
-	}).catch(() => error(400, 'Verification failed'));
+	const { verified, registrationInfo } = await verifyPasskeyRegistration(response, expectedChallenge).catch(() =>
+		error(400, 'Verification failed')
+	);
 
 	if (!verified || !registrationInfo) error(401, 'Verification failed');
 

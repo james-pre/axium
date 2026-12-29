@@ -1,11 +1,15 @@
 import type { AndroidApp, Passkey, Session, UserInternal, VerificationInternal, VerificationRole } from '@axium/core';
 import { apps, checkACL, controlMatchesUser } from '@axium/core';
 import { plugins } from '@axium/core/plugins';
+import type { PasskeyRegistration } from '@axium/core/passkeys';
+import { verifyRegistrationResponse, type VerifiedRegistrationResponse } from '@simplewebauthn/server';
+import { decodeAttestationObject } from '@simplewebauthn/server/helpers';
 import type { AliasedRawBuilder, ExpressionBuilder, Insertable, Kysely, SelectQueryBuilder } from 'kysely';
 import { NoResultError, sql } from 'kysely';
 import * as io from 'ioium';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { omit, type WithRequired } from 'utilium';
+import type * as z from 'zod';
 import $pkg from '../package.json' with { type: 'json' };
 import * as acl from './acl.js';
 import { audit } from './audit.js';
@@ -214,6 +218,25 @@ export function webAuthnOrigins(): string[] {
 					Uint8Array.fromHex(fingerprint.replaceAll(':', '')).toBase64({ alphabet: 'base64url', omitPadding: true })
 			),
 	];
+}
+
+/** Verifies a new passkey, only accepting the attestation that clients may send when `none` is requested. */
+export async function verifyPasskeyRegistration(
+	response: z.infer<typeof PasskeyRegistration>,
+	expectedChallenge: string
+): Promise<VerifiedRegistrationResponse> {
+	const attestation = decodeAttestationObject(Uint8Array.fromBase64(response.response.attestationObject, { alphabet: 'base64url' }));
+	const format = attestation.get('fmt');
+	const isSelfAttestation = format == 'packed' && !attestation.get('attStmt').get('x5c');
+	if (format != 'none' && !isSelfAttestation) throw new Error('Unexpected attestation: ' + format);
+
+	return await verifyRegistrationResponse({
+		response,
+		expectedChallenge,
+		expectedOrigin: webAuthnOrigins(),
+		expectedRPID: config.auth.rp_id,
+		requireUserVerification: false,
+	});
 }
 
 export interface PasskeyInternal extends Passkey {
