@@ -54,7 +54,7 @@
 		"prepare": "node scripts/icons.ts"
 	},
 	"peerDependencies": {
-		"@axium/core": ">=0.50.0",
+		"@axium/core": ">=0.51.0",
 		"@james-pre/locales": "^1.0.0",
 		"ioium": "^1.7.0",
 		"semver": "^7.7.4",
