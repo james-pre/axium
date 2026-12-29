@@ -49,8 +49,8 @@
 		"clean": "rm -rf build .svelte-kit node_modules/{.vite,.vite-temp}"
 	},
 	"peerDependencies": {
-		"@axium/client": ">=0.53.0",
-		"@axium/core": ">=0.50.0",
+		"@axium/client": ">=0.54.0",
+		"@axium/core": ">=0.51.0",
 		"@james-pre/locales": "^1.0.0",
 		"@simplewebauthn/browser": "^14.0.0",
 		"@sveltejs/adapter-node": "^6.0.0",
