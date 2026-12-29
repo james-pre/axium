@@ -23,7 +23,7 @@ async function handleRequestDefault(req: Request): Promise<Response> {
 
 	if (!route) return new Response('Not Found', { status: 404 });
 
-	if (route.server == true) {
+	if (route.server) {
 		if (route.api) return await handleAPIRequest(req, params!, route).catch(handleResponseError);
 
 		const run = route[req.method as RequestMethod];
@@ -153,7 +153,7 @@ async function _getLinkedBuildHandler(
 
 		if (config.debug) console.log(styleText('blueBright', req.method.padEnd(7)), route ? route.path : url.pathname);
 
-		if (route && route.server == true) {
+		if (route && route.server) {
 			let request: Request;
 			try {
 				request = convertToRequest(req);

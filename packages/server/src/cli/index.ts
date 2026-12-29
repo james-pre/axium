@@ -532,7 +532,7 @@ cli.command('dkim-keygen')
 		if (existsSync(out) && !force) io.exit(`${out} already exists. Use --force to overwrite it.`);
 
 		const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
-		const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+		const pem = privateKey.export({ type: 'pkcs8', format: 'pem' });
 		writeFileSync(out, pem, { mode: 0o600 });
 		io.log('Wrote private key to ' + out);
 	});

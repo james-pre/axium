@@ -239,7 +239,7 @@ export async function pickDate(
 async function clockPicker(initial: Temporal.PlainTime, noTime?: string): Promise<Temporal.PlainTime | 'none' | null> {
 	const { MaterialTimePicker, TimeFormat } = com.google.android.material.timepicker;
 	const { promise, resolve } = Promise.withResolvers<Temporal.PlainTime | 'none' | null>();
-	const is24Hour = android.text.format.DateFormat.is24HourFormat(currentActivity() as android.content.Context);
+	const is24Hour = android.text.format.DateFormat.is24HourFormat(currentActivity());
 
 	const builder = new MaterialTimePicker.Builder()
 		.setTimeFormat(is24Hour ? TimeFormat.CLOCK_24H : TimeFormat.CLOCK_12H)

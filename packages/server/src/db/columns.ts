@@ -92,11 +92,11 @@ function encode(column: Column | Rows, value: unknown): unknown {
 	if ('columns' in column) throw unsupported(column, 'to compare JSON made by the database');
 
 	const { table, name, schema } = column;
-	const { data, error } = z.safeEncode(schema, value as never);
+	const { data, error } = z.safeEncode(schema, value);
 	if (!error) return data;
 
 	const input = schema.safeParse(value);
-	if (input.success) return z.encode(schema, input.data as never);
+	if (input.success) return z.encode(schema, input.data);
 	throw new Error(`Invalid value for database column ${table}.${name}: ${z.prettifyError(error)}`, { cause: error });
 }
 

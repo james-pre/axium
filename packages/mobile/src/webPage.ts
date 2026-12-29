@@ -75,7 +75,7 @@ export class WebPage {
 	}
 
 	load(html: string): void {
-		if (!this.closed) this.view.loadDataWithBaseURL(baseURL, html, 'text/html', 'utf-8', null!);
+		if (!this.closed) this.view.loadDataWithBaseURL(baseURL, html, 'text/html', 'utf-8', null);
 	}
 
 	/** Gives the page's scripts a port for messages, once they have run. */

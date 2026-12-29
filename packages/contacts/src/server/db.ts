@@ -84,7 +84,7 @@ const fieldSchemas = {
 };
 
 export async function insertContactFields(
-	tx: ControlledTransaction<DB, []>,
+	tx: ControlledTransaction<DB>,
 	id: string,
 	init: contact.OnlyExternal
 ): Promise<contact.OnlyExternal> {

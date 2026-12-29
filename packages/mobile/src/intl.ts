@@ -249,7 +249,7 @@ const partTypes = [
 ] as const;
 
 /** The `Intl` part type of a run of ICU's formatted output, from its field attributes */
-function partType(attributes: java.util.Set<any>): string {
+function partType(attributes: java.util.Set): string {
 	for (const [field, type] of partTypes) {
 		if (attributes.contains(field)) return type;
 	}

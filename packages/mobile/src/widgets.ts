@@ -275,7 +275,7 @@ export class WidgetSettingsActivity extends androidx.appcompat.app.AppCompatActi
 
 		const { title, choices, initial } = offered;
 		const chosen = ApplicationSettings.getString(choicePrefix + id, initial);
-		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this as android.content.Context)
+		new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
 			.setTitle(title)
 			.setSingleChoiceItems(
 				stringArray(choices.map(choice => choice.name)),

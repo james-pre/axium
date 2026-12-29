@@ -87,7 +87,7 @@ export async function details(repo: string, capacity: ai.MemoryUse, token?: stri
 			prefix: parsed.prefix,
 			files: [] as string[],
 			size: ByteSize.from(projectorSize),
-			fit: 'none' as ai.Fit,
+			fit: 'none',
 		};
 		quant.files.push(file.path);
 		quant.size = quant.size.add(file.lfs?.size ?? file.size);

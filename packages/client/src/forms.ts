@@ -326,7 +326,7 @@ export function temporalKind(schema: ZodTemporalSchema): TemporalKind {
 export function parseTemporal(schema: ZodTemporalSchema, input: unknown): any {
 	if (input === null || input === undefined || input === '') return null;
 	try {
-		return schema._zod.def.class.from(input as any);
+		return schema._zod.def.class.from(input);
 	} catch {
 		return null;
 	}

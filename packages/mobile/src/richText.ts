@@ -53,7 +53,7 @@ class Writer {
 	protected style(start: number, ...spans: object[]): void {
 		const end = this.output.length();
 		if (end == start) return;
-		for (const span of spans) this.output.setSpan(span as java.lang.Object, start, end, SPAN_EXCLUSIVE_EXCLUSIVE);
+		for (const span of spans) this.output.setSpan(span, start, end, SPAN_EXCLUSIVE_EXCLUSIVE);
 	}
 
 	write(tokens: Token[]): void {
@@ -142,7 +142,7 @@ export class RichText extends Label {
 		const { density } = this.nativeTextViewProtected.getResources().getDisplayMetrics();
 		const offset = this.nativeTextViewProtected.getOffsetForPosition(event.getX() * density, event.getY() * density);
 		const link = this.links.find(({ start, end }) => offset >= start && offset < end);
-		if (link) this.notify({ ...event, eventName: 'link', object: this, href: link.href } as LinkEventData);
+		if (link) this.notify({ ...event, eventName: 'link', object: this, href: link.href });
 	}
 }
 

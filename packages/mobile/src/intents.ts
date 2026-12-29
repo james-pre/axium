@@ -75,8 +75,8 @@ export function onIntent(listener: Listener, options: IntentOptions = {}): () =>
 /** Marks an intent as handled, since the activity keeps it and would pass it on again when it is recreated. */
 export function finishIntent(intent: android.content.Intent): void {
 	intent.setAction(android.content.Intent.ACTION_MAIN);
-	intent.setData(null!);
-	intent.setClipData(null!);
+	intent.setData(null);
+	intent.setClipData(null);
 	intent.replaceExtras(new android.os.Bundle());
 }
 
