@@ -1,16 +1,15 @@
 /** Register a new user. */
 import type { AsyncResult } from '@axium/core/api';
-import { PasskeyCreationOptions } from '@axium/core/passkeys';
 import { UserRegistration, UserRegistrationInit } from '@axium/core/user';
-import { generateRegistrationOptions } from '@simplewebauthn/server';
 import { randomUUID } from 'node:crypto';
 import { encodeUUID } from 'utilium';
 import { audit } from '../audit.js';
-import { createPasskey, getUser, verifyPasskeyRegistration } from '../auth.js';
+import { createPasskey, getUser, webAuthnOrigins } from '../auth.js';
 import config from '../config.js';
 import { database as db } from '../db/index.js';
 import { createSessionData, error, parseBody, withError } from '../requests.js';
 import { addRoute } from '../routes.js';
+import { createRegistrationOptions, timeout, verifyRegistration } from '../webauthn.js';
 
 // Map of user ID => challenge
 const registrations = new Map<string, string>();
@@ -24,25 +23,16 @@ async function PUT(request: Request): AsyncResult<'PUT', 'register'> {
 	const user = await getUser(userId).catch(() => null);
 	if (user) error(409, 'Generated UUID is already in use, please retry.');
 
-	const options = await generateRegistrationOptions({
-		rpName: config.name,
-		rpID: config.auth.rp_id,
-		userID: encodeUUID(userId),
-		userName: username,
-		userDisplayName: name,
-		attestationType: 'none',
-		excludeCredentials: [],
-		authenticatorSelection: {
-			residentKey: 'preferred',
-			userVerification: 'preferred',
-			authenticatorAttachment: 'platform',
-		},
+	const options = createRegistrationOptions({
+		rp: { name: config.name, id: config.auth.rp_id },
+		user: { id: encodeUUID(userId), name: username, displayName: name },
+		existing: [],
 	});
 
 	registrations.set(userId, options.challenge);
-	setTimeout(() => registrations.delete(userId), options.timeout ?? 60_000).unref();
+	setTimeout(() => registrations.delete(userId), timeout).unref();
 
-	return { userId, options: PasskeyCreationOptions.parse(options) };
+	return { userId, options };
 }
 
 async function POST(request: Request) {
@@ -57,23 +47,19 @@ async function POST(request: Request) {
 	if (!expectedChallenge) error(404, 'No registration challenge found for this user');
 	registrations.delete(userId);
 
-	const { verified, registrationInfo } = await verifyPasskeyRegistration(response, expectedChallenge).catch(() =>
-		error(400, 'Verification failed')
-	);
-
-	if (!verified || !registrationInfo) error(401, 'Verification failed');
+	const credential = await Promise.try(verifyRegistration, response, {
+		challenge: expectedChallenge,
+		origins: webAuthnOrigins(),
+		rpId: config.auth.rp_id,
+	}).catch(withError('Verification failed', 400));
 
 	await db.insertInto('users').values({ id: userId, name, username }).executeTakeFirstOrThrow().catch(withError('Failed to create user'));
 
 	await audit('user_created', userId);
 
-	await createPasskey({
-		transports: [],
-		...registrationInfo.credential,
-		userId,
-		deviceType: registrationInfo.credentialDeviceType,
-		backedUp: registrationInfo.credentialBackedUp,
-	}).catch(withError('Failed to create passkey', 500));
+	await createPasskey({ ...credential, userId, transports: response.response.transports ?? [] }).catch(
+		withError('Failed to create passkey', 500)
+	);
 
 	return await createSessionData(userId, request);
 }

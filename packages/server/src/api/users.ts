@@ -1,9 +1,8 @@
 import { appPreferences } from '@axium/core';
 import type { AsyncResult } from '@axium/core/api';
-import { PasskeyAuthOptions, PasskeyAuthResponse, PasskeyCreationOptions, PasskeyRegistration } from '@axium/core/passkeys';
+import { PasskeyAuthResponse, PasskeyRegistration } from '@axium/core/passkeys';
 import { LogoutSessions, SessionChangeable, UserAuthOptions, UserChangeable, type User } from '@axium/core/user';
-import * as webauthn from '@simplewebauthn/server';
-import { encodeUUID, omit, pick, type UUID } from 'utilium';
+import { encodeUUID, omit, type UUID } from 'utilium';
 import * as z from 'zod';
 import { audit } from '../audit.js';
 import {
@@ -17,13 +16,13 @@ import {
 	getUser,
 	requireSession,
 	useVerification,
-	verifyPasskeyRegistration,
 	webAuthnOrigins,
 } from '../auth.js';
 import { config } from '../config.js';
 import { database as db } from '../db/index.js';
 import { createSessionData, error, parseBody, stripUser, withError } from '../requests.js';
 import { addRoute } from '../routes.js';
+import { createAuthenticationOptions, createRegistrationOptions, verifyAuthentication, verifyRegistration } from '../webauthn.js';
 
 interface UserAuth {
 	data: string;
@@ -164,15 +163,11 @@ addRoute({
 
 		if (!passkeys) error(409, 'No passkeys exists for this user');
 
-		const options = await webauthn.generateAuthenticationOptions({
-			rpID: config.auth.rp_id,
-			allowCredentials: passkeys.map(passkey => pick(passkey, 'id', 'transports')),
-			userVerification: userVerificationNeeded[type],
-		});
+		const options = createAuthenticationOptions(config.auth.rp_id, userVerificationNeeded[type], passkeys);
 
 		challenges.set(userId, { data: options.challenge, type, client });
 
-		return PasskeyAuthOptions.parse(options);
+		return options;
 	},
 	async POST(request, { id: userId }) {
 		const response = await parseBody(request, PasskeyAuthResponse);
@@ -186,16 +181,12 @@ addRoute({
 
 		if (passkey.userId !== userId) error(403, 'Passkey does not belong to this user');
 
-		const { verified } = await webauthn
-			.verifyAuthenticationResponse({
-				response,
-				credential: passkey,
-				expectedChallenge,
-				expectedOrigin: webAuthnOrigins(),
-				expectedRPID: config.auth.rp_id,
-				requireUserVerification: userVerificationNeeded[type] == 'required',
-			})
-			.catch(withError('Verification failed', 400));
+		const verified = await verifyAuthentication(response, passkey.publicKey, {
+			challenge: expectedChallenge,
+			origins: webAuthnOrigins(),
+			rpId: config.auth.rp_id,
+			requireUserVerification: userVerificationNeeded[type] == 'required',
+		}).catch(withError('Verification failed', 400));
 
 		if (!verified) error(401, 'Verification failed');
 
@@ -231,24 +222,15 @@ addRoute({
 
 		const { user } = await checkAuthForUser(request, userId);
 
-		const options = await webauthn.generateRegistrationOptions({
-			rpName: config.name,
-			rpID: config.auth.rp_id,
-			userID: encodeUUID(userId as UUID),
-			userName: user.username,
-			userDisplayName: user.name,
-			attestationType: 'none',
-			excludeCredentials: existing.map(passkey => pick(passkey, 'id', 'transports')),
-			authenticatorSelection: {
-				residentKey: 'preferred',
-				userVerification: 'preferred',
-				authenticatorAttachment: 'platform',
-			},
+		const options = createRegistrationOptions({
+			rp: { name: config.name, id: config.auth.rp_id },
+			user: { id: encodeUUID(userId as UUID), name: user.username, displayName: user.name },
+			existing,
 		});
 
 		registrations.set(userId, options.challenge);
 
-		return PasskeyCreationOptions.parse(options);
+		return options;
 	},
 
 	/**
@@ -274,19 +256,15 @@ addRoute({
 		if (!expectedChallenge) error(404, 'No registration challenge found for this user');
 		registrations.delete(userId);
 
-		const { verified, registrationInfo } = await verifyPasskeyRegistration(response, expectedChallenge).catch(
-			withError('Verification failed', 400)
+		const credential = await Promise.try(verifyRegistration, response, {
+			challenge: expectedChallenge,
+			origins: webAuthnOrigins(),
+			rpId: config.auth.rp_id,
+		}).catch(withError('Verification failed', 400));
+
+		const passkey = await createPasskey({ ...credential, userId, transports: response.response.transports ?? [] }).catch(
+			withError('Failed to create passkey')
 		);
-
-		if (!verified || !registrationInfo) error(401, 'Verification failed');
-
-		const passkey = await createPasskey({
-			transports: [],
-			...registrationInfo.credential,
-			userId,
-			deviceType: registrationInfo.credentialDeviceType,
-			backedUp: registrationInfo.credentialBackedUp,
-		}).catch(withError('Failed to create passkey'));
 
 		return omit(passkey, 'publicKey', 'counter');
 	},
