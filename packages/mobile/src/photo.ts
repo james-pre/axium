@@ -3,6 +3,12 @@ import { Utils } from '@nativescript/core';
 import { activityResult } from './intents';
 import type { Photo } from './pictures';
 
+export function copyBytes(bytes: androidNative.Array<number>): Uint8Array<ArrayBuffer> {
+	const buffer = java.nio.ByteBuffer.allocateDirect(bytes.length);
+	buffer.put(bytes);
+	return new Uint8Array(ArrayBuffer.from(buffer));
+}
+
 /** Reads a picture shared by another app. */
 export function readPhoto(uri: android.net.Uri): Photo {
 	const resolver = Utils.android.getApplicationContext().getContentResolver();
@@ -14,11 +20,7 @@ export function readPhoto(uri: android.net.Uri): Photo {
 		const chunk = Array.create('byte', 64 * 1024);
 		for (let count = stream.read(chunk); count != -1; count = stream.read(chunk)) output.write(chunk, 0, count);
 
-		const bytes = output.toByteArray();
-		const buffer = java.nio.ByteBuffer.allocateDirect(bytes.length);
-		buffer.put(bytes);
-
-		return { data: new Uint8Array(ArrayBuffer.from(buffer)), type: resolver.getType(uri) ?? 'image/jpeg' };
+		return { data: copyBytes(output.toByteArray()), type: resolver.getType(uri) ?? 'image/jpeg' };
 	} finally {
 		stream.close();
 	}
