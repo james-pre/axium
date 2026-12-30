@@ -2,6 +2,7 @@ import { format } from '@axium/contacts/client';
 import type { Address, Contact, Email, Init, Phone, SigDate, SigDateLike } from '@axium/contacts/common';
 import { countries } from '@axium/core';
 import { countryName, text } from '@james-pre/locales';
+import { pick } from 'utilium';
 import { deviceCountry, dialedNumber, parsePhone } from './phoneNumbers';
 
 /** The kinds of details Android keeps about a contact, as MIME types */
@@ -281,6 +282,30 @@ const texts = [...nameParts, 'nickname', 'company', 'jobTitle', 'department', 'n
 /** Identifies an item of a list whether or not it is the default */
 function identity(item: unknown): string {
 	return JSON.stringify(typeof item == 'object' ? { ...item, isDefault: undefined } : item);
+}
+
+/** The items a contact doesn't have yet, none of which replace its default one */
+function newItems<T extends { isDefault: boolean }>(current: T[], added: T[], key: (item: T) => string): T[] {
+	const known = new Set(current.map(key));
+	return added.filter(item => !known.has(key(item))).map(item => ({ ...item, isDefault: item.isDefault && !current.length }));
+}
+
+/** Adds details to a contact, without replacing any it has. */
+export function withDetails(contact: Contact, details: DeviceContact): Init {
+	const isNamed = contact.display || nameParts.some(key => contact[key]);
+	const added = pick(details, 'nickname', 'company', 'jobTitle', 'department', ...(isNamed ? [] : (['display', ...nameParts] as const)));
+
+	return {
+		...contact,
+		...Object.fromEntries(Object.entries(added).map(([key, value]) => [key, contact[key as keyof typeof added] || value])),
+		...(contact.birthMonth ? {} : pick(details, ...birthday)),
+		notes: [...new Set([contact.notes, details.notes])].filter(Boolean).join('\n') || null,
+		phones: [...contact.phones, ...newItems(contact.phones, details.phones, dialedNumber)],
+		emails: [...contact.emails, ...newItems(contact.emails, details.emails, ({ email }) => email.toLowerCase())],
+		addresses: [...contact.addresses, ...newItems(contact.addresses, details.addresses, format.address)],
+		urls: [...new Set([...contact.urls, ...details.urls])],
+		dates: [...new Map([...contact.dates, ...details.dates].map(date => [identity(date), date])).values()],
+	};
 }
 
 function sameItems(first: unknown[], second: unknown[]): boolean {

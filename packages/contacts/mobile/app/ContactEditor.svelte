@@ -9,6 +9,7 @@
 	import IconButton from '@axium/mobile/components/IconButton';
 	import Overlay from '@axium/mobile/components/Overlay';
 	import Select from '@axium/mobile/components/Select';
+	import type { Photo } from '@axium/mobile/pictures';
 	import { attempt, confirmAction, focusField } from '@axium/mobile/ui';
 	import { countryName, text, zod } from '@james-pre/locales';
 	import { type Snippet } from 'svelte';
@@ -17,11 +18,12 @@
 	import LabelSelect from './LabelSelect.svelte';
 	import { deviceCountry, formatPhone, parsePhone } from './phoneNumbers';
 	import { saveContact } from '@axium/contacts/client/sync';
-	import { store } from './store.svelte';
+	import { savePicture, store } from './store.svelte';
 
 	const {
 		contact,
-		initial = {},
+		initial = contact ?? {},
+		photo,
 		sync,
 		userId,
 		onclose,
@@ -30,8 +32,10 @@
 	}: {
 		/** The contact to edit, or `null` for a new one */
 		contact: Contact | null;
-		/** What a new contact starts with */
+		/** What to start with instead of the saved contact, or for a new one */
 		initial?: Partial<Init>;
+		/** The picture for a contact that doesn't have one */
+		photo?: Photo | null;
 		sync: SyncStore;
 		userId: string;
 		onclose(): void;
@@ -54,21 +58,19 @@
 	] as const;
 	type TextKey = (typeof textKeys)[number];
 
-	const source: Partial<Init> = contact ?? initial;
-
-	const texts = $state(Object.fromEntries(textKeys.map(key => [key, source[key] ?? ''])) as Record<TextKey, string>);
-	const birthday = $state({ day: source.birthDay, month: source.birthMonth, year: source.birthYear });
+	const texts = $state(Object.fromEntries(textKeys.map(key => [key, initial[key] ?? ''])) as Record<TextKey, string>);
+	const birthday = $state({ day: initial.birthDay, month: initial.birthMonth, year: initial.birthYear });
 
 	/** Phone numbers as they are written, along with the saved ones they came from */
 	const phones = $state(
-		(source.phones ?? []).map(phone => ({ written: formatPhone(phone), saved: phone as Phone | null, label: phone.label }))
+		(initial.phones ?? []).map(phone => ({ written: formatPhone(phone), saved: phone as Phone | null, label: phone.label }))
 	);
-	const emails = $state<Partial<Email>[]>((source.emails ?? []).map(email => ({ ...email })));
-	const addresses = $state<Partial<Address>[]>((source.addresses ?? []).map(address => ({ ...address })));
-	const relationships = $state((source.relationships ?? []).map(relationship => ({ ...relationship })));
-	const dates = $state<Partial<SigDate>[]>((source.dates ?? []).map(date => ({ ...date })));
-	const urls = $state((source.urls ?? []).map(url => ({ url })));
-	const custom = $state<Partial<Custom>[]>((source.custom ?? []).map(field => ({ ...field })));
+	const emails = $state<Partial<Email>[]>((initial.emails ?? []).map(email => ({ ...email })));
+	const addresses = $state<Partial<Address>[]>((initial.addresses ?? []).map(address => ({ ...address })));
+	const relationships = $state((initial.relationships ?? []).map(relationship => ({ ...relationship })));
+	const dates = $state<Partial<SigDate>[]>((initial.dates ?? []).map(date => ({ ...date })));
+	const urls = $state((initial.urls ?? []).map(url => ({ url })));
+	const custom = $state<Partial<Custom>[]>((initial.custom ?? []).map(field => ({ ...field })));
 
 	if (!contact && !phones.length) phones.push({ written: '', saved: null, label: null });
 
@@ -95,7 +97,7 @@
 		const addressKeys = ['street1', 'street2', 'locality', 'subdivision', 'postalCode'] as const;
 
 		return {
-			...(contact ?? initial),
+			...initial,
 			...(Object.fromEntries(textKeys.map(key => [key, texts[key].trim() || null])) as Record<TextKey, string | null>),
 			birthDay: birthday.day,
 			birthMonth: birthday.month,
@@ -153,7 +155,9 @@
 			if (!format.name(init) && !init.phones.length && !init.emails.length) throw text('contacts.mobile.nothing_entered');
 			const result = Init.safeParse(init);
 			if (!result.success) throw result.error.issues.map(describe).join('\n');
-			onsave(await saveContact(sync, userId, { ...result.data, id: contact?.id } as Init & { id?: string }));
+			const saved = await saveContact(sync, userId, { ...result.data, id: contact?.id } as Init & { id?: string });
+			if (photo && !saved.hasPicture) await savePicture(sync, saved.id, photo);
+			onsave(saved);
 		} catch (thrown) {
 			error = thrown instanceof Error ? thrown.message : String(thrown);
 		} finally {

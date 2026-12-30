@@ -61,6 +61,13 @@
 			</intent-filter>
 
 			<intent-filter>
+				<action android:name="android.intent.action.INSERT_OR_EDIT" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="vnd.android.cursor.item/contact" />
+				<data android:mimeType="vnd.android.cursor.item/raw_contact" />
+			</intent-filter>
+
+			<intent-filter>
 				<action android:name="android.intent.action.VIEW" />
 				<action android:name="android.intent.action.SEND" />
 				<action android:name="android.intent.action.SEND_MULTIPLE" />

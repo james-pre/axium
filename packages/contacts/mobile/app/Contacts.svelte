@@ -13,10 +13,11 @@
 	import { contactMenu } from './actions';
 	import ContactEditor from './ContactEditor.svelte';
 	import ContactList from './ContactList.svelte';
+	import ContactPicker from './ContactPicker.svelte';
 	import ContactView from './ContactView.svelte';
 	import { deviceSync } from './deviceSync.svelte';
 	import Import from './Import.svelte';
-	import { screens } from './screens.svelte';
+	import { edit, screens } from './screens.svelte';
 	import Settings from './Settings.svelte';
 	import { openContacts, store } from './store.svelte';
 	import { contactSync } from './sync';
@@ -106,13 +107,21 @@
 			<ContactEditor
 				contact={store.contacts.find(contact => contact.id == screen.id) ?? null}
 				initial={screen.initial}
+				photo={screen.photo}
 				{sync}
 				userId={account.userId}
 				onclose={close}
 				onsave={saved => {
 					close();
-					if (!screen.id) screens.push({ kind: 'contact', id: saved.id });
+					if (!screen.id || screen.initial) screens.push({ kind: 'contact', id: saved.id });
 				}}
+			/>
+		{:else if screen.kind == 'add'}
+			<ContactPicker
+				title={text('contacts.mobile.add_details')}
+				oncreate={() => edit(null, screen.inserted)}
+				onpick={contact => edit(contact, screen.inserted)}
+				onclose={close}
 			/>
 		{:else if screen.kind == 'settings'}
 			<Settings {sync} onclose={close} onimport={() => screens.push({ kind: 'import' })} />
