@@ -29,6 +29,18 @@ function axiumPolyfills() {
 	};
 }
 
+/** Fails the build when native classes weren't compiled, which `@nativescript/vite` ignores and Android needs to start them. */
+function compiledNativeClasses() {
+	return {
+		name: 'axium-compiled-native-classes',
+		generateBundle(_, bundle) {
+			for (const { fileName, code } of Object.values(bundle))
+				if (/\bNativeClass\(/.test(code ?? ''))
+					this.error(`${fileName} has native classes that were not compiled, which needs TypeScript 6 in the app's dependencies`);
+		},
+	};
+}
+
 function isCoreAlias(alias) {
 	return alias.find instanceof RegExp && alias.find.source.startsWith('^@nativescript\\/core');
 }
@@ -40,7 +52,7 @@ function isCoreAlias(alias) {
  */
 function axiumViteConfig({ mode }) {
 	const config = mergeConfig(svelteConfig({ mode }), {
-		plugins: [axiumPolyfills(), webPages()],
+		plugins: [axiumPolyfills(), webPages(), compiledNativeClasses()],
 		resolve: { preserveSymlinks: false },
 		css: { postcss: { plugins: [nativeTheme()] } },
 	});

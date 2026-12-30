@@ -21,6 +21,7 @@
 		"@nativescript/types-android": "~9.2.1",
 		"@nativescript/vite": "^8.4.1",
 		"nativescript": "~9.2.0",
+		"typescript": "^6.0.3",
 		"vite": "^8.3.8"
 	}
 }
